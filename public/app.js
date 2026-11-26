@@ -397,7 +397,7 @@ function renderVideoClipList() {
     <span class="video-clip-duration">${clip.durationSec ? timeText(clip.durationSec) : '--:--'}</span>
     <button class="video-clip-action" type="button" data-video-clip-up="${esc(clip.id)}" aria-label="片段 ${index + 1} 上移" title="上移" ${index === 0 || !clips.every(item => item.file) ? 'disabled' : ''}>↑</button>
     <button class="video-clip-action" type="button" data-video-clip-down="${esc(clip.id)}" aria-label="片段 ${index + 1} 下移" title="下移" ${index === clips.length - 1 || !clips.every(item => item.file) ? 'disabled' : ''}>↓</button>
-    <button class="video-clip-action video-clip-delete" type="button" data-video-clip-delete="${esc(clip.id)}" aria-label="删除片段 ${index + 1}" title="删除片段" ${clips.length <= 1 || !clips.every(item => item.file) ? 'disabled' : ''}>×</button>
+    <button class="video-clip-action video-clip-delete" type="button" data-video-clip-delete="${esc(clip.id)}" aria-label="删除片段 ${index + 1}" title="删除片段" ${!clips.every(item => item.file) ? 'disabled' : ''}>×</button>
   </li>`).join('');
 }
 
@@ -557,7 +557,11 @@ async function importVideoFiles(fileList, { append = false } = {}) {
 }
 
 async function updateVideoClipSequence(nextClips, message) {
-  if (nextClips.length < 1) return toast('至少保留一个视频片段。', 'warn');
+  if (!nextClips.length) {
+    clearImportedVideo();
+    toast('已删除全部视频片段。');
+    return;
+  }
   if (!state.videoClips.every(clip => clip.file)) return toast('请先重新选择全部片段文件，再调整顺序。', 'warn');
   const oldClips = state.videoClips;
   try {
@@ -576,6 +580,33 @@ async function updateVideoClipSequence(nextClips, message) {
   } finally {
     el.stageLoading.hidden = true;
   }
+}
+
+function clearImportedVideo() {
+  if (state.clickRecording) finishClickRecording(true);
+  clearStillTimer();
+  state.outputPlaying = false;
+  setOutputPlaying(false);
+  el.videoPlayer.pause();
+  el.videoPlayer.onloadedmetadata = null;
+  if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
+  state.videoUrl = ''; state.videoFile = null; state.videoName = ''; state.videoClips = []; state.clipReorderId = '';
+  state.duration = 0; state.width = 0; state.height = 0; state.currentTime = 0;
+  state.trimStartSec = 0; state.trimEndSec = 0; state.trimRanges = []; state.selectedTrimRangeId = '';
+  state.speedSegments = []; state.videoClickPoints = [];
+  state.previewTime = 0; state.previewMode = 'main';
+  el.videoPlayer.removeAttribute('src'); el.videoPlayer.load(); el.videoPlayer.hidden = true;
+  el.videoMeta.hidden = true; el.videoTrim.hidden = true;
+  el.stage.style.aspectRatio = '9 / 19.55';
+  el.previewResolution.textContent = '等待导入视频';
+  el.timelineDuration.textContent = '--:--'; el.timelineMid.textContent = '00:00'; el.timelineEnd.textContent = '00:00';
+  $('#video-file').value = '';
+  const stillMode = state.intro.name ? 'intro' : state.outro.name ? 'outro' : '';
+  el.videoEmpty.hidden = Boolean(stillMode);
+  if (stillMode) renderStillPreview(stillMode, stillMode === 'intro' ? 0 : introDuration());
+  else { el.stillPreview.hidden = true; renderOverlay(); renderAnnotations(); renderClickEffect(); }
+  renderVideoClipList(); renderVideoTrim();
+  updateTransportDuration(); renderAll(); updateActions(); scheduleSave();
 }
 
 function normalizeTrimRanges(raw, duration, fallbackStart = 0, fallbackEnd = duration) {
@@ -1342,7 +1373,7 @@ function finishCardDrag(event) {
 
 function renderAnnotations() {
   const step = activeStepAt();
-  if (!step || !state.highlightsEnabled) { el.annotationShapes.innerHTML = ''; return; }
+  if (!state.videoFile || !step || !state.highlightsEnabled) { el.annotationShapes.innerHTML = ''; return; }
   const width = state.width || 1000; const height = state.height || 1000;
   const contentRect = videoContentRect(); const stageRect = el.stage.getBoundingClientRect();
   el.annotationLayer.style.left = `${contentRect.left - stageRect.left}px`;
@@ -1399,6 +1430,7 @@ function maskPointForDisplay() {
 function renderClickMask() {
   const root = el.clickMaskPreview;
   if (!root) return;
+  if (!state.videoFile) { root.hidden = true; root.innerHTML = ''; return; }
   const point = state.effectThree.enabled ? maskPointForDisplay() : null;
   const region = state.maskDrawing?.draft || point?.maskRegion || (point && (state.maskDrawMode || state.effectPointMode) ? suggestedMaskRegion(point) : null);
   if (!point || !region) { root.hidden = true; root.innerHTML = ''; return; }
@@ -1456,7 +1488,7 @@ function renderClickEffect() {
   const selectedPoint = points.find(point => point.id === state.selectedClickPointId) || null;
   const handEffectEnabled = state.effectTwo.enabled || state.persistentHand.enabled || state.effectThree.enabled;
   const visualPoints = handEffectEnabled ? allClickPoints() : [];
-  const visible = visualPoints.length > 0;
+  const visible = Boolean(state.videoFile && visualPoints.length > 0);
   el.clickEffectPreview.hidden = !visible;
   el.stage.classList.toggle('is-clickpoint-mode', state.effectPointMode);
   el.stage.classList.toggle('is-mask-draw-mode', state.effectThree.enabled && state.maskDrawMode);
