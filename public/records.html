@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f6f8">
+    <title>视频解析卡 · 多客教程制作台</title>
+    <link rel="stylesheet" href="./records.css">
+    <script src="./runtime-config.js"></script>
+    <script type="module" src="./records.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="返回教程制作台">
+        <span class="brand-mark" aria-hidden="true">D</span>
+        <span>多客 <span class="brand-muted">步骤档案</span></span>
+      </a>
+      <a class="return-link" href="./">返回制作台 <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <main class="page-shell">
+      <section class="page-heading" aria-labelledby="page-title">
+        <div>
+          <h1 id="page-title">视频解析卡</h1>
+        </div>
+        <div class="record-total"><strong id="record-count">0</strong><span>条记录</span></div>
+      </section>
+
+      <section class="toolbar" aria-label="记录工具">
+        <label class="search-box">
+          <span class="search-glyph" aria-hidden="true"></span>
+          <input id="search-input" type="search" autocomplete="off" placeholder="搜索卡片名称" aria-label="搜索卡片名称">
+          <button id="clear-search" class="clear-search" type="button" aria-label="清除搜索" hidden>×</button>
+        </label>
+        <div class="toolbar-actions">
+          <label class="time-toggle"><input id="show-edited-time" type="checkbox"><span class="switch" aria-hidden="true"></span><span>显示编辑时间</span></label>
+          <details id="card-color-menu" class="card-color-menu">
+            <summary class="button secondary-button">卡片颜色</summary>
+            <div class="card-color-popover">
+              <div class="palette-toolbar">
+                <div class="face-switch" role="group" aria-label="选择要设置的卡片面">
+                  <button class="is-active" type="button" data-color-side="front" aria-pressed="true">正面</button>
+                  <button type="button" data-color-side="back" aria-pressed="false">背面</button>
+                </div>
+                <label class="custom-color" for="active-color-input"><span>自选</span><input id="active-color-input" type="color" value="#f2f0ff"></label>
+              </div>
+              <div id="color-palette" class="color-palette" role="group" aria-label="预设颜色"></div>
+            </div>
+          </details>
+          <details class="export-menu">
+            <summary class="button secondary-button">导出</summary>
+            <div class="export-options">
+              <button type="button" data-export="txt">导出 TXT</button>
+              <button type="button" data-export="json">导出 JSON</button>
+            </div>
+          </details>
+          <button id="selection-toggle" class="button secondary-button" type="button">批量删除</button>
+          <div id="selection-actions" class="selection-actions" hidden>
+            <label class="select-all-label"><input id="select-all" type="checkbox">全选</label>
+            <span id="selection-count" class="selection-count">已选 0</span>
+            <button id="delete-selected" class="button danger-button" type="button" disabled>删除所选</button>
+          </div>
+          <button id="add-record" class="button primary-button" type="button"><span aria-hidden="true">+</span> 新建卡片</button>
+        </div>
+      </section>
+
+      <div id="results-label" class="results-label" aria-live="polite">最近编辑</div>
+      <section id="record-grid" class="record-grid" aria-label="视频步骤卡片"></section>
+      <section id="empty-state" class="empty-state" hidden>
+        <span class="empty-mark" aria-hidden="true">＋</span>
+        <strong id="empty-title">还没有步骤记录</strong>
+        <span id="empty-copy">添加视频名称和解析步骤，之后可随时搜索查看。</span>
+        <button id="empty-add" class="button secondary-button" type="button">新建第一张卡片</button>
+      </section>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </main>
+
+    <dialog id="record-dialog" class="record-dialog">
+      <form id="record-form" method="dialog">
+        <div class="dialog-heading">
+          <div><h2 id="dialog-title">新建卡片</h2></div>
+          <button id="dialog-close" class="close-button" type="button" aria-label="关闭">×</button>
+        </div>
+        <label class="field-label" for="record-name">卡片名称</label>
+        <input id="record-name" class="text-field" maxlength="100" required placeholder="例如：退货单操作流程">
+        <label class="field-label" for="record-steps">解析步骤</label>
+        <textarea id="record-steps" class="text-field steps-field" required placeholder="直接粘贴解析结果，每行一个步骤"></textarea>
+        <div class="dialog-footer">
+          <button id="dialog-cancel" class="button secondary-button" type="button">取消</button>
+          <button class="button primary-button" type="submit">保存卡片</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

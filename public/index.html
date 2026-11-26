@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f5f8">
+    <script>
+      if (location.protocol === 'file:') location.replace('http://127.0.0.1:4173/');
+    </script>
+    <title>多客 · 教程制作台</title>
+    <link rel="stylesheet" href="./app.css?v=56">
+  </head>
+  <body>
+    <main id="access-gate" class="access-gate">
+      <form id="access-form" class="access-form">
+        <span class="brand-mark" aria-hidden="true">D</span>
+        <h1>多客 · 教程制作台</h1>
+        <p>输入访问码进入制作台</p>
+        <label>访问码<input id="access-code" type="password" autocomplete="current-password" required></label>
+        <button class="primary-button" type="submit">进入制作台</button>
+        <span id="access-error" class="access-error" role="alert"></span>
+        <small>视频仅在处理期间上传，任务完成后自动清理。</small>
+      </form>
+    </main>
+    <div class="app-shell" hidden>
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="多客教程制作台首页">
+          <span class="brand-mark" aria-hidden="true">D</span>
+          <span class="brand-name">多客 <span>教程制作台</span></span>
+        </a>
+        <div class="project-heading">
+          <input id="project-title" class="project-title" value="未命名教程" aria-label="项目名称">
+          <span id="save-state" class="save-state">未保存</span>
+        </div>
+        <div class="top-actions">
+          <a class="icon-text-button" href="./records.html" title="打开视频解析卡">视频解析卡</a>
+          <span id="ai-status" class="status-chip status-muted"><i></i>AI 未连接</span>
+          <button id="settings-open" class="icon-text-button" type="button" title="AI 设置">AI 设置</button>
+          <button id="project-open" class="icon-text-button" type="button">打开项目</button>
+          <input id="project-file" type="file" accept="application/json,.json" hidden>
+          <button id="project-save" class="icon-text-button" type="button">保存项目</button>
+          <button id="choose-export-directory" class="icon-text-button" type="button" title="选择视频保存位置">导出位置</button>
+          <button id="access-logout" class="icon-text-button" type="button" hidden>退出</button>
+          <button id="export-video" class="primary-button" type="button" disabled>导出视频</button>
+        </div>
+      </header>
+
+      <main class="workbench">
+        <aside class="steps-column">
+          <div class="section-heading">
+            <div>
+              <div class="eyebrow">教程流程</div>
+              <h1>步骤与旁白</h1>
+            </div>
+            <button id="add-step" class="square-button" type="button" aria-label="添加步骤" title="添加步骤">+</button>
+          </div>
+          <div id="file-drop" class="file-drop" tabindex="0" role="button" aria-label="导入录屏视频">
+            <input id="video-file" type="file" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" multiple hidden>
+            <span class="drop-icon" aria-hidden="true">↑</span>
+            <div class="drop-copy"><strong>导入未处理录屏</strong><span>MP4 / MOV，视频保留在本机</span></div>
+            <button id="choose-video" class="text-button" type="button">选择文件</button>
+          </div>
+          <div id="video-meta" class="video-meta" hidden></div>
+          <section id="video-clips-section" class="video-clips" hidden aria-label="视频片段顺序">
+            <div class="video-trim-heading"><strong>视频片段顺序</strong><button id="add-video-clips" class="tiny-text-button" type="button">添加片段</button><input id="video-clips-file" type="file" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" multiple hidden></div>
+            <ol id="video-clip-list" class="video-clip-list"></ol>
+            <div class="video-trim-summary">拖动排序或用箭头调整；删除后会重新拼接视频。</div>
+          </section>
+          <section id="video-trim" class="video-trim" hidden aria-label="视频裁切">
+            <div class="video-trim-heading"><strong>保留片段</strong><button id="trim-reset" class="tiny-text-button" type="button">恢复完整视频</button></div>
+            <div id="trim-track" class="trim-track" role="group" aria-label="视频裁切时间线"></div>
+            <div class="trim-actions"><button id="trim-split" class="tiny-text-button" type="button">在播放头分割</button><button id="trim-delete" class="tiny-text-button" type="button">删除选中片段</button></div>
+            <div id="trim-range-list" class="trim-range-list"></div>
+            <div id="trim-summary" class="video-trim-summary">导出将按保留片段顺序拼接</div>
+            <input id="trim-start" type="hidden" value="0"><input id="trim-end" type="hidden" value="0">
+          </section>
+
+          <div class="reference-block">
+            <div class="subsection-heading">
+              <div>
+                <h2>我的步骤稿</h2>
+                <p>可粘贴零散操作文字，不必预先写标题和说明；AI 会结合画面整理成步骤卡</p>
+              </div>
+              <button id="import-guide" class="text-button" type="button">粘贴</button>
+            </div>
+            <textarea id="manual-guide" rows="5" placeholder="可直接粘贴操作描述，例如：打开库存分析，按商品分类查看数据；切换到品牌维度，再选择店铺筛选。AI 会归纳标题、卡片说明和时间。"></textarea>
+            <div class="reference-actions">
+              <span id="guide-count">0 字</span>
+              <button id="parse-guide" class="text-button" type="button">按步骤稿起草</button>
+            </div>
+          </div>
+
+          <div id="visual-suggestions" class="visual-suggestions" hidden>
+            <div class="suggestions-heading"><h2>视频解析草稿</h2><span id="suggestion-count" class="count-label"></span></div>
+            <div id="suggestion-list" class="suggestion-list"></div>
+            <div class="parsed-guide-output">
+              <div class="suggestions-heading"><h2>步骤稿格式</h2><span>步骤标题 | 卡片说明 | 开始秒 | 结束秒</span></div>
+              <textarea id="parsed-guide-output" rows="7" readonly aria-label="视频解析生成的步骤稿"></textarea>
+              <div class="parsed-guide-actions">
+                <button id="copy-parsed-guide" class="text-button" type="button">复制步骤稿</button>
+                <button id="use-parsed-guide" class="secondary-button" type="button">填入我的步骤稿</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="list-heading">
+            <h2>最终步骤 <span id="step-count" class="count-label">0</span></h2>
+            <div class="final-step-actions"><button id="add-final-step" class="text-button" type="button">添加步骤</button><button id="merge-steps" class="text-button" type="button" disabled>生成可编辑稿</button></div>
+          </div>
+          <div id="step-list" class="step-list empty-list">
+            <div class="empty-note">可手动添加步骤，或粘贴步骤稿起草。</div>
+          </div>
+          <div class="analysis-actions">
+            <button id="analyze-video" class="secondary-button" type="button" disabled>视频解析器</button>
+            <button id="voice-sheet" class="text-button" type="button" disabled>导出小姐姐朗读稿</button>
+          </div>
+          <div id="analysis-status" class="inline-status" aria-live="polite"></div>
+        </aside>
+
+        <section class="preview-column" aria-label="视频预览与时间线">
+          <div class="preview-toolbar">
+            <div class="preview-title"><span class="live-dot"></span><strong>画面预览</strong><span id="preview-resolution" class="muted-label">等待导入视频</span></div>
+            <div class="toolbar-actions">
+              <button id="replace-video" class="text-button" type="button" title="重新选择原始录屏">更换视频</button>
+              <button id="still-settings-open" class="text-button" type="button">片头片尾</button>
+              <button id="highlight-toggle" class="toggle-button is-on" type="button" aria-pressed="true">框选标记</button>
+              <button id="fullscreen-preview" class="square-button" type="button" title="全屏预览" aria-label="全屏预览">⛶</button>
+            </div>
+          </div>
+          <div class="preview-stage-wrap">
+            <div id="video-stage" class="video-stage">
+              <video id="video-player" playsinline preload="metadata"></video>
+              <div id="still-preview" class="still-preview" hidden aria-label="片头片尾预览">
+                <img id="still-preview-image" alt="">
+                <div id="still-preview-text" class="still-preview-text" hidden></div>
+                <div id="still-preview-missing" class="still-preview-missing" hidden>请重新选择这张图片</div>
+              </div>
+              <div id="step-overlay" class="step-overlay style-card position-bottom" hidden>
+              </div>
+              <svg id="annotation-layer" class="annotation-layer" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="当前步骤操作标识">
+                <g id="annotation-shapes"></g>
+              </svg>
+              <div id="click-mask-preview" class="click-mask-preview" hidden aria-hidden="true"></div>
+              <div id="click-effect-preview" class="click-effect-preview" hidden aria-hidden="true"></div>
+              <button id="fullscreen-exit" class="fullscreen-exit" type="button" aria-label="退出全屏预览" title="退出全屏预览">×</button>
+              <div class="fullscreen-media-controls" aria-label="全屏视频控制">
+                <button id="fullscreen-play-toggle" class="play-button" type="button" aria-label="播放" disabled>▶</button>
+                <span id="fullscreen-time" class="time-readout">00:00 / 00:00</span>
+                <input id="fullscreen-seek" class="seek-bar" type="range" min="0" max="100" value="0" aria-label="全屏视频播放位置" disabled>
+              </div>
+              <div id="video-empty" class="video-empty">
+                <span class="empty-play" aria-hidden="true">▶</span>
+                <strong>导入录屏开始制作</strong>
+                <span>视频预览、步骤卡和框选会同步显示在这里</span>
+                <button id="empty-choose-video" class="primary-button" type="button">选择录屏</button>
+              </div>
+              <div id="stage-loading" class="stage-loading" hidden>
+                <div class="stage-loading-content">
+                  <div class="stage-loading-title"><span class="spinner"></span><strong id="processing-detail">正在处理素材</strong><span id="processing-percent">0%</span></div>
+                  <progress id="processing-progress" max="100" value="0" aria-label="素材处理进度"></progress>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="transport-row">
+            <button id="play-toggle" class="play-button" type="button" aria-label="播放" disabled>▶</button>
+            <span id="time-readout" class="time-readout">00:00 / 00:00</span>
+            <input id="seek-bar" class="seek-bar" type="range" min="0" max="100" value="0" aria-label="播放位置" disabled>
+          </div>
+          <div class="timeline-block">
+            <div class="timeline-header"><span>步骤时间线</span><span id="timeline-duration">--:--</span></div>
+            <div id="timeline" class="timeline empty-timeline"><div class="timeline-empty">步骤区间会显示在这里，可拖动调整</div></div>
+            <div class="timeline-scale"><span>00:00</span><span id="timeline-mid">00:00</span><span id="timeline-end">00:00</span></div>
+          </div>
+          <div id="frame-strip" class="frame-strip" hidden></div>
+        </section>
+
+        <aside class="inspector-column">
+          <div class="inspector-tabs" role="tablist" aria-label="项目属性">
+            <button class="inspector-tab active" id="tab-step" type="button" role="tab" aria-selected="true" data-panel="panel-step">当前步骤</button>
+            <button class="inspector-tab" id="tab-card" type="button" role="tab" aria-selected="false" data-panel="panel-card">步骤卡</button>
+            <button class="inspector-tab" id="tab-speed" type="button" role="tab" aria-selected="false" data-panel="panel-speed">速度</button>
+            <button class="inspector-tab" id="tab-effect" type="button" role="tab" aria-selected="false" data-panel="panel-effect">点击效果</button>
+            <button class="inspector-tab" id="tab-voice" type="button" role="tab" aria-selected="false" data-panel="panel-voice">配音</button>
+          </div>
+
+          <div id="panel-step" class="inspector-panel active" role="tabpanel" aria-labelledby="tab-step">
+            <div id="step-empty" class="inspector-empty">选择左侧步骤，编辑标题、旁白和出现时间。</div>
+            <div id="step-fields" hidden>
+              <div class="field-group">
+                <label for="step-title">步骤标题</label>
+                <input id="step-title" type="text" maxlength="40" placeholder="例如：选择客户">
+              </div>
+              <div class="field-group">
+                <label for="step-summary">卡片说明</label>
+                <textarea id="step-summary" rows="2" maxlength="100" placeholder="显示在步骤卡上的简短说明"></textarea>
+              </div>
+              <div class="field-group step-card-width-control">
+                <div class="label-row"><label for="step-card-width">当前卡片宽度 <output id="step-card-width-label">默认 96%</output></label><button id="step-card-width-reset" class="tiny-text-button" type="button">使用默认宽度</button></div>
+                <input id="step-card-width" class="range-control" type="range" min="50" max="100" step="1" value="96">
+                <span id="step-card-width-hint" class="field-hint">未单独设置，跟随默认宽度</span>
+              </div>
+              <section class="step-typography" aria-label="步骤卡字体和字号">
+                <div class="field-group"><label for="step-font">卡片字体</label><select id="step-font"><option value="PingFang SC">苹方</option><option value="Heiti SC">黑体</option><option value="Songti SC">宋体</option><option value="Microsoft YaHei">微软雅黑</option><option value="Arial">Arial</option><option value="custom">自定义字体</option></select></div>
+                <div id="custom-font-wrap" class="field-group" hidden><label for="step-custom-font">字体名称</label><input id="step-custom-font" type="text" maxlength="80" placeholder="输入本机已安装的字体名称"></div>
+                <div class="font-size-field"><label for="step-title-size-range">标题字号</label><div class="font-size-control"><input id="step-title-size-range" type="range" min="14" max="40" step="1" value="23" aria-label="标题字号滑块"><input id="step-title-size" type="number" min="14" max="40" step="1" value="23" aria-label="标题字号"></div></div>
+                <div class="font-size-field"><label for="step-description-size-range">说明字号</label><div class="font-size-control"><input id="step-description-size-range" type="range" min="10" max="28" step="1" value="16" aria-label="说明字号滑块"><input id="step-description-size" type="number" min="10" max="28" step="1" value="16" aria-label="说明字号"></div></div>
+                <div class="typography-defaults"><span id="typography-default-summary">新卡默认：苹方 · 标题 23px · 说明 16px</span><div><button id="reset-typography" class="tiny-text-button" type="button">恢复默认</button><button id="set-typography-default" class="tiny-text-button" type="button">设为默认</button></div></div>
+                <button id="apply-default-font" class="secondary-button apply-font-button" type="button">当前卡片样式应用到所有步骤</button>
+              </section>
+              <div class="position-control"><div class="label-row"><label>卡片位置</label><button id="reset-position" class="tiny-text-button" type="button">恢复默认</button></div><span id="position-readout">拖动预览中的卡片调整位置</span></div>
+              <div class="field-group">
+                <div class="label-row"><label for="step-narration">朗读文案</label><button id="copy-narration" class="tiny-text-button" type="button">复制朗读稿</button></div>
+                <textarea id="step-narration" rows="4" maxlength="500" placeholder="这一段旁白"></textarea>
+              </div>
+              <div hidden aria-hidden="true"><input id="step-start" type="number"><input id="step-end" type="number"></div>
+              <div class="annotation-section">
+                <div class="label-row"><label>操作标识</label><span id="annotation-count" class="field-hint">0 个</span></div>
+                <p class="field-hint">解析建议可拖动、改形状和样式；不合适的可删除。</p>
+                <div class="annotation-add-tools" role="group" aria-label="新增操作标识">
+                  <button class="secondary-button" type="button" data-add-annotation="rectangle">+ 框</button>
+                  <button class="secondary-button" type="button" data-add-annotation="circle">+ 圆</button>
+                  <button class="secondary-button" type="button" data-add-annotation="arrow">+ 箭头</button>
+                </div>
+                <div id="annotation-list" class="annotation-list"></div>
+                <div id="annotation-editor" class="annotation-editor" hidden>
+                  <div class="annotation-editor-head"><strong id="annotation-editor-title">编辑标识</strong><button id="annotation-delete" class="danger-text-button" type="button">删除</button></div>
+                  <div class="field-group"><label for="annotation-label">说明</label><input id="annotation-label" type="text" maxlength="50" placeholder="例如：选择退货尺码"></div>
+                  <div class="annotation-style-row">
+                    <label>颜色 <input id="annotation-color" type="color" value="#6254d8" aria-label="标识颜色"></label>
+                    <label>线宽 <input id="annotation-stroke" type="number" min="1" max="18" value="4" aria-label="标识线宽"></label>
+                  </div>
+                  <div class="annotation-coordinates">
+                    <label>X <input id="annotation-x" type="number" min="0" max="100" step="1"></label>
+                    <label>Y <input id="annotation-y" type="number" min="0" max="100" step="1"></label>
+                    <label>宽 <input id="annotation-w" type="number" min="1" max="100" step="1"></label>
+                    <label>高 <input id="annotation-h" type="number" min="1" max="100" step="1"></label>
+                    <label id="annotation-end-x-wrap" hidden>终点 X <input id="annotation-end-x" type="number" min="0" max="100" step="1"></label>
+                    <label id="annotation-end-y-wrap" hidden>终点 Y <input id="annotation-end-y" type="number" min="0" max="100" step="1"></label>
+                  </div>
+                  <div id="annotation-confidence" class="field-hint"></div>
+                </div>
+              </div>
+              <div class="field-group">
+                <label>步骤朗读音色</label>
+                <div class="fixed-voice-card"><strong>小姐姐 · 剪映免费音色</strong><span>此音色由剪映生成；导入生成的音频以加入当前步骤。</span></div>
+              </div>
+              <div class="field-group">
+                <label class="upload-label" for="step-audio-file">导入此步骤的小姐姐配音</label>
+                <input id="step-audio-file" class="file-control" type="file" accept="audio/*">
+                <div class="audio-file-row"><span id="step-audio-name" class="field-hint">未导入音频</span><button id="preview-step-audio" class="tiny-text-button" type="button" disabled>试听</button></div>
+              </div>
+              <div class="field-actions">
+                <button id="step-up" class="text-button" type="button">上移</button>
+                <button id="step-down" class="text-button" type="button">下移</button>
+                <button id="step-delete" class="danger-text-button" type="button">删除步骤</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="panel-card" class="inspector-panel" role="tabpanel" aria-labelledby="tab-card" hidden>
+            <div class="panel-heading"><h2>贯穿式步骤卡</h2><p>当前步骤持续显示到下一步开始</p></div>
+            <div class="style-options" role="radiogroup" aria-label="步骤卡样式">
+              <button class="style-choice selected" type="button" data-style="card" aria-pressed="true">
+                <span class="style-preview style-preview-card"><b>1/5</b><i>步骤标题</i><small>简短说明文字</small><em></em></span>
+                <span class="style-label">圆角卡片</span>
+              </button>
+              <button class="style-choice" type="button" data-style="transparent" aria-pressed="false">
+                <span class="style-preview style-preview-transparent"><b>第 1 / 5 步</b><i>步骤标题</i><em></em></span>
+                <span class="style-label">透明文字</span>
+              </button>
+              <button class="style-choice" type="button" data-style="dark" aria-pressed="false">
+                <span class="style-preview style-preview-dark"><b>1/5</b><i>步骤标题</i><small>简短说明文字</small><em></em></span>
+                <span class="style-label">深色卡片</span>
+              </button>
+              <button class="style-choice" type="button" data-style="compact" aria-pressed="false">
+                <span class="style-preview style-preview-compact"><b>1/5</b><i>当前操作步骤</i></span>
+                <span class="style-label">紧凑提示</span>
+              </button>
+            </div>
+            <div class="field-group">
+              <label for="card-position">显示位置</label>
+              <select id="card-position"><option value="bottom">画面下方</option><option value="top">画面上方</option></select>
+            </div>
+            <div class="field-group">
+              <label for="card-width">默认卡片宽度 <output id="card-width-label">96%</output></label>
+              <div class="card-width-control"><input id="card-width" class="range-control" type="range" min="50" max="100" step="1" value="96" aria-label="默认卡片宽度滑块"><input id="card-width-number" type="number" min="50" max="100" step="1" value="96" aria-label="手动输入默认卡片宽度"></div>
+              <span id="card-width-default-hint" class="field-hint">本机默认值 96% · 重置项目时保留</span>
+              <button id="apply-card-width-default" class="secondary-button apply-font-button" type="button">应用默认宽度到所有卡片</button>
+            </div>
+            <div class="field-group">
+              <label for="card-opacity">背景透明度 <output id="opacity-label">100%</output></label>
+              <input id="card-opacity" class="range-control" type="range" min="50" max="100" value="100">
+            </div>
+            <div class="field-group">
+              <label for="card-background">卡片背景色</label>
+              <div class="color-row background-color-row">
+                <button class="background-swatch selected" type="button" data-background="#ffffff" style="--swatch:#ffffff" aria-label="白色背景" aria-pressed="true"></button>
+                <button class="background-swatch" type="button" data-background="#fafafa" style="--swatch:#fafafa" aria-label="亮灰背景" aria-pressed="false"></button>
+                <button class="background-swatch" type="button" data-background="#f5faff" style="--swatch:#f5faff" aria-label="亮蓝背景" aria-pressed="false"></button>
+                <button class="background-swatch" type="button" data-background="#f5fbf7" style="--swatch:#f5fbf7" aria-label="亮绿背景" aria-pressed="false"></button>
+                <button class="background-swatch" type="button" data-background="#faf8ff" style="--swatch:#faf8ff" aria-label="亮紫背景" aria-pressed="false"></button>
+                <input id="card-background" class="color-input" type="color" value="#ffffff" aria-label="自定义卡片背景色">
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="card-accent">强调色</label>
+              <div class="color-row">
+                <button class="color-swatch selected" type="button" data-color="#6254d8" style="--swatch:#6254d8" aria-label="紫色" aria-pressed="true"></button>
+                <button class="color-swatch" type="button" data-color="#2f6fc5" style="--swatch:#2f6fc5" aria-label="蓝色" aria-pressed="false"></button>
+                <button class="color-swatch" type="button" data-color="#19866f" style="--swatch:#19866f" aria-label="绿色" aria-pressed="false"></button>
+                <input id="card-accent" class="color-input" type="color" value="#6254d8" aria-label="自定义强调色">
+              </div>
+            </div>
+          </div>
+
+          <div id="panel-effect" class="inspector-panel" role="tabpanel" aria-labelledby="tab-effect" hidden>
+            <div class="panel-heading"><h2>点击效果</h2><p>选择点击标记的手势呈现方式</p></div>
+            <button id="effect-two-apply" class="effect-one-choice effect-two-choice" type="button" aria-pressed="false">
+              <span class="effect-one-thumb effect-two-thumb"><i></i><b></b><img src="./click-hand-effect-one.png" alt=""></span>
+              <span class="effect-one-copy"><strong>单点手势</strong><small>水波不变 · 手势放大 1.5 倍 · 标记时显示</small></span>
+              <span class="effect-one-check" aria-hidden="true">✓</span>
+            </button>
+            <div class="effect-one-meta"><span id="effect-two-status">未应用</span><span class="effect-two-scale-note">手势 1.5 倍</span></div>
+            <button id="persistent-effect-apply" class="effect-one-choice effect-two-choice" type="button" aria-pressed="false">
+              <span class="effect-one-thumb effect-two-thumb"><i></i><b></b><img src="./click-hand-effect-one.png" alt=""></span>
+              <span class="effect-one-copy"><strong>连续手势</strong><small>单个手势沿轨迹点顺序移动 · 点击时播放水波</small></span>
+              <span class="effect-one-check" aria-hidden="true">✓</span>
+            </button>
+            <div class="effect-one-meta"><span id="persistent-effect-status">未应用</span><span id="click-point-count">0 个标记点</span></div>
+            <button id="effect-three-apply" class="effect-one-choice effect-two-choice" type="button" aria-pressed="false">
+              <span class="effect-one-thumb effect-three-thumb"><i></i><b></b><img src="./click-hand-effect-one.png" alt=""></span>
+              <span class="effect-one-copy"><strong>效果三</strong><small>点击时暂停 · 自定义清晰区域 · 其余画面加遮罩</small></span>
+              <span class="effect-one-check" aria-hidden="true">✓</span>
+            </button>
+            <div class="effect-one-meta"><span id="effect-three-status">未应用</span><span id="effect-three-count">0 个遮罩区域</span></div>
+            <div id="effect-three-settings" class="field-group effect-three-settings" hidden>
+              <div class="label-row"><label for="effect-three-opacity">遮罩强度 <output id="effect-three-opacity-label">43%</output></label><button id="mask-redraw" class="tiny-text-button" type="button" disabled>重新圈选区域</button></div>
+              <input id="effect-three-opacity" class="range-control" type="range" min="10" max="80" step="1" value="43">
+              <div class="mask-shape-options" role="group" aria-label="清晰区域形状"><button type="button" data-mask-shape="rectangle" aria-pressed="true">圆角矩形</button><button type="button" data-mask-shape="ellipse" aria-pressed="false">椭圆</button></div>
+              <div class="label-row mask-radius-label"><label for="effect-three-radius">圆角半径 <output id="effect-three-radius-label">18%</output></label><span><button id="mask-radius-reset" class="tiny-text-button" type="button">使用默认值</button><button id="mask-radius-set-default" class="tiny-text-button" type="button">设为默认</button></span></div>
+              <span id="mask-radius-default-hint" class="field-hint">新项目默认 18%</span>
+              <input id="effect-three-radius" class="range-control" type="range" min="0" max="50" step="1" value="18">
+              <span class="field-hint">拖动框体可移动，拖动四角可调整范围；遮罩与手势按标记点时长同步显示。</span>
+            </div>
+            <div class="field-group effect-point-tools">
+              <div class="label-row"><label id="click-point-section-title">视频标记点</label><span id="click-point-coordinates" class="field-hint">未选择</span></div>
+              <div class="record-click-row"><button id="record-clicks" class="secondary-button" type="button" disabled aria-pressed="false">▶ 从头播放并录制点击</button></div>
+              <div id="recording-playback-controls" class="recording-playback-controls" hidden><button id="pause-click-recording" class="secondary-button" type="button">Ⅱ　暂停录制</button></div>
+              <div id="mask-record-controls" class="mask-record-controls" hidden>
+                <div id="mask-record-guidance" class="mask-record-guidance" aria-live="polite">视频已暂停 · 拖动画面圈出清晰区域</div>
+                <button id="continue-click-recording" class="secondary-button" type="button" disabled>▶ 继续录制</button>
+                <div class="mask-record-secondary"><button id="stop-mask-recording" class="text-button" type="button">停止录制</button><button id="restart-mask-recording" class="text-button" type="button">从头录制</button></div>
+              </div>
+              <div class="effect-point-actions">
+                <button id="mark-click-point" class="secondary-button" type="button" disabled>在画面添加标记点</button>
+                <button id="clear-click-point" class="text-button" type="button" disabled>清空标记点</button>
+              </div>
+              <span id="effect-point-feedback" class="field-hint">点击上方按钮后，可在画面连续添加轨迹点；连续手势会沿轨迹点依次移动。</span>
+              <div id="click-point-list" class="click-point-list"></div>
+            </div>
+          </div>
+
+          <div id="panel-speed" class="inspector-panel" role="tabpanel" aria-labelledby="tab-speed" hidden>
+            <div class="panel-heading"><h2>原视频速度</h2><p>设置源视频时间区间，变速后成片时长自动调整</p></div>
+            <button id="speed-segment-add" class="secondary-button speed-add-button" type="button">+ 添加速度区间</button>
+            <div id="speed-segment-list" class="speed-segment-list"></div>
+          </div>
+
+          <div id="panel-voice" class="inspector-panel" role="tabpanel" aria-labelledby="tab-voice" hidden>
+            <div class="panel-heading"><h2>步骤配音</h2><p>使用剪映“小姐姐”音色朗读卡片文案</p></div>
+            <div class="fixed-voice-card voice-panel-card"><span>当前音色</span><strong>小姐姐 · 剪映免费音色</strong><span>导出朗读稿，在剪映生成语音后，可按步骤导入音频。</span></div>
+            <div class="field-group">
+              <label for="voice-audio-file">导入完整小姐姐配音音轨（可选）</label>
+              <input id="voice-audio-file" class="file-control" type="file" accept="audio/*">
+              <div class="audio-file-row"><span id="voice-audio-name" class="field-hint">未导入完整音轨</span><button id="preview-full-audio" class="tiny-text-button" type="button" disabled>试听</button></div>
+              <label class="check-control"><input id="keep-source-audio" type="checkbox" checked><span>保留原视频音轨</span></label>
+            </div>
+            <div class="voice-export-actions">
+              <button id="copy-all-narration" class="secondary-button" type="button" disabled>复制全部朗读稿</button>
+              <button id="download-voice-sheet" class="text-button" type="button" disabled>下载朗读稿</button>
+            </div>
+          </div>
+
+          <div class="right-footer">
+            <button id="project-reset" class="danger-text-button" type="button">重置项目</button>
+            <button id="project-json-export" class="text-button" type="button">导出项目 JSON</button>
+            <span id="render-status" aria-live="polite"></span>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <dialog id="privacy-dialog" class="modal-dialog">
+      <form method="dialog" class="modal-content">
+        <div class="modal-header"><h2>发送关键帧进行 AI 分析？</h2><button class="close-button" value="cancel" aria-label="关闭">×</button></div>
+        <p>视频会先在本机抽取关键帧；确认后，抽样画面、参考步骤和检测到的语音文本会发送给当前配置的 AI 服务。完整录屏不会上传。API 调用可能产生用量费用。</p>
+        <p class="privacy-warning">画面可能包含客户、余额或其他业务信息。请先确认使用的是可用于分析的素材，并检查抽样画面。</p>
+        <div class="modal-actions"><button class="secondary-button" value="cancel">取消</button><button id="confirm-analysis" class="primary-button" value="confirm">发送关键帧并解析</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="api-dialog" class="modal-dialog">
+      <form id="api-key-form" class="modal-content">
+        <div class="modal-header"><h2>AI 服务设置</h2><button id="api-close" class="close-button" type="button" aria-label="关闭">×</button></div>
+        <p>密钥只保存在本地服务内存中，停止服务后清除。推荐使用阿里云百炼北京地域，适合中国大陆网络环境。</p>
+        <div class="field-group"><label for="ai-provider">AI 服务</label><select id="ai-provider"><option value="qwen">阿里云百炼 Qwen（中国大陆）</option><option value="openai">OpenAI</option></select></div>
+        <div class="field-group"><label id="api-key-label" for="api-key-input">百炼 API Key</label><input id="api-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴百炼 API Key"></div>
+        <div id="qwen-settings">
+          <div class="field-group"><label for="workspace-id-input">百炼 Workspace ID</label><input id="workspace-id-input" type="text" autocomplete="off" spellcheck="false" placeholder="例如 ws-xxxxxxxx"></div>
+          <p class="field-hint settings-help">需使用北京地域创建的百炼 API Key。<a href="https://bailian.console.aliyun.com/" target="_blank" rel="noreferrer">打开百炼控制台</a> · <a href="https://help.aliyun.com/zh/model-studio/get-api-key" target="_blank" rel="noreferrer">API Key 说明</a></p>
+        </div>
+        <div class="field-group"><label for="ai-model-input">视觉与文本模型</label><input id="ai-model-input" type="text" autocomplete="off" spellcheck="false" value="qwen3-vl-plus" placeholder="qwen3-vl-plus"></div>
+        <p class="field-hint">百炼语音识别使用 qwen3-asr-flash；模型可在百炼控制台开通和查看。</p>
+        <div class="modal-actions"><button id="api-clear" class="danger-text-button" type="button">清除本次设置</button><button id="api-save" class="primary-button" type="submit">保存在本次会话</button></div>
+        <div id="api-feedback" class="field-hint" aria-live="polite"></div>
+      </form>
+    </dialog>
+
+    <dialog id="reset-project-dialog" class="modal-dialog">
+      <form method="dialog" class="modal-content">
+        <div class="modal-header"><h2>重置当前项目？</h2><button class="close-button" value="cancel" aria-label="关闭">×</button></div>
+        <p>将清空当前视频、片头片尾、步骤、卡片与点击效果设置、标记和配音素材。默认卡片宽度、圆角半径、字体偏好和已导出文件会保留。</p>
+        <div class="modal-actions"><button class="secondary-button" value="cancel">取消</button><button id="reset-project-confirm" class="danger-text-button" type="button">确认重置</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="still-settings-dialog" class="modal-dialog still-settings-dialog">
+      <form id="still-settings-form" class="modal-content">
+        <div class="modal-header"><h2>片头片尾</h2><button id="still-settings-close" class="close-button" type="button" aria-label="关闭">×</button></div>
+        <section class="still-settings-section">
+          <div class="still-section-heading"><strong>片头图片</strong><span id="intro-file-name" class="muted-label">未选择</span></div>
+          <div class="still-settings-row">
+            <button id="intro-image-drop" class="still-image-drop" type="button">拖入或选择图片</button>
+            <input id="intro-image-file" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden>
+            <label class="still-duration-field">时长（秒）<input id="intro-duration" type="number" min="0.1" max="60" step="0.1" value="5"></label>
+            <button id="intro-image-clear" class="danger-text-button" type="button">移除</button>
+          </div>
+          <label class="still-text-field">片头文字<textarea id="intro-text" rows="2" maxlength="80" placeholder="输入片头标题"></textarea></label>
+          <div class="still-text-style-row">
+            <label class="still-duration-field">字号（px）<input id="intro-text-size" type="number" min="12" max="160" step="1" value="72"></label>
+            <button id="intro-text-size-default" class="tiny-text-button" type="button">设为默认字号</button>
+            <label class="still-font-field">字体<select id="intro-text-font">
+              <option value="PingFang SC, Microsoft YaHei, sans-serif">苹方</option>
+              <option value="Songti SC, SimSun, serif">宋体</option>
+              <option value="Heiti SC, SimHei, sans-serif">黑体</option>
+              <option value="Microsoft YaHei, sans-serif">微软雅黑</option>
+              <option value="KaiTi, STKaiti, serif">楷体</option>
+              <option value="FangSong, STFangsong, serif">仿宋</option>
+              <option value="Arial, sans-serif">Arial</option>
+            </select></label>
+            <label class="still-italic-field"><input id="intro-text-italic" type="checkbox" checked> 斜体</label>
+            <label class="still-italic-field"><input id="intro-text-bold" type="checkbox" checked> 加粗</label>
+            <label class="still-color-field">文字颜色<input id="intro-text-color" type="color" value="#5b4bb7"></label>
+          </div>
+          <div class="still-text-position-row">
+            <label>水平位置 <span id="intro-text-x-label">50%</span><input id="intro-text-x" type="range" min="10" max="90" step="1" value="50"></label>
+            <label>垂直位置 <span id="intro-text-y-label">39%</span><input id="intro-text-y" type="range" min="8" max="92" step="1" value="39"></label>
+          </div>
+        </section>
+        <section class="still-settings-section">
+          <div class="still-section-heading"><strong>片尾图片</strong><span id="outro-file-name" class="muted-label">未选择</span></div>
+          <div class="still-settings-row">
+            <button id="outro-image-drop" class="still-image-drop" type="button">拖入或选择图片</button>
+            <input id="outro-image-file" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden>
+            <label class="still-duration-field">时长（秒）<input id="outro-duration" type="number" min="0.1" max="60" step="0.1" value="5"></label>
+            <button id="outro-image-clear" class="danger-text-button" type="button">移除</button>
+          </div>
+        </section>
+        <div class="still-settings-note">图片按原比例置中显示，空白处填黑；播放和导出会自动拼接片头、录屏与片尾。</div>
+        <div class="modal-actions"><button class="primary-button" type="submit">完成</button></div>
+      </form>
+    </dialog>
+
+    <div id="export-modal" class="export-modal" hidden>
+      <div class="export-box"><strong id="export-label">正在导出视频 <span id="export-percent">0%</span></strong><div class="export-progress"><i id="export-progress-bar"></i></div><span id="export-detail">准备上传并合成视频</span><button id="cancel-export" class="text-button" type="button">取消</button></div>
+    </div>
+
+    <script src="./runtime-config.js"></script>
+    <script type="module" src="./app.js?v=94"></script>
+  </body>
+</html>

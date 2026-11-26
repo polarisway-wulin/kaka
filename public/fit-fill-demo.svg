@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="760" viewBox="0 0 1240 760" fill="none">
+  <rect width="1240" height="760" rx="18" fill="#F5F6FA"/>
+  <text x="56" y="70" fill="#242637" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" font-size="30" font-weight="700">适配 vs 填满</text>
+  <text x="56" y="106" fill="#74798B" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" font-size="17">画面比例不一致时的预览区别</text>
+
+  <text x="56" y="153" fill="#35384A" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" font-size="20" font-weight="650">适配</text>
+  <text x="56" y="180" fill="#74798B" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" font-size="15">完整显示，不裁掉视频内容</text>
+  <rect x="56" y="198" width="540" height="304" rx="7" fill="#17191F"/>
+  <svg x="258.3" y="198" width="135.4" height="304" viewBox="0 0 180 404" preserveAspectRatio="none">
+    <rect width="180" height="404" fill="#FFFFFF"/>
+    <rect width="180" height="34" fill="#F2F3F6"/>
+    <circle cx="15" cy="17" r="4" fill="#21232C"/>
+    <rect x="54" y="7" width="72" height="20" rx="10" fill="#07080A"/>
+    <rect y="47" width="180" height="63" fill="#E9F7EF"/>
+    <rect x="12" y="57" width="156" height="43" rx="5" fill="#6FC58A"/>
+    <rect y="122" width="180" height="38" fill="#F3F4F7"/>
+    <text x="18" y="147" fill="#555A68" font-size="10" font-family="sans-serif">个人中心</text>
+    <text x="111" y="147" fill="#252834" font-size="10" font-family="sans-serif">功能</text>
+    <rect y="164" width="180" height="31" fill="#E9EAEE"/>
+    <g fill="#777C87"><rect x="18" y="205" width="21" height="18" rx="3"/><rect x="80" y="205" width="21" height="18" rx="3"/><rect x="141" y="205" width="21" height="18" rx="3"/></g>
+    <g fill="#ECEEF2"><rect y="236" width="180" height="39"/><rect y="279" width="180" height="39"/><rect y="322" width="180" height="39"/></g>
+    <g fill="#7A7F8A"><rect x="16" y="248" width="43" height="5" rx="2"/><rect x="16" y="291" width="68" height="5" rx="2"/><rect x="16" y="334" width="52" height="5" rx="2"/></g>
+    <rect y="370" width="180" height="34" fill="#F4F4F6"/>
+    <g fill="#7B8090"><circle cx="32" cy="382" r="5"/><circle cx="90" cy="382" r="5"/><circle cx="148" cy="382" r="5"/></g>
+  </svg>
+  <rect x="258.3" y="198" width="135.4" height="304" rx="2" stroke="#FFFFFF" stroke-opacity=".8"/>
+  <text x="56" y="538" fill="#565B6D" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" font-size="15">两侧留空，顶部和底部都保留。</text>
+
+  <text x="644" y="153" fill="#35384A" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" font-size="20" font-weight="650">填满</text>
+  <text x="644" y="180" fill="#74798B" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" font-size="15">铺满画框，超出的边缘会裁切</text>
+  <rect x="644" y="198" width="540" height="304" rx="7" fill="#17191F"/>
+  <svg x="644" y="198" width="540" height="304" viewBox="0 50 180 101.333" preserveAspectRatio="none">
+    <rect width="180" height="404" fill="#FFFFFF"/>
+    <rect width="180" height="34" fill="#F2F3F6"/>
+    <circle cx="15" cy="17" r="4" fill="#21232C"/>
+    <rect x="54" y="7" width="72" height="20" rx="10" fill="#07080A"/>
+    <rect y="47" width="180" height="63" fill="#E9F7EF"/>
+    <rect x="12" y="57" width="156" height="43" rx="5" fill="#6FC58A"/>
+    <rect y="122" width="180" height="38" fill="#F3F4F7"/>
+    <text x="18" y="147" fill="#555A68" font-size="10" font-family="sans-serif">个人中心</text>
+    <text x="111" y="147" fill="#252834" font-size="10" font-family="sans-serif">功能</text>
+    <rect y="164" width="180" height="31" fill="#E9EAEE"/>
+    <g fill="#777C87"><rect x="18" y="205" width="21" height="18" rx="3"/><rect x="80" y="205" width="21" height="18" rx="3"/><rect x="141" y="205" width="21" height="18" rx="3"/></g>
+    <g fill="#ECEEF2"><rect y="236" width="180" height="39"/><rect y="279" width="180" height="39"/><rect y="322" width="180" height="39"/></g>
+    <g fill="#7A7F8A"><rect x="16" y="248" width="43" height="5" rx="2"/><rect x="16" y="291" width="68" height="5" rx="2"/><rect x="16" y="334" width="52" height="5" rx="2"/></g>
+    <rect y="370" width="180" height="34" fill="#F4F4F6"/>
+    <g fill="#7B8090"><circle cx="32" cy="382" r="5"/><circle cx="90" cy="382" r="5"/><circle cx="148" cy="382" r="5"/></g>
+  </svg>
+  <rect x="644" y="198" width="540" height="304" rx="7" stroke="#D8DAE2"/>
+  <text x="644" y="538" fill="#565B6D" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" font-size="15">画面更大，但会丢掉部分顶部和底部。</text>
+
+  <rect x="56" y="592" width="1128" height="104" rx="8" fill="#FFFFFF" stroke="#E1E3EA"/>
+  <text x="80" y="631" fill="#343748" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" font-size="17" font-weight="650">你当前的竖屏预览</text>
+  <text x="80" y="663" fill="#666B7C" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" font-size="15">预览框会匹配视频宽高比，因此“适配”和“填满”通常看起来相同；按钮只影响预览，不改变导出视频。</text>
+</svg>

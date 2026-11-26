@@ -1,0 +1,8 @@
+node_modules/
+data/
+output/
+.env*
+*.mp4
+*.mov
+*.m4a
+*.wav

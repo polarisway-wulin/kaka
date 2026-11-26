@@ -1,0 +1,16 @@
+{
+  "name": "multikee-video-tutorial-studio",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.9.0",
+  "engines": { "node": ">=22" },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "node --watch server.mjs",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "busboy": "^1.6.0",
+    "openai": "^7.53.0"
+  }
+}

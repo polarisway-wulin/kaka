@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: polarisway-wulin-kaka-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: 10000
+      - key: PUBLIC_APP_ORIGIN
+        value: https://polarisway-wulin.github.io
+      - key: ACCESS_CODE
+        sync: false

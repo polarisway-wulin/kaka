@@ -1,0 +1,11 @@
+.git
+.github
+.codex*
+.env*
+node_modules
+data
+output
+*.mp4
+*.mov
+*.m4a
+*.wav
