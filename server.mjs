@@ -1242,7 +1242,7 @@ async function executeRenderJob(job) {
     const mapTime = sourceTime => mapSourceTime(sourceTime, speedTimeline);
     const mainOutputDuration = mapTime(fullDuration);
     const introDuration = job.files.introImage ? Math.max(.1, Math.min(60, Number(project.intro?.durationSec) || 5)) : 0;
-    const outroDuration = job.files.outroImage ? Math.max(.1, Math.min(60, Number(project.outro?.durationSec) || 5)) : 0;
+    const outroDuration = job.files.outroImage ? Math.max(.1, Math.min(60, Number(project.outro?.durationSec) || 3)) : 0;
     const hasStillSegments = introDuration > 0 || outroDuration > 0;
     const outputDuration = introDuration + mainOutputDuration + outroDuration;
     const sourceSteps = Array.isArray(project.steps) ? project.steps : [];
@@ -1456,8 +1456,6 @@ async function createRenderJob(req, res) {
     const { fields, files } = await receiveMultipart(req, workDir);
     if (!files.video) throw new Error('请选择原始视频。');
     const project = JSON.parse(fields.project || '{}');
-    if (project.intro?.name && !files.introImage) throw new Error('请重新选择片头图片后导出。');
-    if (project.outro?.name && !files.outroImage) throw new Error('请重新选择片尾图片后导出。');
     for (const still of [files.introImage, files.outroImage].filter(Boolean)) {
       if (!String(still.mimeType || '').startsWith('image/')) throw new Error('片头片尾只支持图片文件。');
     }
@@ -1468,14 +1466,15 @@ async function createRenderJob(req, res) {
       project.effectThree = { ...(project.effectThree || {}), enabled: false };
     }
     const steps = Array.isArray(project.steps) ? project.steps : [];
-    const clickPoints = [...steps.flatMap(step => Array.isArray(step.clickPoints) ? step.clickPoints : step.clickPoint ? [step.clickPoint] : []), ...(Array.isArray(project.videoClickPoints) ? project.videoClickPoints : [])];
-    if (project.effectThree?.enabled && clickPoints.some(point => !normalizeMaskRegion(point.maskRegion))) throw new Error('效果三的每个点击点都需要圈选清晰区域。');
-    const hasVideoClickEffect = Boolean((project.effectTwo?.enabled || project.persistentHand?.enabled || project.effectThree?.enabled) && project.videoClickPoints?.length);
-    if (!steps.length && !hasVideoClickEffect) throw new Error('请先添加步骤，或添加视频点击标记点。');
-    if (steps.length > 40) throw new Error('步骤卡最多导出 40 步。');
+    const firstImportedClip = (Array.isArray(project.videoClips) ? project.videoClips : []).reduce((earliest, clip, index) => {
+      const order = Number.isFinite(Number(clip.importOrder)) ? Number(clip.importOrder) : index;
+      return !earliest || order < earliest.order ? { clip, order } : earliest;
+    }, null)?.clip;
+    const requestedOutputName = String(fields.outputName || firstImportedClip?.name || files.video.filename || project.title || '教程')
+      .replace(/\.(mp4|mov|m4v)$/i, '');
     const job = {
       id: randomUUID(), accessSessionId: req.accessSession?.id || '', workDir, project, files, video: files.video,
-      state: 'queued', progress: 13, detail: '上传完成，准备渲染', error: '', outputPath: '', filename: `${safeOutputName(project.title)}-教程试片.mp4`,
+      state: 'queued', progress: 13, detail: '上传完成，准备渲染', error: '', outputPath: '', filename: `${safeOutputName(requestedOutputName)}.mp4`,
       cancelled: false, browserProcess: null, renderer: null, ffmpegProcess: null, cleanupTimer: null,
     };
     renderJobs.set(job.id, job);

@@ -7,22 +7,32 @@
     <script>
       if (location.protocol === 'file:') location.replace('http://127.0.0.1:4173/');
     </script>
+    <script src="./runtime-config.js"></script>
+    <script>
+      if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
+      try {
+        const project = JSON.parse(localStorage.getItem('multikee-tutorial-studio-project-v1') || 'null');
+        if (!window.APP_CONFIG?.requireAccessCode && (project?.videoName || project?.videoClips?.length)) document.documentElement.classList.add('restoring-video');
+      } catch {}
+    </script>
     <title>多客 · 教程制作台</title>
-    <link rel="stylesheet" href="./app.css?v=56">
+    <link rel="stylesheet" href="./app.css?v=60">
   </head>
   <body>
-    <main id="access-gate" class="access-gate">
-      <form id="access-form" class="access-form">
-        <span class="brand-mark" aria-hidden="true">D</span>
-        <h1>多客 · 教程制作台</h1>
-        <p>输入访问码进入制作台</p>
-        <label>访问码<input id="access-code" type="password" autocomplete="current-password" required></label>
-        <button class="primary-button" type="submit">进入制作台</button>
-        <span id="access-error" class="access-error" role="alert"></span>
-        <small>视频仅在处理期间上传，任务完成后自动清理。</small>
-      </form>
-    </main>
-    <div class="app-shell" hidden>
+    <template id="access-gate-template">
+      <main id="access-gate" class="access-gate" hidden>
+        <form id="access-form" class="access-form">
+          <span class="brand-mark" aria-hidden="true">D</span>
+          <h1>多客 · 教程制作台</h1>
+          <p>输入访问码进入制作台</p>
+          <label>访问码<input id="access-code" type="password" autocomplete="current-password" required></label>
+          <button class="primary-button" type="submit">进入制作台</button>
+          <span id="access-error" class="access-error" role="alert"></span>
+          <small>视频仅在处理期间上传，任务完成后自动清理。</small>
+        </form>
+      </main>
+    </template>
+    <div class="app-shell">
       <header class="topbar">
         <a class="brand" href="./" aria-label="多客教程制作台首页">
           <span class="brand-mark" aria-hidden="true">D</span>
@@ -30,7 +40,6 @@
         </a>
         <div class="project-heading">
           <input id="project-title" class="project-title" value="未命名教程" aria-label="项目名称">
-          <span id="save-state" class="save-state">未保存</span>
         </div>
         <div class="top-actions">
           <a class="icon-text-button" href="./records.html" target="_blank" rel="noopener" title="在新标签页打开视频解析卡">视频解析卡</a>
@@ -38,7 +47,7 @@
           <button id="settings-open" class="icon-text-button" type="button" title="AI 设置">AI 设置</button>
           <button id="project-open" class="icon-text-button" type="button">打开项目</button>
           <input id="project-file" type="file" accept="application/json,.json" hidden>
-          <button id="project-save" class="icon-text-button" type="button">保存项目</button>
+          <button id="project-save" class="icon-text-button" type="button">保存</button>
           <button id="choose-export-directory" class="icon-text-button" type="button" title="选择视频保存位置">导出位置</button>
           <button id="access-logout" class="icon-text-button" type="button" hidden>退出</button>
           <button id="export-video" class="primary-button" type="button" disabled>导出视频</button>
@@ -112,7 +121,6 @@
           </div>
           <div class="analysis-actions">
             <button id="analyze-video" class="secondary-button" type="button" disabled>视频解析器</button>
-            <button id="voice-sheet" class="text-button" type="button" disabled>导出小姐姐朗读稿</button>
           </div>
           <div id="analysis-status" class="inline-status" aria-live="polite"></div>
         </aside>
@@ -121,9 +129,11 @@
           <div class="preview-toolbar">
             <div class="preview-title"><span class="live-dot"></span><strong>画面预览</strong><span id="preview-resolution" class="muted-label">等待导入视频</span></div>
             <div class="toolbar-actions">
+              <button id="play-from-start" class="text-button" type="button" disabled>从头播放</button>
               <button id="replace-video" class="text-button" type="button" title="重新选择原始录屏">更换视频</button>
-              <button id="still-settings-open" class="text-button" type="button">片头片尾</button>
-              <button id="highlight-toggle" class="toggle-button is-on" type="button" aria-pressed="true">框选标记</button>
+              <button id="still-apply" class="text-button" type="button">应用片头片尾</button>
+              <button id="still-remove" class="danger-text-button" type="button" disabled>移除片头片尾</button>
+              <button id="still-settings-open" class="text-button" type="button" title="设置固定片头片尾">设置</button>
               <button id="fullscreen-preview" class="square-button" type="button" title="全屏预览" aria-label="全屏预览">⛶</button>
             </div>
           </div>
@@ -154,6 +164,7 @@
                 <span>视频预览、步骤卡和框选会同步显示在这里</span>
                 <button id="empty-choose-video" class="primary-button" type="button">选择录屏</button>
               </div>
+              <div class="video-restore-splash" role="status" aria-live="polite"><span class="spinner"></span><strong>正在恢复本机视频…</strong></div>
               <div id="stage-loading" class="stage-loading" hidden>
                 <div class="stage-loading-content">
                   <div class="stage-loading-title"><span class="spinner"></span><strong id="processing-detail">正在处理素材</strong><span id="processing-percent">0%</span></div>
@@ -337,6 +348,7 @@
             <div id="effect-three-settings" class="field-group effect-three-settings" hidden>
               <div class="label-row"><label for="effect-three-opacity">遮罩强度 <output id="effect-three-opacity-label">43%</output></label><button id="mask-redraw" class="tiny-text-button" type="button" disabled>重新圈选区域</button></div>
               <input id="effect-three-opacity" class="range-control" type="range" min="10" max="80" step="1" value="43">
+              <div class="label-row mask-opacity-default-row"><span id="mask-opacity-default-hint" class="field-hint">新项目默认 43%</span><span><button id="mask-opacity-reset" class="tiny-text-button" type="button">使用默认值</button><button id="mask-opacity-set-default" class="tiny-text-button" type="button">设为默认</button></span></div>
               <div class="mask-shape-options" role="group" aria-label="清晰区域形状"><button type="button" data-mask-shape="rectangle" aria-pressed="true">圆角矩形</button><button type="button" data-mask-shape="ellipse" aria-pressed="false">椭圆</button></div>
               <div class="label-row mask-radius-label"><label for="effect-three-radius">圆角半径 <output id="effect-three-radius-label">18%</output></label><span><button id="mask-radius-reset" class="tiny-text-button" type="button">使用默认值</button><button id="mask-radius-set-default" class="tiny-text-button" type="button">设为默认</button></span></div>
               <span id="mask-radius-default-hint" class="field-hint">新项目默认 18%</span>
@@ -420,14 +432,29 @@
     <dialog id="reset-project-dialog" class="modal-dialog">
       <form method="dialog" class="modal-content">
         <div class="modal-header"><h2>重置当前项目？</h2><button class="close-button" value="cancel" aria-label="关闭">×</button></div>
-        <p>将清空当前视频、片头片尾、步骤、卡片与点击效果设置、标记和配音素材。默认卡片宽度、圆角半径、字体偏好和已导出文件会保留。</p>
+        <p>将清空当前视频、片头片尾、步骤、卡片与点击效果设置、标记和配音素材。默认卡片样式、片头片尾固定图片及应用选项、字体偏好和已导出文件会保留。</p>
         <div class="modal-actions"><button class="secondary-button" value="cancel">取消</button><button id="reset-project-confirm" class="danger-text-button" type="button">确认重置</button></div>
       </form>
     </dialog>
 
     <dialog id="still-settings-dialog" class="modal-dialog still-settings-dialog">
       <form id="still-settings-form" class="modal-content">
-        <div class="modal-header"><h2>片头片尾</h2><button id="still-settings-close" class="close-button" type="button" aria-label="关闭">×</button></div>
+        <div class="modal-header"><h2>片头片尾设置</h2><button id="still-settings-close" class="close-button" type="button" aria-label="关闭">×</button></div>
+        <section class="still-settings-section still-defaults-section">
+          <div class="still-section-heading"><strong>固定图片</strong><span class="muted-label">本机保存</span></div>
+          <div class="still-default-row">
+            <label class="still-default-toggle"><input id="intro-default-apply" type="checkbox" checked>应用固定片头</label>
+            <button id="intro-default-image-pick" class="tiny-text-button" type="button">选择图片</button>
+            <input id="intro-default-image-file" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden>
+            <span id="intro-default-image-name" class="muted-label">未选择</span>
+          </div>
+          <div class="still-default-row">
+            <label class="still-default-toggle"><input id="outro-default-apply" type="checkbox" checked>应用固定片尾</label>
+            <button id="outro-default-image-pick" class="tiny-text-button" type="button">选择图片</button>
+            <input id="outro-default-image-file" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden>
+            <span id="outro-default-image-name" class="muted-label">未选择</span>
+          </div>
+        </section>
         <section class="still-settings-section">
           <div class="still-section-heading"><strong>片头图片</strong><span id="intro-file-name" class="muted-label">未选择</span></div>
           <div class="still-settings-row">
@@ -439,7 +466,7 @@
           <label class="still-text-field">片头文字<textarea id="intro-text" rows="2" maxlength="80" placeholder="输入片头标题"></textarea></label>
           <div class="still-text-style-row">
             <label class="still-duration-field">字号（px）<input id="intro-text-size" type="number" min="12" max="160" step="1" value="72"></label>
-            <button id="intro-text-size-default" class="tiny-text-button" type="button">设为默认字号</button>
+            <button id="intro-text-style-default" class="tiny-text-button" type="button">设为默认值</button>
             <label class="still-font-field">字体<select id="intro-text-font">
               <option value="PingFang SC, Microsoft YaHei, sans-serif">苹方</option>
               <option value="Songti SC, SimSun, serif">宋体</option>
@@ -463,7 +490,7 @@
           <div class="still-settings-row">
             <button id="outro-image-drop" class="still-image-drop" type="button">拖入或选择图片</button>
             <input id="outro-image-file" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden>
-            <label class="still-duration-field">时长（秒）<input id="outro-duration" type="number" min="0.1" max="60" step="0.1" value="5"></label>
+            <label class="still-duration-field">时长（秒）<input id="outro-duration" type="number" min="0.1" max="60" step="0.1" value="3"></label>
             <button id="outro-image-clear" class="danger-text-button" type="button">移除</button>
           </div>
         </section>
@@ -476,7 +503,17 @@
       <div class="export-box"><strong id="export-label">正在导出视频 <span id="export-percent">0%</span></strong><div class="export-progress"><i id="export-progress-bar"></i></div><span id="export-detail">准备上传并合成视频</span><button id="cancel-export" class="text-button" type="button">取消</button></div>
     </div>
 
-    <script src="./runtime-config.js"></script>
-    <script type="module" src="./app.js?v=96"></script>
+    <dialog id="export-name-dialog" class="modal-dialog export-name-dialog">
+      <form id="export-name-form" class="modal-content">
+        <div class="modal-header"><h2>导出视频</h2><button id="export-name-close" class="close-button" type="button" aria-label="关闭">×</button></div>
+        <label class="export-name-field">文件名
+          <div><input id="export-name-input" type="text" maxlength="60" required><span>.mp4</span></div>
+        </label>
+        <span class="field-hint">默认使用最初导入的第一段视频名称。</span>
+        <div class="modal-actions"><button id="export-name-cancel" class="secondary-button" type="button">取消</button><button class="primary-button" type="submit">开始导出</button></div>
+      </form>
+    </dialog>
+
+    <script type="module" src="./app.js?v=115"></script>
   </body>
 </html>
