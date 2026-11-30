@@ -120,7 +120,7 @@ const el = {
   stepFont: $('#step-font'), customFontWrap: $('#custom-font-wrap'), customFont: $('#step-custom-font'),
   titleSizeRange: $('#step-title-size-range'), titleSize: $('#step-title-size'), descriptionSizeRange: $('#step-description-size-range'), descriptionSize: $('#step-description-size'),
   stepAudioFile: $('#step-audio-file'), stepAudioName: $('#step-audio-name'), stepEmpty: $('#step-empty'),
-  stepFields: $('#step-fields'), annotationCount: $('#annotation-count'), annotationList: $('#annotation-list'), annotationEditor: $('#annotation-editor'),
+  stepFields: $('#step-fields'), voiceStepEmpty: $('#voice-step-empty'), voiceStepFields: $('#voice-step-fields'), annotationCount: $('#annotation-count'), annotationList: $('#annotation-list'), annotationEditor: $('#annotation-editor'),
   annotationEditorTitle: $('#annotation-editor-title'), annotationLabel: $('#annotation-label'), annotationColor: $('#annotation-color'),
   annotationStroke: $('#annotation-stroke'), annotationX: $('#annotation-x'), annotationY: $('#annotation-y'), annotationW: $('#annotation-w'),
   annotationH: $('#annotation-h'), annotationEndX: $('#annotation-end-x'), annotationEndY: $('#annotation-end-y'),
@@ -2344,7 +2344,8 @@ function setFixedReadVoice() {
 function renderStepInspector() {
   const step = selectedStep();
   el.stepEmpty.hidden = Boolean(step); el.stepFields.hidden = !step;
-  if (!step) { renderAnnotationList(); setFixedReadVoice(); renderClickPointList(); return; }
+  el.voiceStepEmpty.hidden = Boolean(step); el.voiceStepFields.hidden = !step;
+  if (!step) { $('#preview-step-audio').disabled = true; renderAnnotationList(); setFixedReadVoice(); renderClickPointList(); return; }
   el.stepTitle.value = step.title; el.stepSummary.value = step.summary; el.stepNarration.value = step.narration;
   el.stepStart.value = Number(step.startSec).toFixed(1); el.stepEnd.value = Number(step.endSec).toFixed(1);
   const knownFont = FONT_CHOICES.has(step.fontFamily);

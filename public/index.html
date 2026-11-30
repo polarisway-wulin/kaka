@@ -17,7 +17,7 @@
       } catch {}
     </script>
     <title>视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=63">
+    <link rel="stylesheet" href="./app.css?v=65">
   </head>
   <body>
     <template id="access-gate-template">
@@ -199,88 +199,13 @@
 
         <aside class="inspector-column">
           <div class="inspector-tabs" role="tablist" aria-label="项目属性">
-            <button class="inspector-tab active" id="tab-step" type="button" role="tab" aria-selected="true" data-panel="panel-step">当前步骤</button>
-            <button class="inspector-tab" id="tab-card" type="button" role="tab" aria-selected="false" data-panel="panel-card">步骤卡</button>
+            <button class="inspector-tab active" id="tab-card" type="button" role="tab" aria-selected="true" data-panel="panel-card">步骤卡</button>
             <button class="inspector-tab" id="tab-speed" type="button" role="tab" aria-selected="false" data-panel="panel-speed">速度</button>
             <button class="inspector-tab" id="tab-effect" type="button" role="tab" aria-selected="false" data-panel="panel-effect">点击效果</button>
             <button class="inspector-tab" id="tab-voice" type="button" role="tab" aria-selected="false" data-panel="panel-voice">配音</button>
           </div>
 
-          <div id="panel-step" class="inspector-panel active" role="tabpanel" aria-labelledby="tab-step">
-            <div id="step-empty" class="inspector-empty">选择左侧步骤，编辑标题、旁白和出现时间。</div>
-            <div id="step-fields" hidden>
-              <div class="field-group">
-                <label for="step-title">步骤标题</label>
-                <input id="step-title" type="text" maxlength="40" placeholder="例如：选择客户">
-              </div>
-              <div class="field-group">
-                <label for="step-summary">卡片说明</label>
-                <textarea id="step-summary" rows="2" maxlength="100" placeholder="显示在步骤卡上的简短说明"></textarea>
-              </div>
-              <div class="field-group step-card-width-control">
-                <div class="label-row"><label for="step-card-width">当前卡片宽度 <output id="step-card-width-label">默认 96%</output></label><button id="step-card-width-reset" class="tiny-text-button" type="button">使用默认宽度</button></div>
-                <input id="step-card-width" class="range-control" type="range" min="50" max="100" step="1" value="96">
-                <span id="step-card-width-hint" class="field-hint">未单独设置，跟随默认宽度</span>
-              </div>
-              <section class="step-typography" aria-label="步骤卡字体和字号">
-                <div class="field-group"><label for="step-font">卡片字体</label><select id="step-font"><option value="PingFang SC">苹方</option><option value="Heiti SC">黑体</option><option value="Songti SC">宋体</option><option value="Microsoft YaHei">微软雅黑</option><option value="Arial">Arial</option><option value="custom">自定义字体</option></select></div>
-                <div id="custom-font-wrap" class="field-group" hidden><label for="step-custom-font">字体名称</label><input id="step-custom-font" type="text" maxlength="80" placeholder="输入本机已安装的字体名称"></div>
-                <div class="font-size-field"><label for="step-title-size-range">标题字号</label><div class="font-size-control"><input id="step-title-size-range" type="range" min="14" max="40" step="1" value="23" aria-label="标题字号滑块"><input id="step-title-size" type="number" min="14" max="40" step="1" value="23" aria-label="标题字号"></div></div>
-                <div class="font-size-field"><label for="step-description-size-range">说明字号</label><div class="font-size-control"><input id="step-description-size-range" type="range" min="10" max="28" step="1" value="16" aria-label="说明字号滑块"><input id="step-description-size" type="number" min="10" max="28" step="1" value="16" aria-label="说明字号"></div></div>
-                <div class="typography-defaults"><span id="typography-default-summary">新卡默认：苹方 · 标题 23px · 说明 16px</span><div><button id="reset-typography" class="tiny-text-button" type="button">恢复默认</button><button id="set-typography-default" class="tiny-text-button" type="button">设为默认</button></div></div>
-                <button id="apply-default-font" class="secondary-button apply-font-button" type="button">当前卡片样式应用到所有步骤</button>
-              </section>
-              <div class="position-control"><div class="label-row"><label>卡片位置</label><button id="reset-position" class="tiny-text-button" type="button">恢复默认</button></div><span id="position-readout">拖动预览中的卡片调整位置</span></div>
-              <div class="field-group">
-                <div class="label-row"><label for="step-narration">朗读文案</label><button id="copy-narration" class="tiny-text-button" type="button">复制朗读稿</button></div>
-                <textarea id="step-narration" rows="4" maxlength="500" placeholder="这一段旁白"></textarea>
-              </div>
-              <div hidden aria-hidden="true"><input id="step-start" type="number"><input id="step-end" type="number"></div>
-              <div class="annotation-section">
-                <div class="label-row"><label>操作标识</label><span id="annotation-count" class="field-hint">0 个</span></div>
-                <p class="field-hint">解析建议可拖动、改形状和样式；不合适的可删除。</p>
-                <div class="annotation-add-tools" role="group" aria-label="新增操作标识">
-                  <button class="secondary-button" type="button" data-add-annotation="rectangle">+ 框</button>
-                  <button class="secondary-button" type="button" data-add-annotation="circle">+ 圆</button>
-                  <button class="secondary-button" type="button" data-add-annotation="arrow">+ 箭头</button>
-                </div>
-                <div id="annotation-list" class="annotation-list"></div>
-                <div id="annotation-editor" class="annotation-editor" hidden>
-                  <div class="annotation-editor-head"><strong id="annotation-editor-title">编辑标识</strong><button id="annotation-delete" class="danger-text-button" type="button">删除</button></div>
-                  <div class="field-group"><label for="annotation-label">说明</label><input id="annotation-label" type="text" maxlength="50" placeholder="例如：选择退货尺码"></div>
-                  <div class="annotation-style-row">
-                    <label>颜色 <input id="annotation-color" type="color" value="#6254d8" aria-label="标识颜色"></label>
-                    <label>线宽 <input id="annotation-stroke" type="number" min="1" max="18" value="4" aria-label="标识线宽"></label>
-                  </div>
-                  <div class="annotation-coordinates">
-                    <label>X <input id="annotation-x" type="number" min="0" max="100" step="1"></label>
-                    <label>Y <input id="annotation-y" type="number" min="0" max="100" step="1"></label>
-                    <label>宽 <input id="annotation-w" type="number" min="1" max="100" step="1"></label>
-                    <label>高 <input id="annotation-h" type="number" min="1" max="100" step="1"></label>
-                    <label id="annotation-end-x-wrap" hidden>终点 X <input id="annotation-end-x" type="number" min="0" max="100" step="1"></label>
-                    <label id="annotation-end-y-wrap" hidden>终点 Y <input id="annotation-end-y" type="number" min="0" max="100" step="1"></label>
-                  </div>
-                  <div id="annotation-confidence" class="field-hint"></div>
-                </div>
-              </div>
-              <div class="field-group">
-                <label>步骤朗读音色</label>
-                <div class="fixed-voice-card"><strong>小姐姐 · 剪映免费音色</strong><span>此音色由剪映生成；导入生成的音频以加入当前步骤。</span></div>
-              </div>
-              <div class="field-group">
-                <label class="upload-label" for="step-audio-file">导入此步骤的小姐姐配音</label>
-                <input id="step-audio-file" class="file-control" type="file" accept="audio/*">
-                <div class="audio-file-row"><span id="step-audio-name" class="field-hint">未导入音频</span><button id="preview-step-audio" class="tiny-text-button" type="button" disabled>试听</button></div>
-              </div>
-              <div class="field-actions">
-                <button id="step-up" class="text-button" type="button">上移</button>
-                <button id="step-down" class="text-button" type="button">下移</button>
-                <button id="step-delete" class="danger-text-button" type="button">删除步骤</button>
-              </div>
-            </div>
-          </div>
-
-          <div id="panel-card" class="inspector-panel" role="tabpanel" aria-labelledby="tab-card" hidden>
+          <div id="panel-card" class="inspector-panel active" role="tabpanel" aria-labelledby="tab-card">
             <div class="panel-heading"><h2>贯穿式步骤卡</h2><p>当前步骤持续显示到下一步开始</p></div>
             <div class="style-options" role="radiogroup" aria-label="步骤卡样式">
               <button class="style-choice selected" type="button" data-style="card" aria-pressed="true">
@@ -334,6 +259,70 @@
                 <input id="card-accent" class="color-input" type="color" value="#6254d8" aria-label="自定义强调色">
               </div>
             </div>
+            <section class="selected-step-card-settings" aria-label="当前步骤设置">
+              <div class="panel-heading"><h2>当前步骤设置</h2><p>选择左侧步骤，调整内容、操作标识和单步卡片样式</p></div>
+              <div id="step-empty" class="inspector-empty">选择左侧步骤进行编辑。</div>
+              <div id="step-fields" hidden>
+                <div class="field-group">
+                  <label for="step-title">步骤标题</label>
+                  <input id="step-title" type="text" maxlength="40" placeholder="例如：选择客户">
+                </div>
+                <div class="field-group">
+                  <label for="step-summary">卡片说明</label>
+                  <textarea id="step-summary" rows="2" maxlength="100" placeholder="显示在步骤卡上的简短说明"></textarea>
+                </div>
+                <div hidden aria-hidden="true"><input id="step-start" type="number"><input id="step-end" type="number"></div>
+                <div class="annotation-section">
+                  <div class="label-row"><label>操作标识</label><span id="annotation-count" class="field-hint">0 个</span></div>
+                  <p class="field-hint">解析建议可拖动、改形状和样式；不合适的可删除。</p>
+                  <div class="annotation-add-tools" role="group" aria-label="新增操作标识">
+                    <button class="secondary-button" type="button" data-add-annotation="rectangle">+ 框</button>
+                    <button class="secondary-button" type="button" data-add-annotation="circle">+ 圆</button>
+                    <button class="secondary-button" type="button" data-add-annotation="arrow">+ 箭头</button>
+                  </div>
+                  <div id="annotation-list" class="annotation-list"></div>
+                  <div id="annotation-editor" class="annotation-editor" hidden>
+                    <div class="annotation-editor-head"><strong id="annotation-editor-title">编辑标识</strong><button id="annotation-delete" class="danger-text-button" type="button">删除</button></div>
+                    <div class="field-group"><label for="annotation-label">说明</label><input id="annotation-label" type="text" maxlength="50" placeholder="例如：选择退货尺码"></div>
+                    <div class="annotation-style-row">
+                      <label>颜色 <input id="annotation-color" type="color" value="#6254d8" aria-label="标识颜色"></label>
+                      <label>线宽 <input id="annotation-stroke" type="number" min="1" max="18" value="4" aria-label="标识线宽"></label>
+                    </div>
+                    <div class="annotation-coordinates">
+                      <label>X <input id="annotation-x" type="number" min="0" max="100" step="1"></label>
+                      <label>Y <input id="annotation-y" type="number" min="0" max="100" step="1"></label>
+                      <label>宽 <input id="annotation-w" type="number" min="1" max="100" step="1"></label>
+                      <label>高 <input id="annotation-h" type="number" min="1" max="100" step="1"></label>
+                      <label id="annotation-end-x-wrap" hidden>终点 X <input id="annotation-end-x" type="number" min="0" max="100" step="1"></label>
+                      <label id="annotation-end-y-wrap" hidden>终点 Y <input id="annotation-end-y" type="number" min="0" max="100" step="1"></label>
+                    </div>
+                    <div id="annotation-confidence" class="field-hint"></div>
+                  </div>
+                </div>
+                <div class="field-actions">
+                  <button id="step-up" class="text-button" type="button">上移</button>
+                  <button id="step-down" class="text-button" type="button">下移</button>
+                  <button id="step-delete" class="danger-text-button" type="button">删除步骤</button>
+                </div>
+                <section class="step-selected-appearance" aria-label="当前步骤卡片宽度、字体和位置">
+                  <div class="panel-heading"><h2>当前步骤卡片样式</h2><p>只影响选中的这一步</p></div>
+                  <div class="field-group step-card-width-control">
+                    <div class="label-row"><label for="step-card-width">当前卡片宽度 <output id="step-card-width-label">默认 96%</output></label><button id="step-card-width-reset" class="tiny-text-button" type="button">使用默认宽度</button></div>
+                    <input id="step-card-width" class="range-control" type="range" min="50" max="100" step="1" value="96">
+                    <span id="step-card-width-hint" class="field-hint">未单独设置，跟随默认宽度</span>
+                  </div>
+                  <section class="step-typography" aria-label="步骤卡字体和字号">
+                    <div class="field-group"><label for="step-font">卡片字体</label><select id="step-font"><option value="PingFang SC">苹方</option><option value="Heiti SC">黑体</option><option value="Songti SC">宋体</option><option value="Microsoft YaHei">微软雅黑</option><option value="Arial">Arial</option><option value="custom">自定义字体</option></select></div>
+                    <div id="custom-font-wrap" class="field-group" hidden><label for="step-custom-font">字体名称</label><input id="step-custom-font" type="text" maxlength="80" placeholder="输入本机已安装的字体名称"></div>
+                    <div class="font-size-field"><label for="step-title-size-range">标题字号</label><div class="font-size-control"><input id="step-title-size-range" type="range" min="14" max="40" step="1" value="23" aria-label="标题字号滑块"><input id="step-title-size" type="number" min="14" max="40" step="1" value="23" aria-label="标题字号"></div></div>
+                    <div class="font-size-field"><label for="step-description-size-range">说明字号</label><div class="font-size-control"><input id="step-description-size-range" type="range" min="10" max="28" step="1" value="16" aria-label="说明字号滑块"><input id="step-description-size" type="number" min="10" max="28" step="1" value="16" aria-label="说明字号"></div></div>
+                    <div class="typography-defaults"><span id="typography-default-summary">新卡默认：苹方 · 标题 23px · 说明 16px</span><div><button id="reset-typography" class="tiny-text-button" type="button">恢复默认</button><button id="set-typography-default" class="tiny-text-button" type="button">设为默认</button></div></div>
+                    <button id="apply-default-font" class="secondary-button apply-font-button" type="button">当前卡片样式应用到所有步骤</button>
+                  </section>
+                  <div class="position-control"><div class="label-row"><label>卡片位置</label><button id="reset-position" class="tiny-text-button" type="button">恢复默认</button></div><span id="position-readout">拖动预览中的卡片调整位置</span></div>
+                </section>
+              </div>
+            </section>
           </div>
 
           <div id="panel-effect" class="inspector-panel" role="tabpanel" aria-labelledby="tab-effect" hidden>
@@ -392,6 +381,21 @@
 
           <div id="panel-voice" class="inspector-panel" role="tabpanel" aria-labelledby="tab-voice" hidden>
             <div class="panel-heading"><h2>步骤配音</h2><p>使用剪映“小姐姐”音色朗读卡片文案</p></div>
+            <section class="voice-step-section" aria-label="当前步骤旁白和配音">
+              <div class="selected-step-subheading"><strong>当前步骤旁白和配音</strong></div>
+              <div id="voice-step-empty" class="inspector-empty">选择左侧步骤后，可编辑旁白并导入该步骤的配音。</div>
+              <div id="voice-step-fields" hidden>
+                <div class="field-group">
+                  <div class="label-row"><label for="step-narration">朗读文案</label><button id="copy-narration" class="tiny-text-button" type="button">复制朗读稿</button></div>
+                  <textarea id="step-narration" rows="4" maxlength="500" placeholder="这一段旁白"></textarea>
+                </div>
+                <div class="field-group">
+                  <label class="upload-label" for="step-audio-file">导入此步骤的小姐姐配音</label>
+                  <input id="step-audio-file" class="file-control" type="file" accept="audio/*">
+                  <div class="audio-file-row"><span id="step-audio-name" class="field-hint">未导入音频</span><button id="preview-step-audio" class="tiny-text-button" type="button" disabled>试听</button></div>
+                </div>
+              </div>
+            </section>
             <div class="fixed-voice-card voice-panel-card"><span>当前音色</span><strong>小姐姐 · 剪映免费音色</strong><span>导出朗读稿，在剪映生成语音后，可按步骤导入音频。</span></div>
             <div class="field-group">
               <label for="voice-audio-file">导入完整小姐姐配音音轨（可选）</label>
@@ -525,6 +529,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=118"></script>
+    <script type="module" src="./app.js?v=120"></script>
   </body>
 </html>
