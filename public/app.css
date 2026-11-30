@@ -78,6 +78,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .steps-column { display: flex; flex-direction: column; padding: 16px 15px 12px; overflow: hidden; container-name: step-list-column; container-type: inline-size; }
 .section-heading, .subsection-heading, .label-row, .list-heading, .preview-toolbar, .preview-title, .toolbar-actions, .transport-row, .timeline-header, .field-actions, .voice-select-row, .panel-heading, .right-footer, .reference-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .section-heading { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.left-workflow-tabs { display: grid; grid-template-columns: 1fr 1fr; flex: 0 0 42px; min-height: 42px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.left-workflow-tab { position: relative; border: 0; padding: 0 6px; background: var(--surface); color: #797d89; font-size: 11px; cursor: pointer; }
+.left-workflow-tab.is-active { color: var(--accent); font-weight: 700; }
+.left-workflow-tab.is-active::after { content: ""; position: absolute; right: 18%; bottom: 0; left: 18%; height: 2px; background: var(--accent); }
+.left-workflow-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.left-tab-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.left-tab-panel[hidden] { display: none; }
+.left-video-panel { overflow-y: auto; overscroll-behavior: contain; padding: 0 3px 4px 0; scrollbar-width: thin; }
+.left-steps-panel { overflow: hidden; }
 .eyebrow { margin-bottom: 4px; color: var(--accent); font-size: 10px; font-weight: 700; }
 h1, h2, p { margin: 0; }
 h1 { font-size: 16px; line-height: 1.3; }

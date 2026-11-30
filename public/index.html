@@ -17,7 +17,7 @@
       } catch {}
     </script>
     <title>视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=60">
+    <link rel="stylesheet" href="./app.css?v=62">
   </head>
   <body>
     <template id="access-gate-template">
@@ -60,66 +60,75 @@
           <div class="section-heading">
             <div>
               <div class="eyebrow">教程流程</div>
-              <h1>步骤与旁白</h1>
+              <h1>制作内容</h1>
             </div>
             <button id="add-step" class="square-button" type="button" aria-label="添加步骤" title="添加步骤">+</button>
           </div>
-          <div id="file-drop" class="file-drop" tabindex="0" role="button" aria-label="导入录屏视频">
-            <input id="video-file" type="file" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" multiple hidden>
-            <span class="drop-icon" aria-hidden="true">↑</span>
-            <div class="drop-copy"><strong>导入未处理录屏</strong><span>MP4 / MOV，视频保留在本机</span></div>
-            <button id="choose-video" class="text-button" type="button">选择文件</button>
+          <div class="left-workflow-tabs" role="tablist" aria-label="制作内容">
+            <button id="left-tab-video" class="left-workflow-tab is-active" type="button" role="tab" data-left-tab="video" aria-selected="true" aria-controls="left-panel-video">视频素材</button>
+            <button id="left-tab-steps" class="left-workflow-tab" type="button" role="tab" data-left-tab="steps" aria-selected="false" aria-controls="left-panel-steps" tabindex="-1">步骤与旁白</button>
           </div>
-          <div id="video-meta" class="video-meta" hidden></div>
-          <section id="video-clips-section" class="video-clips" hidden aria-label="视频片段顺序">
-            <div class="video-trim-heading"><strong>视频片段顺序</strong><button id="add-video-clips" class="tiny-text-button" type="button">添加片段</button><input id="video-clips-file" type="file" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" multiple hidden></div>
-            <ol id="video-clip-list" class="video-clip-list"></ol>
-            <div class="video-trim-summary">拖动排序或用箭头调整；删除后会重新拼接视频。</div>
-          </section>
-          <section id="video-trim" class="video-trim" hidden aria-label="视频裁切">
-            <div class="video-trim-heading"><strong>保留片段</strong><button id="trim-reset" class="tiny-text-button" type="button">恢复完整视频</button></div>
-            <div id="trim-track" class="trim-track" role="group" aria-label="视频裁切时间线"></div>
-            <div class="trim-actions"><button id="trim-split" class="tiny-text-button" type="button">在播放头分割</button><button id="trim-delete" class="tiny-text-button" type="button">删除选中片段</button></div>
-            <div id="trim-range-list" class="trim-range-list"></div>
-            <div id="trim-summary" class="video-trim-summary">导出将按保留片段顺序拼接</div>
-            <input id="trim-start" type="hidden" value="0"><input id="trim-end" type="hidden" value="0">
+
+          <section id="left-panel-video" class="left-tab-panel left-video-panel" role="tabpanel" aria-labelledby="left-tab-video">
+            <div id="file-drop" class="file-drop" tabindex="0" role="button" aria-label="导入录屏视频">
+              <input id="video-file" type="file" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" multiple hidden>
+              <span class="drop-icon" aria-hidden="true">↑</span>
+              <div class="drop-copy"><strong>导入未处理录屏</strong><span>MP4 / MOV，视频保留在本机</span></div>
+              <button id="choose-video" class="text-button" type="button">选择文件</button>
+            </div>
+            <div id="video-meta" class="video-meta" hidden></div>
+            <section id="video-clips-section" class="video-clips" hidden aria-label="视频片段顺序">
+              <div class="video-trim-heading"><strong>视频片段顺序</strong><button id="add-video-clips" class="tiny-text-button" type="button">添加片段</button><input id="video-clips-file" type="file" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" multiple hidden></div>
+              <ol id="video-clip-list" class="video-clip-list"></ol>
+              <div class="video-trim-summary">拖动排序或用箭头调整；删除后会重新拼接视频。</div>
+            </section>
+            <section id="video-trim" class="video-trim" hidden aria-label="视频裁切">
+              <div class="video-trim-heading"><strong>保留片段</strong><button id="trim-reset" class="tiny-text-button" type="button">恢复完整视频</button></div>
+              <div id="trim-track" class="trim-track" role="group" aria-label="视频裁切时间线"></div>
+              <div class="trim-actions"><button id="trim-split" class="tiny-text-button" type="button">在播放头分割</button><button id="trim-delete" class="tiny-text-button" type="button">删除选中片段</button></div>
+              <div id="trim-range-list" class="trim-range-list"></div>
+              <div id="trim-summary" class="video-trim-summary">导出将按保留片段顺序拼接</div>
+              <input id="trim-start" type="hidden" value="0"><input id="trim-end" type="hidden" value="0">
+            </section>
           </section>
 
-          <div class="reference-block">
-            <div class="subsection-heading">
-              <div>
-                <h2>我的步骤稿</h2>
-                <p>可粘贴零散操作文字，不必预先写标题和说明；AI 会结合画面整理成步骤卡</p>
+          <section id="left-panel-steps" class="left-tab-panel left-steps-panel" role="tabpanel" aria-labelledby="left-tab-steps" hidden>
+            <div class="reference-block">
+              <div class="subsection-heading">
+                <div>
+                  <h2>我的步骤稿</h2>
+                  <p>可粘贴零散操作文字，不必预先写标题和说明；AI 会结合画面整理成步骤卡</p>
+                </div>
+                <button id="import-guide" class="text-button" type="button">粘贴</button>
               </div>
-              <button id="import-guide" class="text-button" type="button">粘贴</button>
-            </div>
-            <textarea id="manual-guide" rows="5" placeholder="可直接粘贴操作描述，例如：打开库存分析，按商品分类查看数据；切换到品牌维度，再选择店铺筛选。AI 会归纳标题、卡片说明和时间。"></textarea>
-            <div class="reference-actions">
-              <span id="guide-count">0 字</span>
-              <button id="parse-guide" class="text-button" type="button">按步骤稿起草</button>
-            </div>
-          </div>
-
-          <div id="visual-suggestions" class="visual-suggestions" hidden>
-            <div class="suggestions-heading"><h2>视频解析草稿</h2><span id="suggestion-count" class="count-label"></span></div>
-            <div id="suggestion-list" class="suggestion-list"></div>
-            <div class="parsed-guide-output">
-              <div class="suggestions-heading"><h2>步骤稿格式</h2><span>步骤标题 | 卡片说明 | 开始秒 | 结束秒</span></div>
-              <textarea id="parsed-guide-output" rows="7" readonly aria-label="视频解析生成的步骤稿"></textarea>
-              <div class="parsed-guide-actions">
-                <button id="copy-parsed-guide" class="text-button" type="button">复制步骤稿</button>
-                <button id="use-parsed-guide" class="secondary-button" type="button">填入我的步骤稿</button>
+              <textarea id="manual-guide" rows="5" placeholder="可直接粘贴操作描述，例如：打开库存分析，按商品分类查看数据；切换到品牌维度，再选择店铺筛选。AI 会归纳标题、卡片说明和时间。"></textarea>
+              <div class="reference-actions">
+                <span id="guide-count">0 字</span>
+                <button id="parse-guide" class="text-button" type="button">按步骤稿起草</button>
               </div>
             </div>
-          </div>
 
-          <div class="list-heading">
-            <h2>最终步骤 <span id="step-count" class="count-label">0</span></h2>
-            <div class="final-step-actions"><button id="add-final-step" class="text-button" type="button">添加步骤</button><button id="merge-steps" class="text-button" type="button" disabled>生成可编辑稿</button></div>
-          </div>
-          <div id="step-list" class="step-list empty-list">
-            <div class="empty-note">可手动添加步骤，或粘贴步骤稿起草。</div>
-          </div>
+            <div id="visual-suggestions" class="visual-suggestions" hidden>
+              <div class="suggestions-heading"><h2>视频解析草稿</h2><span id="suggestion-count" class="count-label"></span></div>
+              <div id="suggestion-list" class="suggestion-list"></div>
+              <div class="parsed-guide-output">
+                <div class="suggestions-heading"><h2>步骤稿格式</h2><span>步骤标题 | 卡片说明 | 开始秒 | 结束秒</span></div>
+                <textarea id="parsed-guide-output" rows="7" readonly aria-label="视频解析生成的步骤稿"></textarea>
+                <div class="parsed-guide-actions">
+                  <button id="copy-parsed-guide" class="text-button" type="button">复制步骤稿</button>
+                  <button id="use-parsed-guide" class="secondary-button" type="button">填入我的步骤稿</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="list-heading">
+              <h2>最终步骤 <span id="step-count" class="count-label">0</span></h2>
+              <div class="final-step-actions"><button id="add-final-step" class="text-button" type="button">添加步骤</button><button id="merge-steps" class="text-button" type="button" disabled>生成可编辑稿</button></div>
+            </div>
+            <div id="step-list" class="step-list empty-list">
+              <div class="empty-note">可手动添加步骤，或粘贴步骤稿起草。</div>
+            </div>
+          </section>
           <div class="analysis-actions">
             <button id="analyze-video" class="secondary-button" type="button" disabled>视频解析器</button>
           </div>
@@ -515,6 +524,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=116"></script>
+    <script type="module" src="./app.js?v=118"></script>
   </body>
 </html>

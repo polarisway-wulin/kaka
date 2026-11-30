@@ -2723,6 +2723,7 @@ async function checkStatus() {
 
 async function apiAnalyze() {
   if (!state.videoFile) return toast('请先导入录屏。', 'warn');
+  setLeftWorkflowTab('steps');
   await runLocalAnalyze();
 }
 
@@ -2792,6 +2793,7 @@ async function runLocalAnalyze() {
 
 async function runAnalyze() {
   $('#privacy-dialog').close();
+  setLeftWorkflowTab('steps');
   el.stageLoading.hidden = false;
   statusText(el.analysisStatus, '本机正在抽取关键帧和检测语音…');
   const form = new FormData(); form.append('video', state.videoFile, state.videoFile.name); form.append('manualGuide', state.manualGuide); form.append('trimStartSec', String(state.trimStartSec)); form.append('trimEndSec', String(state.trimEndSec));
@@ -3082,8 +3084,32 @@ function loadProject(project) {
   void restoreDefaultImagesForProject();
 }
 
+function setLeftWorkflowTab(tabName) {
+  const activeTab = tabName === 'steps' ? 'steps' : 'video';
+  const tabs = [
+    { name: 'video', button: $('#left-tab-video'), panel: $('#left-panel-video') },
+    { name: 'steps', button: $('#left-tab-steps'), panel: $('#left-panel-steps') },
+  ];
+  for (const tab of tabs) {
+    const active = tab.name === activeTab;
+    tab.button.classList.toggle('is-active', active);
+    tab.button.setAttribute('aria-selected', String(active));
+    tab.button.tabIndex = active ? 0 : -1;
+    tab.panel.hidden = !active;
+  }
+}
+
 function registerEvents() {
   let videoPickerMode = 'append';
+  $('#left-tab-video').addEventListener('click', () => setLeftWorkflowTab('video'));
+  $('#left-tab-steps').addEventListener('click', () => setLeftWorkflowTab('steps'));
+  $('.left-workflow-tabs').addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const nextTab = event.key === 'Home' || event.key === 'ArrowLeft' ? 'video' : 'steps';
+    setLeftWorkflowTab(nextTab);
+    $(`#left-tab-${nextTab}`).focus();
+  });
   const chooseVideo = (mode = (state.videoClips.length ? 'append' : 'replace')) => {
     videoPickerMode = mode;
     $('#video-file').click();
@@ -3295,7 +3321,7 @@ function registerEvents() {
   $('#analyze-video').addEventListener('click', apiAnalyze);
   $('#confirm-analysis').addEventListener('click', event => { event.preventDefault(); runAnalysis(); });
   $('#merge-steps').addEventListener('click', mergeFinalSteps);
-  $('#add-step').addEventListener('click', () => addStep());
+  $('#add-step').addEventListener('click', () => { setLeftWorkflowTab('steps'); addStep(); });
   $('#add-final-step').addEventListener('click', () => {
     if (state.steps.length >= 40) return toast('步骤卡最多 40 步。', 'warn');
     addStep();
