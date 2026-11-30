@@ -16,15 +16,15 @@
         if (!window.APP_CONFIG?.requireAccessCode && (project?.videoName || project?.videoClips?.length)) document.documentElement.classList.add('restoring-video');
       } catch {}
     </script>
-    <title>多客 · 教程制作台</title>
+    <title>视频制作台</title>
     <link rel="stylesheet" href="./app.css?v=60">
   </head>
   <body>
     <template id="access-gate-template">
       <main id="access-gate" class="access-gate" hidden>
         <form id="access-form" class="access-form">
-          <span class="brand-mark" aria-hidden="true">D</span>
-          <h1>多客 · 教程制作台</h1>
+          <span class="brand-mark" aria-hidden="true"><img src="./favicon.svg?v=2" alt=""></span>
+          <h1>视频制作台</h1>
           <p>输入访问码进入制作台</p>
           <label>访问码<input id="access-code" type="password" autocomplete="current-password" required></label>
           <button class="primary-button" type="submit">进入制作台</button>
@@ -35,9 +35,9 @@
     </template>
     <div class="app-shell">
       <header class="topbar">
-        <a class="brand" href="./" aria-label="多客教程制作台首页">
-          <span class="brand-mark" aria-hidden="true">D</span>
-          <span class="brand-name">多客 <span>教程制作台</span></span>
+        <a class="brand" href="./" aria-label="视频制作台首页">
+          <span class="brand-mark" aria-hidden="true"><img src="./favicon.svg?v=2" alt=""></span>
+          <span class="brand-name">视频制作台</span>
         </a>
         <div class="project-heading">
           <input id="project-title" class="project-title" value="未命名教程" aria-label="项目名称">
