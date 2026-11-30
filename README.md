@@ -38,15 +38,3 @@ pnpm dev
 剪映音色库会随账号、地区和版本变化；当前网页工具提供本地音色清单，可粘贴导入并标记免费、会员或待核验。音色选择会写入配音清单，但实际 TTS 需在剪映内生成；生成后可把音频按步骤或整段导入本工具再导出成片。
 
 本机若无法自动找到 FFmpeg，可在启动前设置 `FFMPEG_PATH` 和 `FFPROBE_PATH`。
-
-## 免费试用部署
-
-仓库通过 GitHub Actions 将 `public/` 发布到 GitHub Pages；Render Blueprint 在免费 Web Service 上运行 Node、Chromium 和 FFmpeg，不创建数据库。
-
-首次发布后：
-
-1. 在 Render Dashboard 从本仓库创建 Blueprint，并为服务设置 `ACCESS_CODE`。该码只用于保护公开 API，不要提交到 GitHub。
-2. 等待 Render 服务上线。默认 API 地址为 `https://polarisway-wulin-kaka-api.onrender.com`；如实际域名不同，在 GitHub 仓库的 Actions variables 中设置 `API_BASE_URL`。
-3. 在仓库 Settings → Pages 将发布来源设为 GitHub Actions，随后查看 `Deploy GitHub Pages` 工作流完成情况。
-
-这是单人免费试用模式：访问码由使用者共享，不是独立账号；项目保存在各自浏览器中，不会跨设备同步。免费服务闲置时会休眠，视频处理性能和可用性受免费资源限制；本机 Vision OCR 不包含在云端版本中。视频只为处理临时上传，后端工作目录会在任务完成后清理。
