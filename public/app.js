@@ -89,7 +89,7 @@ function readStillImageApplyDefaults() {
 }
 
 const state = {
-  title: '未命名教程', videoFile: null, videoUrl: '', videoName: '', duration: 0, trimStartSec: 0, trimEndSec: 0, trimRanges: [], selectedTrimRangeId: '', width: 0, height: 0,
+  title: '未命名教程', titleManuallyEdited: false, videoFile: null, videoUrl: '', videoName: '', duration: 0, trimStartSec: 0, trimEndSec: 0, trimRanges: [], selectedTrimRangeId: '', width: 0, height: 0,
   videoClips: [], clipReorderId: '', videoRestoreRevision: 0,
   introTextStyleDefault: { ...DEFAULT_INTRO_TEXT_STYLE },
   intro: { file: null, url: '', name: '', durationSec: 5, text: '', ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
@@ -407,7 +407,7 @@ async function restoreCachedVideoClips(expectedIds, revision) {
 
 function snapshot() {
   return {
-    version: 3, title: state.title, videoName: state.videoName, videoClips: state.videoClips.map(({ id, name, size, durationSec, width, height, importOrder }) => ({ id, name, size, durationSec, width, height, importOrder })), duration: state.duration, trimStartSec: state.trimStartSec, trimEndSec: state.trimEndSec, trimRanges: state.trimRanges, width: state.width, height: state.height, stillImagesExplicitlyApplied: state.stillImagesExplicitlyApplied,
+    version: 3, title: state.title, titleManuallyEdited: state.titleManuallyEdited, videoName: state.videoName, videoClips: state.videoClips.map(({ id, name, size, durationSec, width, height, importOrder }) => ({ id, name, size, durationSec, width, height, importOrder })), duration: state.duration, trimStartSec: state.trimStartSec, trimEndSec: state.trimEndSec, trimRanges: state.trimRanges, width: state.width, height: state.height, stillImagesExplicitlyApplied: state.stillImagesExplicitlyApplied,
     intro: { name: state.intro.name, durationSec: state.intro.durationSec, text: state.intro.text, textSize: state.intro.textSize, textItalic: state.intro.textItalic, textBold: state.intro.textBold, textColor: state.intro.textColor, textFontFamily: state.intro.textFontFamily, textX: state.intro.textX, textY: state.intro.textY, defaultImageApplied: state.intro.defaultImageApplied }, outro: { name: state.outro.name, durationSec: state.outro.durationSec, defaultImageApplied: state.outro.defaultImageApplied },
     manualGuide: state.manualGuide, transcript: state.transcript, visualSteps: state.visualSteps, visualStepsSource: state.visualStepsSource, reviewNotes: state.reviewNotes,
     steps: state.steps, videoClickPoints: state.videoClickPoints, cardStyle: state.cardStyle, cardPosition: state.cardPosition, cardWidth: state.cardWidth, cardOpacity: state.cardOpacity,
@@ -522,6 +522,10 @@ function setVideo(file, options = {}) {
   if (!file) return;
   if (state.clickRecording) finishClickRecording(true);
   const clips = options.clips?.length ? options.clips : [{ id: uid(), file, name: file.name, size: file.size, durationSec: 0 }];
+  if (!state.videoClips.length && !state.titleManuallyEdited) {
+    state.title = firstImportedVideoName(clips) || '未命名教程';
+    el.projectTitle.value = state.title;
+  }
   const displayName = clips.map(clip => clip.name).join(' + ');
   const reopeningProjectVideo = Boolean(state.videoName && state.videoName === displayName && state.duration);
   if (!options.preserveTimeline && !reopeningProjectVideo) { state.trimStartSec = 0; state.trimEndSec = 0; state.trimRanges = []; state.selectedTrimRangeId = ''; }
@@ -2564,14 +2568,17 @@ function moveStep(direction) {
 }
 
 function safeName(name) { return String(name || '教程').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 60); }
-function defaultExportName() {
-  const clips = state.videoClips || [];
-  const first = clips.length ? clips.reduce((earliest, clip, index) => {
+function firstImportedVideoName(clips = state.videoClips) {
+  const first = (clips || []).reduce((earliest, clip, index) => {
     const order = Number.isFinite(Number(clip.importOrder)) ? Number(clip.importOrder) : index;
     return !earliest || order < earliest.order ? { clip, order } : earliest;
-  }, null)?.clip : null;
-  const sourceName = first?.name || state.videoFile?.name || state.videoName || state.title;
-  return safeName(String(sourceName || '教程').replace(/\.(mp4|mov|m4v)$/i, ''));
+  }, null)?.clip;
+  return safeName(String(first?.name || '').replace(/\.(mp4|mov|m4v)$/i, '').trim());
+}
+function defaultExportName() {
+  const projectName = safeName(String(state.title || '').trim());
+  if (projectName && projectName !== '未命名教程') return projectName;
+  return firstImportedVideoName() || safeName(state.videoFile?.name || state.videoName || '教程');
 }
 
 function openExportNameDialog() {
@@ -2611,6 +2618,7 @@ function resetProject() {
   state.previewTime = 0; state.previewMode = 'main'; state.outputPlaying = false;
   el.stillPreview.hidden = true; syncStillSettingsDialog();
   state.title = '未命名教程';
+  state.titleManuallyEdited = false;
   state.manualGuide = '';
   state.transcript = '';
   state.visualSteps = [];
@@ -2834,7 +2842,7 @@ async function mergeFinalSteps() {
   statusText(el.analysisStatus, '正在按参考稿整理并合并画面建议…');
   try {
     const result = await requestApi('/api/merge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ manualGuide: state.manualGuide, transcript: state.transcript, visualSteps: state.visualSteps }) });
-    state.title = result.title || state.title;
+    if (result.title) { state.title = result.title; state.titleManuallyEdited = true; }
     state.steps = normalizeApiSteps(result.steps);
     state.visualSteps = state.steps.map(step => ({ ...step }));
     state.visualStepsSource = 'ai';
@@ -3001,6 +3009,8 @@ function loadProject(project) {
   state.videoClips = Array.isArray(project.videoClips) && project.videoClips.length
     ? project.videoClips.map((clip, index) => ({ id: clip.id || uid(), name: String(clip.name || ''), size: Number(clip.size || 0), durationSec: Number(clip.durationSec || 0), width: Number(clip.width || 0), height: Number(clip.height || 0), importOrder: Number.isFinite(Number(clip.importOrder)) ? Number(clip.importOrder) : index, file: null }))
     : state.videoName ? [{ id: uid(), name: state.videoName, size: 0, durationSec: Number(project.duration || 0), width: Number(project.width || 0), height: Number(project.height || 0), file: null }] : [];
+  state.titleManuallyEdited = project.titleManuallyEdited === true || (project.titleManuallyEdited == null && state.title !== '未命名教程');
+  if (!state.titleManuallyEdited && state.videoClips.length) state.title = firstImportedVideoName(state.videoClips) || state.title;
   state.clipReorderId = '';
   renderVideoClipList();
   state.duration = Number(project.duration || 0); state.width = Number(project.width || 0); state.height = Number(project.height || 0);
@@ -3243,7 +3253,7 @@ function registerEvents() {
   $('#trim-split').addEventListener('click', splitTrimAtPlayhead);
   $('#trim-delete').addEventListener('click', deleteSelectedTrimRange);
   $('#trim-reset').addEventListener('click', resetVideoTrim);
-  el.projectTitle.addEventListener('input', () => { state.title = el.projectTitle.value; scheduleSave(); });
+  el.projectTitle.addEventListener('input', () => { state.title = el.projectTitle.value; state.titleManuallyEdited = true; scheduleSave(); });
   el.manualGuide.addEventListener('input', () => { state.manualGuide = el.manualGuide.value; el.guideCount.textContent = `${state.manualGuide.length} 字`; updateActions(); scheduleSave(); });
   $('#import-guide').addEventListener('click', async () => {
     try {
