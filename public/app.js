@@ -2602,10 +2602,6 @@ function previewAudioFile(file) {
   audio.play().catch(() => { URL.revokeObjectURL(url); toast('浏览器阻止了音频播放，请再点一次试听。', 'warn'); });
 }
 
-function exportProject() {
-  downloadBlob(new Blob([JSON.stringify(snapshot(), null, 2)], { type: 'application/json' }), `${safeName(state.title)}.tutorial.json`);
-}
-
 function resetProject() {
   clearTimeout(saveTimer);
   state.videoRestoreRevision += 1;
@@ -3356,7 +3352,6 @@ function registerEvents() {
   $('#copy-narration').addEventListener('click', async () => { if (selectedStep()) { await navigator.clipboard?.writeText(stepReadAloudText(selectedStep())); toast('已复制当前朗读稿。'); } });
   $('#copy-all-narration').addEventListener('click', async () => { await navigator.clipboard?.writeText(state.steps.map(stepReadAloudText).join('\n')); toast('已复制全部朗读稿。'); });
   $('#download-voice-sheet').addEventListener('click', () => exportGuide('csv'));
-  $('#project-json-export').addEventListener('click', () => downloadBlob(new Blob([JSON.stringify(snapshot(), null, 2)], { type: 'application/json' }), `${safeName(state.title)}.tutorial.json`));
   $('#project-reset').addEventListener('click', () => $('#reset-project-dialog').showModal());
   $('#reset-project-confirm').addEventListener('click', () => {
     $('#reset-project-dialog').close();
