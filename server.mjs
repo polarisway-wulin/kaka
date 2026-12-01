@@ -262,12 +262,13 @@ const annotations=document.getElementById('annotation-layer');
 const shapes=document.getElementById('annotation-shapes');
 const maskLayer=document.getElementById('mask-layer');
 const introText=document.getElementById('render-intro-text');
+const videoText=document.createElement('div');videoText.id='render-video-text';Object.assign(videoText.style,{position:'absolute',inset:'0',zIndex:'8',pointerEvents:'none'});stage.append(videoText);
 const renderHand=document.getElementById('render-click-hand');
 const renderHandImage=renderHand.querySelector('img');
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 window.renderMask=async spec=>{
-  card.hidden=true; annotations.hidden=true; introText.hidden=true;
+  card.hidden=true; annotations.hidden=true; introText.hidden=true; videoText.innerHTML='';
   const x=clamp(spec.x,0,1)*stage.clientWidth,y=clamp(spec.y,0,1)*stage.clientHeight;
   const width=clamp(spec.width,.02,1)*stage.clientWidth,height=clamp(spec.height,.02,1)*stage.clientHeight;
   const opacity=clamp(spec.opacity,.1,.8),shape=spec.shape==='ellipse'
@@ -277,7 +278,7 @@ window.renderMask=async spec=>{
   await paint();
 };
 window.renderStep=async spec=>{
-  annotations.hidden=false; introText.hidden=true; shapes.innerHTML=spec.annotationMarkup||'';
+  annotations.hidden=false; introText.hidden=true; videoText.innerHTML=''; shapes.innerHTML=spec.annotationMarkup||'';
   card.className='step-overlay style-'+spec.style; card.hidden=false;
   const width=stage.clientWidth*spec.cardWidth/100; const scale=width/770;
   card.style.width=width+'px'; card.style.left=(clamp(spec.position.x,width/2/stage.clientWidth,1-width/2/stage.clientWidth)*stage.clientWidth)+'px';
@@ -296,9 +297,10 @@ window.renderStep=async spec=>{
   if(spec.position.y*stage.clientHeight>maxY) card.style.top=maxY+'px';
   await paint();
 };
-window.renderIntroText=async spec=>{card.hidden=true;annotations.hidden=true;maskLayer.innerHTML='';introText.textContent=String(spec.text||'');introText.style.fontSize=String(spec.size)+'px';introText.style.fontStyle=spec.italic?'italic':'normal';introText.style.fontWeight=spec.bold?'700':'400';introText.style.fontFamily=spec.fontFamily;introText.style.left=String(spec.x)+'%';introText.style.top=String(spec.y)+'%';introText.style.transform=spec.italic?'translate(-50%,-50%) skewX(-8deg)':'translate(-50%,-50%)';introText.style.color=spec.color;introText.hidden=!introText.textContent.trim();await paint();};
+window.renderIntroText=async spec=>{card.hidden=true;annotations.hidden=true;maskLayer.innerHTML='';videoText.innerHTML='';introText.textContent=String(spec.text||'');introText.style.fontSize=String(spec.size)+'px';introText.style.fontStyle=spec.italic?'italic':'normal';introText.style.fontWeight=spec.bold?'700':'400';introText.style.fontFamily=spec.fontFamily;introText.style.left=String(spec.x)+'%';introText.style.top=String(spec.y)+'%';introText.style.transform=spec.italic?'translate(-50%,-50%) skewX(-8deg)':'translate(-50%,-50%)';introText.style.color=spec.color;introText.hidden=!introText.textContent.trim();await paint();};
+window.renderVideoText=async spec=>{card.hidden=true;annotations.hidden=true;introText.hidden=true;maskLayer.innerHTML='';videoText.innerHTML='';const note=document.createElement('div');note.className='render-video-text-note';note.textContent=String(spec.text||'');const alpha=Math.round(spec.backgroundOpacity*2.55).toString(16).padStart(2,'0');Object.assign(note.style,{position:'absolute',left:String(spec.x*100)+'%',top:String(spec.y*100)+'%',maxWidth:'90%',transform:'translate(-50%,-50%)',boxSizing:'border-box',padding:'6px 10px',border:'1px solid rgba(255,255,255,.25)',borderRadius:'5px',boxShadow:'0 2px 8px rgba(0,0,0,.18)',lineHeight:'1.3',textAlign:'center',whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontFamily:'"'+spec.fontFamily+'", "PingFang SC", Arial, sans-serif',fontSize:String(spec.fontSize)+'px',fontWeight:spec.bold?'700':'400',fontStyle:spec.italic?'italic':'normal',color:spec.color,backgroundColor:spec.backgroundColor+alpha});videoText.append(note);await paint();};
 window.renderClickHandFrame=async spec=>{
-  card.hidden=true;annotations.hidden=true;introText.hidden=true;maskLayer.innerHTML='';
+  card.hidden=true;annotations.hidden=true;introText.hidden=true;videoText.innerHTML='';maskLayer.innerHTML='';
   renderHand.hidden=false;renderHandImage.src=spec.dataUrl;
   renderHandImage.parentElement.style.setProperty('--hand-size',spec.width+'px');
   renderHandImage.parentElement.style.setProperty('--effect-duration','1.5s');
@@ -994,6 +996,7 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
   const clickEnabled = Boolean(project.effectTwo?.enabled || project.persistentHand?.enabled);
   const clickRenders = [];
   const maskOverlays = [];
+  const videoTextOverlays = [];
   const markers = [];
   if (clickEnabled) {
     const stepMarkers = steps.flatMap(step => {
@@ -1052,6 +1055,35 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
     }
     updateRenderJob(job, 30 + 9 * (index + 1) / Math.max(1, markers.length), `准备动态点击效果 ${index + 1}/${markers.length}`);
   }
+  const videoTextNotes = Array.isArray(project.videoTextNotes) ? project.videoTextNotes : [];
+  for (const [index, note] of videoTextNotes.entries()) {
+    const text = String(note.text || '').trim();
+    if (!text) continue;
+    const spec = {
+      text: text.slice(0, 240), x: Math.max(.04, Math.min(.96, Number(note.x ?? .5))),
+      y: Math.max(.04, Math.min(.96, Number(note.y ?? .5))),
+      fontFamily: ['PingFang SC', 'Heiti SC', 'Songti SC', 'Microsoft YaHei', 'Arial'].includes(note.fontFamily) ? note.fontFamily : 'PingFang SC',
+      fontSize: Math.max(16, Math.min(120, Number(note.fontSize) || 40)) / dpr,
+      bold: note.bold !== false, italic: Boolean(note.italic),
+      color: /^#[0-9a-fA-F]{6}$/.test(note.color || '') ? note.color : '#ffffff',
+      backgroundColor: /^#[0-9a-fA-F]{6}$/.test(note.backgroundColor || '') ? note.backgroundColor : '#252936',
+      backgroundOpacity: Math.max(0, Math.min(100, Number(note.backgroundOpacity ?? 82))),
+    };
+    const result = await cdp.send('Runtime.evaluate', { expression: `window.renderVideoText(${JSON.stringify(spec)})`, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw new Error('渲染画面文字说明失败。');
+    const file = path.join(job.workDir, `video-text-overlay-${index}.png`);
+    await writeFile(file, await captureRendererPng(job, cssWidth, cssHeight));
+    const sourceStart = Math.max(0, Number(note.startSec) || 0);
+    const sourceEnd = Math.max(sourceStart, Number(note.endSec) || sourceStart);
+    for (const part of speedTimeline) {
+      const startSec = Math.max(sourceStart, part.startSec);
+      const endSec = Math.min(sourceEnd, part.endSec);
+      if (endSec <= startSec) continue;
+      const start = mapSourceTime(startSec, speedTimeline);
+      const end = Math.min(outputDuration, mapSourceTime(endSec, speedTimeline));
+      if (end > start) videoTextOverlays.push({ file, start, end });
+    }
+  }
   let introTextOverlay = null;
   if (String(project.intro?.text || '').trim()) {
     const introSpec = {
@@ -1089,7 +1121,7 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
     await run(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-framerate', '30', '-i', framePattern, '-an', '-c:v', 'qtrle', '-pix_fmt', 'argb', '-t', '1.5', clickHandAnimation], 120000);
   }
   await stopBrowserRenderer(job);
-  return { stepOverlays: output, clickRenders, maskOverlays, introTextOverlay, clickHandAnimation, cssWidth, cssHeight };
+  return { stepOverlays: output, clickRenders, maskOverlays, videoTextOverlays, introTextOverlay, clickHandAnimation, cssWidth, cssHeight };
 }
 
 async function createClickEffectClip(job, ffmpeg, rippleColor = '#87c7f0', rippleOpacity = 78, handAnimationPath = null) {
@@ -1262,6 +1294,8 @@ async function executeRenderJob(job) {
     for (const overlay of overlays.stepOverlays) args.push('-loop', '1', '-framerate', media.fps, '-t', mainOutputDuration.toFixed(3), '-i', overlay);
     const maskInputStart = args.filter((value, index) => value === '-i').length;
     for (const overlay of overlays.maskOverlays) args.push('-loop', '1', '-framerate', media.fps, '-t', mainOutputDuration.toFixed(3), '-i', overlay.file);
+    const videoTextInputStart = args.filter((value, index) => value === '-i').length;
+    for (const overlay of overlays.videoTextOverlays || []) args.push('-loop', '1', '-framerate', media.fps, '-t', mainOutputDuration.toFixed(3), '-i', overlay.file);
 
     const globalVoice = job.files.voiceTrack;
     const stepAudioFiles = steps.map(step => ({ step, file: job.files[`stepAudio-${step.id}`] })).filter(item => item.file);
@@ -1318,6 +1352,12 @@ async function executeRenderJob(job) {
       const label = `stepoverlay${index}`;
       const start = mapTime(step.startSec), end = mapTime(step.endSec);
       graph.push(`[${previous}][${index + 1}:v]overlay=x=0:y=0:eof_action=pass:enable='gte(t,${start.toFixed(6)})*lt(t,${end.toFixed(6)})'[${label}]`);
+      previous = label;
+    });
+    (overlays.videoTextOverlays || []).forEach((overlay, index) => {
+      const source = `videotextsource${index}`, label = `videotextoverlay${index}`;
+      graph.push(`[${videoTextInputStart + index}:v]format=rgba,setpts=PTS-STARTPTS[${source}]`);
+      graph.push(`[${previous}][${source}]overlay=x=0:y=0:eof_action=pass:enable='gte(t,${overlay.start.toFixed(6)})*lt(t,${overlay.end.toFixed(6)})'[${label}]`);
       previous = label;
     });
     if (project.persistentHand?.enabled && overlays.clickRenders.length) {

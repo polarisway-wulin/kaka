@@ -94,7 +94,7 @@ const state = {
   introTextStyleDefault: { ...DEFAULT_INTRO_TEXT_STYLE },
   intro: { file: null, url: '', name: '', durationSec: 5, text: '', ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
   stillImageDefaults: readStillImageApplyDefaults(), defaultStillImages: { intro: null, outro: null }, stillImagesExplicitlyApplied: false, previewTime: 0, previewMode: 'main', outputPlaying: false, stillTimer: null,
-  manualGuide: '', transcript: '', visualSteps: [], visualStepsSource: '', reviewNotes: [], frames: [], steps: [], activeStepId: '', currentTime: 0, videoClickPoints: [],
+  manualGuide: '', transcript: '', visualSteps: [], visualStepsSource: '', reviewNotes: [], frames: [], steps: [], activeStepId: '', currentTime: 0, videoClickPoints: [], videoTextNotes: [], selectedVideoTextId: '', videoTextDrag: null,
   cardStyle: 'card', cardPosition: 'bottom', cardWidth: readCardWidthDefault(), cardWidthDefault: readCardWidthDefault(), cardOpacity: 100, cardAccent: '#6254d8', cardBackgroundColor: '#ffffff', highlightsEnabled: true,
   typographyDefaults: readTypographyDefaults(), timelineDrag: null, cardDrag: null, clickPointDrag: null, maskDrawing: null, maskDrawMode: false, maskDrawTargetId: '', effectThreePendingAddId: '', suppressStageClick: false, clickRecordingPausedForMask: false, selectedClickPointId: '', clickPointPreviewId: '', clickRecording: false, exportDirectoryHandle: null, exportXhr: null, exportJobId: '', exportCancelRequested: false,
   speedSegments: [], markerReorderId: '', effectOne: { enabled: false, handScale: 1.5, rippleColor: '#87c7f0', rippleOpacity: 78 }, effectTwo: { enabled: false, handScale: 2.25 }, persistentHand: { enabled: false }, maskRadiusDefault: readMaskRadiusDefault(), maskOpacityDefault: readMaskOpacityDefault(), effectThree: { enabled: false, maskOpacity: readMaskOpacityDefault(), shape: 'rectangle', maskRadius: readMaskRadiusDefault() }, effectPointMode: false, clickEffectRenderTime: 0,
@@ -108,7 +108,7 @@ const el = {
   videoClipSection: $('#video-clips-section'), videoClipList: $('#video-clip-list'),
   videoTrim: $('#video-trim'), trimStart: $('#trim-start'), trimEnd: $('#trim-end'), trimSummary: $('#trim-summary'), trimTrack: $('#trim-track'), trimRangeList: $('#trim-range-list'),
   stillPreview: $('#still-preview'), stillPreviewImage: $('#still-preview-image'), stillPreviewText: $('#still-preview-text'), stillPreviewMissing: $('#still-preview-missing'),
-  previewResolution: $('#preview-resolution'), videoPlayer: $('#video-player'), videoEmpty: $('#video-empty'), stage: $('#video-stage'),
+  previewResolution: $('#preview-resolution'), videoPlayer: $('#video-player'), videoEmpty: $('#video-empty'), stage: $('#video-stage'), videoTextLayer: $('#video-text-layer'),
   stepOverlay: $('#step-overlay'), annotationLayer: $('#annotation-layer'), annotationShapes: $('#annotation-shapes'), stageLoading: $('#stage-loading'),
   processingProgress: $('#processing-progress'), processingPercent: $('#processing-percent'), processingDetail: $('#processing-detail'),
   clickEffectPreview: $('#click-effect-preview'), clickMaskPreview: $('#click-mask-preview'),
@@ -155,6 +155,26 @@ function normalizeAnnotation(raw = {}) {
     strokeWidth: clamp(raw.strokeWidth ?? 4, 1, 18),
     label: String(raw.label || '').slice(0, 50), confidence: raw.confidence || 'manual', enabled: raw.enabled !== false,
   };
+}
+
+const VIDEO_TEXT_FONT_CHOICES = ['PingFang SC', 'Heiti SC', 'Songti SC', 'Microsoft YaHei', 'Arial'];
+function normalizeVideoTextNote(raw = {}, duration = state.duration) {
+  const limit = duration > 0 ? duration : Number.MAX_SAFE_INTEGER;
+  const startSec = clamp(raw.startSec ?? 0, 0, Math.max(0, limit - .1));
+  const endSec = clamp(raw.endSec ?? (startSec + Number(raw.durationSec || 4)), startSec + .1, limit);
+  return {
+    id: raw.id || uid(), text: String(raw.text || '').slice(0, 240), startSec, endSec,
+    x: clamp(raw.x ?? .5, .04, .96), y: clamp(raw.y ?? .5, .04, .96),
+    fontFamily: VIDEO_TEXT_FONT_CHOICES.includes(raw.fontFamily) ? raw.fontFamily : 'PingFang SC',
+    fontSize: clamp(raw.fontSize ?? 40, 16, 120), bold: raw.bold !== false, italic: Boolean(raw.italic),
+    color: /^#[0-9a-fA-F]{6}$/.test(raw.color || '') ? raw.color : '#ffffff',
+    backgroundColor: /^#[0-9a-fA-F]{6}$/.test(raw.backgroundColor || '') ? raw.backgroundColor : '#252936',
+    backgroundOpacity: clamp(raw.backgroundOpacity ?? 82, 0, 100),
+  };
+}
+
+function normalizeVideoTextNotes(rawNotes = [], duration = state.duration) {
+  return (Array.isArray(rawNotes) ? rawNotes : []).map(note => normalizeVideoTextNote(note, duration));
 }
 
 function normalizeMaskRegion(raw) {
@@ -410,7 +430,7 @@ function snapshot() {
     version: 3, title: state.title, titleManuallyEdited: state.titleManuallyEdited, videoName: state.videoName, videoClips: state.videoClips.map(({ id, name, size, durationSec, width, height, importOrder }) => ({ id, name, size, durationSec, width, height, importOrder })), duration: state.duration, trimStartSec: state.trimStartSec, trimEndSec: state.trimEndSec, trimRanges: state.trimRanges, width: state.width, height: state.height, stillImagesExplicitlyApplied: state.stillImagesExplicitlyApplied,
     intro: { name: state.intro.name, durationSec: state.intro.durationSec, text: state.intro.text, textSize: state.intro.textSize, textItalic: state.intro.textItalic, textBold: state.intro.textBold, textColor: state.intro.textColor, textFontFamily: state.intro.textFontFamily, textX: state.intro.textX, textY: state.intro.textY, defaultImageApplied: state.intro.defaultImageApplied }, outro: { name: state.outro.name, durationSec: state.outro.durationSec, defaultImageApplied: state.outro.defaultImageApplied },
     manualGuide: state.manualGuide, transcript: state.transcript, visualSteps: state.visualSteps, visualStepsSource: state.visualStepsSource, reviewNotes: state.reviewNotes,
-    steps: state.steps, videoClickPoints: state.videoClickPoints, cardStyle: state.cardStyle, cardPosition: state.cardPosition, cardWidth: state.cardWidth, cardOpacity: state.cardOpacity,
+    steps: state.steps, videoClickPoints: state.videoClickPoints, videoTextNotes: state.videoTextNotes, cardStyle: state.cardStyle, cardPosition: state.cardPosition, cardWidth: state.cardWidth, cardOpacity: state.cardOpacity,
     cardAccent: state.cardAccent, cardBackgroundColor: state.cardBackgroundColor, highlightsEnabled: state.highlightsEnabled, keepSourceAudio: state.keepSourceAudio,
     effectOne: state.effectOne, effectTwo: state.effectTwo, persistentHand: state.persistentHand, effectThree: state.effectThree, typographyDefaults: state.typographyDefaults, speedSegments: state.speedSegments,
   };
@@ -700,6 +720,7 @@ function remapVideoTimeline(oldClips, newClips, { appended = [] } = {}) {
   }).filter(Boolean).sort((a, b) => a.second - b.second);
   state.visualSteps = remapIntervalList(state.visualSteps);
   state.speedSegments = remapIntervalList(state.speedSegments);
+  state.videoTextNotes = remapIntervalList(state.videoTextNotes);
   state.trimRanges = remapIntervalList(state.trimRanges);
   for (const clip of appended) {
     const index = newClips.findIndex(item => item.id === clip.id);
@@ -824,6 +845,7 @@ function clearImportedVideo() {
   state.duration = 0; state.width = 0; state.height = 0; state.currentTime = 0;
   state.trimStartSec = 0; state.trimEndSec = 0; state.trimRanges = []; state.selectedTrimRangeId = '';
   state.speedSegments = []; state.videoClickPoints = [];
+  state.videoTextNotes = []; state.selectedVideoTextId = ''; state.videoTextDrag = null;
   state.previewTime = 0; state.previewMode = 'main';
   el.videoPlayer.removeAttribute('src'); el.videoPlayer.load(); el.videoPlayer.hidden = true;
   el.videoMeta.hidden = true; el.videoTrim.hidden = true;
@@ -1046,7 +1068,7 @@ function renderStillPreview(mode, position = state.previewTime) {
   el.stillPreviewText.textContent = mode === 'intro' ? state.intro.text : '';
   el.stillPreviewText.hidden = mode !== 'intro' || !state.intro.text.trim();
   styleIntroPreviewText();
-  renderOverlay(); renderAnnotations(); renderClickEffect(); updateTransportReadout();
+  renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility(); updateTransportReadout();
 }
 
 function setOutputPlaying(playing) {
@@ -1087,6 +1109,7 @@ function startMainPlayback(sourceTime) {
   clearStillTimer();
   state.previewMode = 'main';
   el.stillPreview.hidden = true;
+  renderVideoTextVisibility();
   if (Math.abs(el.videoPlayer.currentTime - sourceTime) > .035) el.videoPlayer.currentTime = sourceTime;
   state.currentTime = sourceTime;
   updateVideoPlaybackRate();
@@ -1643,6 +1666,167 @@ function finishCardDrag(event) {
   state.cardDrag = null; scheduleSave();
 }
 
+function renderVideoTextVisibility() {
+  const visible = Boolean(state.videoFile && state.previewMode === 'main');
+  const time = Number(el.videoPlayer.currentTime || state.currentTime || 0);
+  el.videoTextLayer.hidden = !visible || !state.videoTextNotes.length;
+  for (const item of el.videoTextLayer.querySelectorAll('[data-video-text-id]')) {
+    const note = state.videoTextNotes.find(entry => entry.id === item.dataset.videoTextId);
+    item.hidden = !visible || !note || time < note.startSec || time >= note.endSec;
+    item.classList.toggle('is-selected', note?.id === state.selectedVideoTextId);
+  }
+}
+
+function renderVideoTextList() {
+  const list = $('#video-text-list');
+  list.innerHTML = state.videoTextNotes.map((note, index) => `
+    <div class="video-text-row ${note.id === state.selectedVideoTextId ? 'active' : ''}" data-video-text-row="${esc(note.id)}">
+      <button class="video-text-row-select" type="button" data-video-text-select="${esc(note.id)}">
+        <span class="video-text-row-index">${String(index + 1).padStart(2, '0')}</span>
+        <span class="video-text-row-copy"><strong>${esc(note.text || '未填写文字说明')}</strong><small>${timeText(note.startSec)} 起 · 停留 ${(note.endSec - note.startSec).toFixed(1)} 秒</small></span>
+      </button>
+      <button class="video-text-row-delete" type="button" data-video-text-delete="${esc(note.id)}" aria-label="删除文字说明 ${index + 1}">×</button>
+    </div>`).join('');
+  $('#video-text-empty-list').hidden = Boolean(state.videoTextNotes.length);
+}
+
+function renderVideoTextEditor() {
+  const note = state.videoTextNotes.find(item => item.id === state.selectedVideoTextId);
+  $('#video-text-empty').hidden = Boolean(note);
+  $('#video-text-editor').hidden = !note;
+  $('#video-text-add').disabled = !state.videoFile;
+  if (!note) return;
+  $('#video-text-content').value = note.text;
+  $('#video-text-start').value = note.startSec.toFixed(1);
+  $('#video-text-duration').value = (note.endSec - note.startSec).toFixed(1);
+  $('#video-text-font').value = note.fontFamily;
+  $('#video-text-size-range').value = String(note.fontSize);
+  $('#video-text-size-number').value = String(note.fontSize);
+  $('#video-text-bold').checked = note.bold;
+  $('#video-text-italic').checked = note.italic;
+  $('#video-text-color').value = note.color;
+  $('#video-text-background').value = note.backgroundColor;
+  $('#video-text-background-opacity').value = String(note.backgroundOpacity);
+  $('#video-text-background-opacity-label').textContent = `${note.backgroundOpacity}%`;
+}
+
+function renderVideoTextLayer() {
+  const layer = el.videoTextLayer;
+  layer.innerHTML = '';
+  if (state.videoFile) {
+    const rect = videoContentRect(), stageRect = el.stage.getBoundingClientRect();
+    const scale = rect.width / Math.max(1, state.width || rect.width);
+    layer.style.left = `${rect.left - stageRect.left}px`;
+    layer.style.top = `${rect.top - stageRect.top}px`;
+    layer.style.width = `${rect.width}px`;
+    layer.style.height = `${rect.height}px`;
+    for (const note of state.videoTextNotes) {
+      const item = document.createElement('div');
+      item.className = 'video-text-item';
+      item.dataset.videoTextId = note.id;
+      item.textContent = note.text || '文字说明';
+      item.setAttribute('aria-label', '画面文字说明，可拖动调整位置');
+      item.style.left = `${note.x * 100}%`;
+      item.style.top = `${note.y * 100}%`;
+      item.style.fontFamily = `"${note.fontFamily}", "PingFang SC", Arial, sans-serif`;
+      item.style.fontSize = `${note.fontSize * scale}px`;
+      item.style.fontWeight = note.bold ? '700' : '400';
+      item.style.fontStyle = note.italic ? 'italic' : 'normal';
+      item.style.color = note.color;
+      item.style.backgroundColor = colorWithAlpha(note.backgroundColor, note.backgroundOpacity / 100);
+      layer.append(item);
+    }
+  }
+  renderVideoTextVisibility();
+}
+
+function renderVideoTextNotes() {
+  renderVideoTextLayer();
+  renderVideoTextList();
+  renderVideoTextEditor();
+}
+
+function addVideoTextNote() {
+  if (!state.videoFile) return toast('先导入视频，再添加画面文字说明。', 'warn');
+  el.videoPlayer.pause(); state.outputPlaying = false; setOutputPlaying(false);
+  state.previewMode = 'main'; el.stillPreview.hidden = true;
+  const startSec = clamp(state.currentTime, 0, Math.max(0, state.duration - .1));
+  const endSec = Math.min(state.duration, startSec + Math.min(4, Math.max(.1, state.duration - startSec)));
+  const note = normalizeVideoTextNote({ text: '在这里输入说明文字', startSec, endSec, x: .5, y: .5 });
+  state.videoTextNotes.push(note);
+  state.selectedVideoTextId = note.id;
+  renderVideoTextNotes(); scheduleSave();
+  $('#video-text-content').focus(); $('#video-text-content').select();
+}
+
+function updateSelectedVideoText(field, value) {
+  const note = state.videoTextNotes.find(item => item.id === state.selectedVideoTextId);
+  if (!note) return;
+  if (field === 'text') note.text = String(value).slice(0, 240);
+  else if (field === 'startSec') {
+    note.startSec = clamp(value, 0, Math.max(0, state.duration - .1));
+    if (note.endSec <= note.startSec) note.endSec = Math.min(state.duration, note.startSec + .1);
+  } else if (field === 'durationSec') {
+    note.endSec = Math.min(state.duration, note.startSec + clamp(value, .1, 60));
+  } else if (field === 'fontSize') note.fontSize = clamp(value, 16, 120);
+  else if (field === 'backgroundOpacity') note.backgroundOpacity = clamp(value, 0, 100);
+  else if (field === 'bold' || field === 'italic') note[field] = Boolean(value);
+  else if (field === 'fontFamily') note.fontFamily = VIDEO_TEXT_FONT_CHOICES.includes(value) ? value : 'PingFang SC';
+  else if (field === 'color' || field === 'backgroundColor') note[field] = /^#[0-9a-fA-F]{6}$/.test(value) ? value : note[field];
+  renderVideoTextLayer();
+  renderVideoTextList();
+  if (field !== 'text') renderVideoTextEditor();
+  scheduleSave();
+}
+
+function deleteVideoTextNote(id = state.selectedVideoTextId) {
+  state.videoTextNotes = state.videoTextNotes.filter(note => note.id !== id);
+  if (state.selectedVideoTextId === id) state.selectedVideoTextId = state.videoTextNotes[0]?.id || '';
+  renderVideoTextNotes(); scheduleSave();
+}
+
+function selectVideoTextNote(id, seek = true) {
+  const note = state.videoTextNotes.find(item => item.id === id);
+  if (!note) return;
+  state.selectedVideoTextId = note.id;
+  if (seek && state.videoFile) {
+    state.previewMode = 'main'; el.stillPreview.hidden = true;
+    seekSourceTime(note.startSec);
+  }
+  renderVideoTextNotes();
+}
+
+function beginVideoTextDrag(event) {
+  const item = event.target.closest('[data-video-text-id]');
+  if (!item || event.button !== 0) return;
+  const note = state.videoTextNotes.find(entry => entry.id === item.dataset.videoTextId);
+  if (!note) return;
+  event.preventDefault(); event.stopPropagation(); state.suppressStageClick = true;
+  state.selectedVideoTextId = note.id;
+  state.videoTextDrag = { id: note.id, pointerId: event.pointerId };
+  item.setPointerCapture(event.pointerId);
+  renderVideoTextList(); renderVideoTextEditor();
+}
+
+function moveVideoTextDrag(event) {
+  const drag = state.videoTextDrag;
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  const note = state.videoTextNotes.find(item => item.id === drag.id);
+  if (!note) return;
+  const rect = videoContentRect();
+  note.x = clamp((event.clientX - rect.left) / Math.max(1, rect.width), .04, .96);
+  note.y = clamp((event.clientY - rect.top) / Math.max(1, rect.height), .04, .96);
+  const item = [...el.videoTextLayer.querySelectorAll('[data-video-text-id]')].find(element => element.dataset.videoTextId === note.id);
+  if (item) { item.style.left = `${note.x * 100}%`; item.style.top = `${note.y * 100}%`; }
+  event.preventDefault();
+}
+
+function finishVideoTextDrag(event) {
+  if (!state.videoTextDrag || (event?.pointerId != null && event.pointerId !== state.videoTextDrag.pointerId)) return;
+  state.videoTextDrag = null; scheduleSave();
+  setTimeout(() => { state.suppressStageClick = false; }, 0);
+}
+
 function renderAnnotations() {
   const step = activeStepAt();
   if (!state.videoFile || !step || !state.highlightsEnabled) { el.annotationShapes.innerHTML = ''; return; }
@@ -2018,7 +2202,7 @@ function applyEffectThree() {
 function captureClickPoint(event) {
   if (state.suppressStageClick) { state.suppressStageClick = false; return; }
   if (state.maskDrawing || state.clickRecordingPausedForMask) return;
-  if ((!state.effectPointMode && !state.clickRecording) || event.target.closest?.('.step-overlay, .click-effect-preview, .fullscreen-media-controls, .fullscreen-exit, button, input, select, textarea')) return;
+  if ((!state.effectPointMode && !state.clickRecording) || event.target.closest?.('.step-overlay, .video-text-item, .click-effect-preview, .fullscreen-media-controls, .fullscreen-exit, button, input, select, textarea')) return;
   const step = state.clickRecording ? activeStepAt() : selectedStep();
   if (!state.videoFile) return;
   event.preventDefault(); event.stopPropagation();
@@ -2155,7 +2339,7 @@ function restartClickRecording() {
 
 function beginMaskDrawing(event) {
   if (!state.effectThree.enabled || !state.maskDrawMode || !state.maskDrawTargetId || event.button !== 0) return;
-  if (event.target.closest?.('.step-overlay, .click-effect-preview, .fullscreen-media-controls, .fullscreen-exit, button, input, select, textarea')) return;
+  if (event.target.closest?.('.step-overlay, .video-text-item, .click-effect-preview, .fullscreen-media-controls, .fullscreen-exit, button, input, select, textarea')) return;
   const rect = videoContentRect();
   if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return;
   const x = clamp((event.clientX - rect.left) / rect.width, 0, 1);
@@ -2419,7 +2603,7 @@ function renderFrames() {
 
 function renderAll() {
   el.projectTitle.value = state.title; el.manualGuide.value = state.manualGuide; el.guideCount.textContent = `${state.manualGuide.length} 字`;
-  renderStepList(); renderSuggestions(); renderTimeline(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderStepInspector(); renderCardGallery(); renderFrames(); renderSpeedSegments(); updateActions();
+  renderStepList(); renderSuggestions(); renderTimeline(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextNotes(); renderStepInspector(); renderCardGallery(); renderFrames(); renderSpeedSegments(); updateActions();
 }
 
 function selectStep(id, seek = false) {
@@ -2625,6 +2809,7 @@ function resetProject() {
   state.steps = [];
   state.activeStepId = '';
   state.videoClickPoints = [];
+  state.videoTextNotes = []; state.selectedVideoTextId = ''; state.videoTextDrag = null;
   state.clickPointPreviewId = '';
   state.clickRecording = false;
   state.clickRecordingPausedForMask = false;
@@ -3045,6 +3230,8 @@ function loadProject(project) {
   state.visualStepsSource = project.visualStepsSource || '';
   state.reviewNotes = project.reviewNotes || [];
   state.videoClickPoints = normalizeVideoClickPoints(project.videoClickPoints || [], state.duration);
+  state.videoTextNotes = normalizeVideoTextNotes(project.videoTextNotes || [], state.duration);
+  state.selectedVideoTextId = state.videoTextNotes[0]?.id || '';
   state.steps = normalizeApiSteps(project.steps || []); attachVideoClickPointsToSteps(); state.activeStepId = state.steps[0]?.id || '';
   state.speedSegments = normalizeSpeedSegments(project.speedSegments || [], state.duration || Infinity);
   state.cardStyle = ['card', 'transparent', 'dark', 'compact'].includes(project.cardStyle) ? project.cardStyle : 'card';
@@ -3374,12 +3561,20 @@ function registerEvents() {
   $('#fullscreen-preview').addEventListener('click', togglePreviewFullscreen);
   $('#fullscreen-exit').addEventListener('click', exitPreviewFullscreen);
   el.stepOverlay.addEventListener('pointerdown', beginCardDrag);
+  el.videoTextLayer.addEventListener('pointerdown', beginVideoTextDrag);
+  el.videoTextLayer.addEventListener('click', event => {
+    const item = event.target.closest('[data-video-text-id]');
+    if (item && !state.videoTextDrag) selectVideoTextNote(item.dataset.videoTextId, false);
+  });
   el.stage.addEventListener('pointerdown', beginMaskDrawing, true);
   el.stage.addEventListener('pointermove', moveMaskDrawing, true);
   el.stage.addEventListener('pointerup', finishMaskDrawing, true);
   el.stage.addEventListener('pointercancel', finishMaskDrawing, true);
   window.addEventListener('pointermove', moveCardDrag);
   window.addEventListener('pointerup', finishCardDrag);
+  window.addEventListener('pointermove', moveVideoTextDrag);
+  window.addEventListener('pointerup', finishVideoTextDrag);
+  window.addEventListener('pointercancel', finishVideoTextDrag);
   window.addEventListener('pointerup', finishTimelineDrag);
   window.addEventListener('pointercancel', finishCardDrag);
   window.addEventListener('pointercancel', finishTimelineDrag);
@@ -3391,9 +3586,9 @@ function registerEvents() {
   window.addEventListener('pointermove', moveMaskDrawing);
   window.addEventListener('pointerup', finishMaskDrawing);
   window.addEventListener('pointercancel', finishMaskDrawing);
-  document.addEventListener('fullscreenchange', () => requestAnimationFrame(() => requestAnimationFrame(() => { positionStillPreview(); renderOverlay(); renderAnnotations(); renderClickEffect(); })));
+  document.addEventListener('fullscreenchange', () => requestAnimationFrame(() => requestAnimationFrame(() => { positionStillPreview(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextNotes(); })));
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && el.stage.classList.contains('is-preview-fullscreen')) exitPreviewFullscreen(); });
-  window.addEventListener('resize', () => { positionStillPreview(); renderOverlay(); renderAnnotations(); renderClickEffect(); });
+  window.addEventListener('resize', () => { positionStillPreview(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextLayer(); });
   el.playToggle.addEventListener('click', () => { void toggleVideoPlayback(); });
   el.fullscreenPlayToggle.addEventListener('click', () => { void toggleVideoPlayback(); });
   $('#play-from-start').addEventListener('click', playFromBeginning);
@@ -3448,13 +3643,13 @@ function registerEvents() {
     const playhead = el.trimTrack.querySelector('.trim-track-playhead');
     if (playhead && state.duration) playhead.style.left = `${clamp(state.currentTime / state.duration * 100, 0, 100)}%`;
     $('#trim-split').disabled = !state.trimRanges.some(range => state.currentTime > range.startSec + .1 && state.currentTime < range.endSec - .1);
-    renderOverlay(); renderAnnotations(); renderClickEffect(); const active = activeStepAt(); $$('.timeline-segment').forEach(segment => segment.classList.toggle('active', segment.dataset.stepId === active?.id));
+    renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility(); const active = activeStepAt(); $$('.timeline-segment').forEach(segment => segment.classList.toggle('active', segment.dataset.stepId === active?.id));
   });
   el.videoPlayer.addEventListener('seeked', () => {
     state.currentTime = el.videoPlayer.currentTime || 0;
     if (state.previewMode === 'main') state.previewTime = introDuration() + mainOutputAtSource(state.currentTime);
     updateTransportReadout();
-    renderVideoTrim(); renderOverlay(); renderAnnotations(); renderClickEffect();
+    renderVideoTrim(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility();
   });
   el.stage.addEventListener('click', captureClickPoint, true);
   el.effectTwoApply.addEventListener('click', applyEffectTwo);
@@ -3567,6 +3762,25 @@ function registerEvents() {
     location.reload();
   });
   $$('.inspector-tab').forEach(tab => tab.addEventListener('click', () => { $$('.inspector-tab').forEach(item => { const active = item === tab; item.classList.toggle('active', active); item.setAttribute('aria-selected', String(active)); }); $$('.inspector-panel').forEach(panel => { const active = panel.id === tab.dataset.panel; panel.classList.toggle('active', active); panel.hidden = !active; }); }));
+  $('#video-text-add').addEventListener('click', addVideoTextNote);
+  $('#video-text-list').addEventListener('click', event => {
+    const remove = event.target.closest('[data-video-text-delete]');
+    if (remove) { deleteVideoTextNote(remove.dataset.videoTextDelete); return; }
+    const select = event.target.closest('[data-video-text-select]');
+    if (select) selectVideoTextNote(select.dataset.videoTextSelect, true);
+  });
+  $('#video-text-delete').addEventListener('click', () => deleteVideoTextNote());
+  $('#video-text-content').addEventListener('input', event => updateSelectedVideoText('text', event.target.value));
+  $('#video-text-start').addEventListener('change', event => updateSelectedVideoText('startSec', event.target.value));
+  $('#video-text-duration').addEventListener('change', event => updateSelectedVideoText('durationSec', event.target.value));
+  $('#video-text-font').addEventListener('change', event => updateSelectedVideoText('fontFamily', event.target.value));
+  $('#video-text-size-range').addEventListener('input', event => updateSelectedVideoText('fontSize', event.target.value));
+  $('#video-text-size-number').addEventListener('change', event => updateSelectedVideoText('fontSize', event.target.value));
+  $('#video-text-bold').addEventListener('change', event => updateSelectedVideoText('bold', event.target.checked));
+  $('#video-text-italic').addEventListener('change', event => updateSelectedVideoText('italic', event.target.checked));
+  $('#video-text-color').addEventListener('input', event => updateSelectedVideoText('color', event.target.value));
+  $('#video-text-background').addEventListener('input', event => updateSelectedVideoText('backgroundColor', event.target.value));
+  $('#video-text-background-opacity').addEventListener('input', event => updateSelectedVideoText('backgroundOpacity', event.target.value));
   $$('.style-choice').forEach(button => button.addEventListener('click', () => { state.cardStyle = button.dataset.style; renderCardGallery(); renderOverlay(); scheduleSave(); }));
   $('#card-position').addEventListener('change', () => {
     state.cardPosition = $('#card-position').value;
