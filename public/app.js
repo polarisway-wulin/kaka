@@ -8,6 +8,7 @@ const MASK_RADIUS_DEFAULT_KEY = 'multikee-tutorial-studio-mask-radius-default-v1
 const CARD_WIDTH_DEFAULT_KEY = 'multikee-tutorial-studio-card-width-default-v1';
 const INTRO_TEXT_SIZE_DEFAULT_KEY = 'multikee-tutorial-studio-intro-text-size-default-v1';
 const INTRO_TEXT_STYLE_DEFAULT_KEY = 'multikee-tutorial-studio-intro-text-style-default-v1';
+const INSPECTOR_TAB_ORDER_KEY = 'multikee-tutorial-studio-inspector-tab-order-v1';
 const MASK_OPACITY_DEFAULT_KEY = 'multikee-tutorial-studio-mask-opacity-default-v1';
 const ACCESS_TOKEN_KEY = 'kaka-access-token-v1';
 const VIDEO_CACHE_DB_NAME = 'multikee-tutorial-video-cache-v1';
@@ -3486,7 +3487,36 @@ function setLeftWorkflowTab(tabName) {
   }
 }
 
+function inspectorTabs() { return $$('.inspector-tab'); }
+
+function saveInspectorTabOrder() {
+  try { localStorage.setItem(INSPECTOR_TAB_ORDER_KEY, JSON.stringify(inspectorTabs().map(tab => tab.id))); }
+  catch { toast('选项卡顺序无法保存到本机。', 'error'); }
+}
+
+function restoreInspectorTabOrder() {
+  const tablist = $('.inspector-tabs');
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem(INSPECTOR_TAB_ORDER_KEY) || '[]'); }
+  catch {}
+  if (!Array.isArray(saved)) return;
+  const tabs = new Map(inspectorTabs().map(tab => [tab.id, tab]));
+  const order = [...saved.filter(id => tabs.has(id)), ...[...tabs.keys()].filter(id => !saved.includes(id))];
+  for (const id of order) tablist.append(tabs.get(id));
+}
+
+function moveInspectorTab(tab, direction) {
+  const tabs = inspectorTabs(), index = tabs.indexOf(tab);
+  const neighbor = tabs[index + direction];
+  if (!neighbor) return;
+  const tablist = tab.parentElement;
+  if (direction < 0) tablist.insertBefore(tab, neighbor);
+  else tablist.insertBefore(neighbor, tab);
+  saveInspectorTabOrder();
+}
+
 function registerEvents() {
+  restoreInspectorTabOrder();
   let videoPickerMode = 'append';
   $('#left-tab-video').addEventListener('click', () => setLeftWorkflowTab('video'));
   $('#left-tab-steps').addEventListener('click', () => setLeftWorkflowTab('steps'));
@@ -4013,7 +4043,36 @@ function registerEvents() {
     sessionStorage.removeItem(ACCESS_TOKEN_KEY);
     location.reload();
   });
-  $$('.inspector-tab').forEach(tab => tab.addEventListener('click', () => { $$('.inspector-tab').forEach(item => { const active = item === tab; item.classList.toggle('active', active); item.setAttribute('aria-selected', String(active)); }); $$('.inspector-panel').forEach(panel => { const active = panel.id === tab.dataset.panel; panel.classList.toggle('active', active); panel.hidden = !active; }); }));
+  const inspectorTablist = $('.inspector-tabs');
+  inspectorTabs().forEach(tab => {
+    tab.draggable = true;
+    tab.title = '拖动调整选项顺序；也可按 Option + ← / → 移动';
+    tab.setAttribute('aria-keyshortcuts', 'Alt+ArrowLeft Alt+ArrowRight');
+    tab.addEventListener('click', () => {
+      inspectorTabs().forEach(item => { const active = item === tab; item.classList.toggle('active', active); item.setAttribute('aria-selected', String(active)); });
+      $$('.inspector-panel').forEach(panel => { const active = panel.id === tab.dataset.panel; panel.classList.toggle('active', active); panel.hidden = !active; });
+    });
+    tab.addEventListener('keydown', event => {
+      if (!event.altKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.preventDefault(); moveInspectorTab(tab, event.key === 'ArrowLeft' ? -1 : 1); tab.focus();
+    });
+    tab.addEventListener('dragstart', event => {
+      event.dataTransfer?.setData('text/plain', tab.id);
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+      tab.classList.add('is-dragging');
+    });
+    tab.addEventListener('dragend', () => { tab.classList.remove('is-dragging'); saveInspectorTabOrder(); });
+  });
+  inspectorTablist.addEventListener('dragover', event => {
+    const dragged = inspectorTablist.querySelector('.inspector-tab.is-dragging');
+    const target = event.target.closest('.inspector-tab');
+    if (!dragged || !target || dragged === target) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    const before = event.clientX < target.getBoundingClientRect().left + target.offsetWidth / 2;
+    inspectorTablist.insertBefore(dragged, before ? target : target.nextSibling);
+  });
+  inspectorTablist.addEventListener('drop', event => { event.preventDefault(); saveInspectorTabOrder(); });
   $('#video-text-add').addEventListener('click', addVideoTextNote);
   $('#video-text-list').addEventListener('click', event => {
     const remove = event.target.closest('[data-video-text-delete]');
