@@ -3775,7 +3775,6 @@ function registerEvents() {
   $('#analyze-video').addEventListener('click', apiAnalyze);
   $('#confirm-analysis').addEventListener('click', event => { event.preventDefault(); runAnalysis(); });
   $('#merge-steps').addEventListener('click', mergeFinalSteps);
-  $('#add-step').addEventListener('click', () => { setLeftWorkflowTab('steps'); addStep(); });
   $('#add-final-step').addEventListener('click', () => {
     if (state.steps.length >= 40) return toast('步骤卡最多 40 步。', 'warn');
     addStep();
