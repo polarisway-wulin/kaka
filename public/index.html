@@ -17,7 +17,7 @@
       } catch {}
     </script>
     <title>视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=68">
+    <link rel="stylesheet" href="./app.css?v=69">
   </head>
   <body>
     <template id="access-gate-template">
@@ -44,7 +44,6 @@
           <input id="project-title" class="project-title" value="未命名教程" aria-label="项目标题，点击修改" title="点击修改项目标题">
         </div>
         <div class="top-actions">
-          <a class="icon-text-button" href="./records.html" target="_blank" rel="noopener" title="在新标签页打开视频解析卡">视频解析卡</a>
           <span id="ai-status" class="status-chip status-muted"><i></i>AI 未连接</span>
           <button id="settings-open" class="icon-text-button" type="button" title="AI 设置">AI 设置</button>
           <button id="project-open" class="icon-text-button" type="button">选择视频</button>
@@ -66,7 +65,7 @@
           </div>
           <div class="left-workflow-tabs" role="tablist" aria-label="制作内容">
             <button id="left-tab-video" class="left-workflow-tab is-active" type="button" role="tab" data-left-tab="video" aria-selected="true" aria-controls="left-panel-video">视频素材</button>
-            <button id="left-tab-steps" class="left-workflow-tab" type="button" role="tab" data-left-tab="steps" aria-selected="false" aria-controls="left-panel-steps" tabindex="-1">步骤与旁白</button>
+            <button id="left-tab-steps" class="left-workflow-tab" type="button" role="tab" data-left-tab="steps" aria-selected="false" aria-controls="left-panel-steps" tabindex="-1">步骤文案</button>
           </div>
 
           <section id="left-panel-video" class="left-tab-panel left-video-panel" role="tabpanel" aria-labelledby="left-tab-video">
@@ -93,6 +92,11 @@
           </section>
 
           <section id="left-panel-steps" class="left-tab-panel left-steps-panel" role="tabpanel" aria-labelledby="left-tab-steps" hidden>
+            <a class="video-records-card" href="./records.html" target="_blank" rel="noopener" title="在新标签页打开视频解析卡">
+              <span class="video-records-card-icon" aria-hidden="true">▶</span>
+              <span class="video-records-card-copy"><strong>视频解析卡</strong><small>打开视频解析卡网页，查看和管理已解析的视频步骤</small></span>
+              <span class="video-records-card-arrow" aria-hidden="true">↗</span>
+            </a>
             <div class="reference-block">
               <div class="subsection-heading">
                 <div>

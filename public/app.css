@@ -89,6 +89,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .left-tab-panel[hidden] { display: none; }
 .left-video-panel { overflow-y: auto; overscroll-behavior: contain; padding: 0 3px 4px 0; scrollbar-width: thin; }
 .left-steps-panel { overflow: hidden; }
+.video-records-card { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; margin: 8px 2px 0; padding: 10px; border: 1px solid #dedaf9; border-radius: 7px; background: linear-gradient(110deg, #f7f6ff, #fff); color: var(--ink); text-decoration: none; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.video-records-card:hover { border-color: #a69df0; box-shadow: 0 3px 12px rgba(76,65,172,.1); transform: translateY(-1px); }
+.video-records-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.video-records-card-icon { width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center; border-radius: 7px; background: var(--accent); color: #fff; font-size: 12px; }
+.video-records-card-copy { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.video-records-card-copy strong { font-size: 11px; }
+.video-records-card-copy small { color: var(--muted); font-size: 9px; line-height: 1.35; }
+.video-records-card-arrow { color: var(--accent); font-size: 15px; }
 .eyebrow { margin-bottom: 4px; color: var(--accent); font-size: 10px; font-weight: 700; }
 h1, h2, p { margin: 0; }
 h1 { font-size: 16px; line-height: 1.3; }
