@@ -41,7 +41,7 @@ function normalizeIntroFontFamily(value) {
 }
 
 function readIntroTextStyleDefault() {
-  const defaults = { textSize: readIntroTextSizeDefault(), textFontFamily: DEFAULT_INTRO_FONT, textItalic: true, textBold: true, textColor: '#5b4bb7', textX: 50, textY: 39 };
+  const defaults = { textSize: readIntroTextSizeDefault(), textFontFamily: DEFAULT_INTRO_FONT, textItalic: true, textBold: true, textColor: '#5b4bb7', textX: 50, textY: 39, pointsTextSize: 28, pointsFontFamily: DEFAULT_INTRO_FONT, pointsColor: '#555b6c', pointsY: 62 };
   try {
     const saved = JSON.parse(localStorage.getItem(INTRO_TEXT_STYLE_DEFAULT_KEY) || '{}');
     return {
@@ -52,6 +52,10 @@ function readIntroTextStyleDefault() {
       textColor: /^#[0-9a-fA-F]{6}$/.test(saved.textColor || '') ? saved.textColor : defaults.textColor,
       textX: clamp(saved.textX ?? defaults.textX, 10, 90),
       textY: clamp(saved.textY ?? defaults.textY, 8, 92),
+      pointsTextSize: clamp(saved.pointsTextSize ?? defaults.pointsTextSize, 14, 80),
+      pointsFontFamily: normalizeIntroFontFamily(saved.pointsFontFamily ?? defaults.pointsFontFamily),
+      pointsColor: /^#[0-9a-fA-F]{6}$/.test(saved.pointsColor || '') ? saved.pointsColor : defaults.pointsColor,
+      pointsY: clamp(saved.pointsY ?? defaults.pointsY, 42, 88),
     };
   } catch { return defaults; }
 }
@@ -92,7 +96,7 @@ const state = {
   title: '未命名教程', titleManuallyEdited: false, videoFile: null, videoUrl: '', videoName: '', duration: 0, trimStartSec: 0, trimEndSec: 0, trimRanges: [], selectedTrimRangeId: '', width: 0, height: 0,
   videoClips: [], clipReorderId: '', videoRestoreRevision: 0,
   introTextStyleDefault: { ...DEFAULT_INTRO_TEXT_STYLE },
-  intro: { file: null, url: '', name: '', durationSec: 5, text: '', ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
+  intro: { file: null, url: '', name: '', durationSec: 5, text: '', pointsText: '', ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
   stillImageDefaults: readStillImageApplyDefaults(), defaultStillImages: { intro: null, outro: null }, stillImagesExplicitlyApplied: false, previewTime: 0, previewMode: 'main', outputPlaying: false, stillTimer: null,
   manualGuide: '', transcript: '', visualSteps: [], visualStepsSource: '', reviewNotes: [], frames: [], steps: [], activeStepId: '', currentTime: 0, videoClickPoints: [], videoTextNotes: [], selectedVideoTextId: '', videoTextDrag: null,
   cardStyle: 'card', cardPosition: 'bottom', cardWidth: readCardWidthDefault(), cardWidthDefault: readCardWidthDefault(), cardOpacity: 100, cardAccent: '#6254d8', cardBackgroundColor: '#ffffff', highlightsEnabled: true,
@@ -107,7 +111,7 @@ const el = {
   fileDrop: $('#file-drop'), chooseVideo: $('#choose-video'), emptyChooseVideo: $('#empty-choose-video'), videoMeta: $('#video-meta'),
   videoClipSection: $('#video-clips-section'), videoClipList: $('#video-clip-list'),
   videoTrim: $('#video-trim'), trimStart: $('#trim-start'), trimEnd: $('#trim-end'), trimSummary: $('#trim-summary'), trimTrack: $('#trim-track'), trimRangeList: $('#trim-range-list'),
-  stillPreview: $('#still-preview'), stillPreviewImage: $('#still-preview-image'), stillPreviewText: $('#still-preview-text'), stillPreviewMissing: $('#still-preview-missing'),
+  stillPreview: $('#still-preview'), stillPreviewImage: $('#still-preview-image'), stillPreviewText: $('#still-preview-text'), stillPreviewPoints: $('#still-preview-points'), stillPreviewMissing: $('#still-preview-missing'),
   previewResolution: $('#preview-resolution'), videoPlayer: $('#video-player'), videoEmpty: $('#video-empty'), stage: $('#video-stage'), videoTextLayer: $('#video-text-layer'),
   stepOverlay: $('#step-overlay'), annotationLayer: $('#annotation-layer'), annotationShapes: $('#annotation-shapes'), stageLoading: $('#stage-loading'),
   processingProgress: $('#processing-progress'), processingPercent: $('#processing-percent'), processingDetail: $('#processing-detail'),
@@ -428,7 +432,7 @@ async function restoreCachedVideoClips(expectedIds, revision) {
 function snapshot() {
   return {
     version: 3, title: state.title, titleManuallyEdited: state.titleManuallyEdited, videoName: state.videoName, videoClips: state.videoClips.map(({ id, name, size, durationSec, width, height, importOrder }) => ({ id, name, size, durationSec, width, height, importOrder })), duration: state.duration, trimStartSec: state.trimStartSec, trimEndSec: state.trimEndSec, trimRanges: state.trimRanges, width: state.width, height: state.height, stillImagesExplicitlyApplied: state.stillImagesExplicitlyApplied,
-    intro: { name: state.intro.name, durationSec: state.intro.durationSec, text: state.intro.text, textSize: state.intro.textSize, textItalic: state.intro.textItalic, textBold: state.intro.textBold, textColor: state.intro.textColor, textFontFamily: state.intro.textFontFamily, textX: state.intro.textX, textY: state.intro.textY, defaultImageApplied: state.intro.defaultImageApplied }, outro: { name: state.outro.name, durationSec: state.outro.durationSec, defaultImageApplied: state.outro.defaultImageApplied },
+    intro: { name: state.intro.name, durationSec: state.intro.durationSec, text: state.intro.text, textSize: state.intro.textSize, textItalic: state.intro.textItalic, textBold: state.intro.textBold, textColor: state.intro.textColor, textFontFamily: state.intro.textFontFamily, textX: state.intro.textX, textY: state.intro.textY, pointsText: state.intro.pointsText, pointsTextSize: state.intro.pointsTextSize, pointsFontFamily: state.intro.pointsFontFamily, pointsColor: state.intro.pointsColor, pointsY: state.intro.pointsY, defaultImageApplied: state.intro.defaultImageApplied }, outro: { name: state.outro.name, durationSec: state.outro.durationSec, defaultImageApplied: state.outro.defaultImageApplied },
     manualGuide: state.manualGuide, transcript: state.transcript, visualSteps: state.visualSteps, visualStepsSource: state.visualStepsSource, reviewNotes: state.reviewNotes,
     steps: state.steps, videoClickPoints: state.videoClickPoints, videoTextNotes: state.videoTextNotes, cardStyle: state.cardStyle, cardPosition: state.cardPosition, cardWidth: state.cardWidth, cardOpacity: state.cardOpacity,
     cardAccent: state.cardAccent, cardBackgroundColor: state.cardBackgroundColor, highlightsEnabled: state.highlightsEnabled, keepSourceAudio: state.keepSourceAudio,
@@ -1053,6 +1057,10 @@ function styleIntroPreviewText() {
   el.stillPreviewText.style.left = `${state.intro.textX}%`;
   el.stillPreviewText.style.top = `${state.intro.textY}%`;
   el.stillPreviewText.style.transform = state.intro.textItalic ? 'translate(-50%, -50%) skewX(-8deg)' : 'translate(-50%, -50%)';
+  el.stillPreviewPoints.style.fontSize = `${state.intro.pointsTextSize * scale}px`;
+  el.stillPreviewPoints.style.fontFamily = state.intro.pointsFontFamily;
+  el.stillPreviewPoints.style.color = state.intro.pointsColor;
+  el.stillPreviewPoints.style.top = `${state.intro.pointsY}%`;
 }
 
 function renderStillPreview(mode, position = state.previewTime) {
@@ -1067,6 +1075,8 @@ function renderStillPreview(mode, position = state.previewTime) {
   el.stillPreviewMissing.hidden = Boolean(still.url);
   el.stillPreviewText.textContent = mode === 'intro' ? state.intro.text : '';
   el.stillPreviewText.hidden = mode !== 'intro' || !state.intro.text.trim();
+  el.stillPreviewPoints.textContent = mode === 'intro' ? state.intro.pointsText.split('\n').map(line => line.trim() ? `• ${line.trim()}` : '').join('\n') : '';
+  el.stillPreviewPoints.hidden = mode !== 'intro' || !state.intro.pointsText.trim();
   styleIntroPreviewText();
   renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility(); updateTransportReadout();
 }
@@ -1169,12 +1179,19 @@ function syncStillSettingsDialog() {
   $('#intro-duration').value = state.intro.durationSec.toFixed(1);
   $('#outro-duration').value = state.outro.durationSec.toFixed(1);
   $('#intro-text').value = state.intro.text;
+  $('#intro-points-text').value = state.intro.pointsText || '';
   $('#intro-text-size').value = String(state.intro.textSize);
-  $('#intro-text-style-default').title = '将当前片头文字的字号、字体、样式、颜色和位置保存为默认值';
+  $('#intro-text-style-default').title = '将当前片头标题和操作要点的文字样式保存为默认值';
+  $('#intro-text-color-default').title = `恢复默认标题颜色 ${state.introTextStyleDefault.textColor || '#5b4bb7'}`;
   $('#intro-text-font').value = state.intro.textFontFamily;
   $('#intro-text-italic').checked = state.intro.textItalic;
   $('#intro-text-bold').checked = state.intro.textBold;
   $('#intro-text-color').value = state.intro.textColor;
+  $('#intro-points-size').value = String(state.intro.pointsTextSize);
+  $('#intro-points-font').value = state.intro.pointsFontFamily;
+  $('#intro-points-color').value = state.intro.pointsColor;
+  $('#intro-points-y').value = String(state.intro.pointsY);
+  $('#intro-points-y-label').textContent = `${state.intro.pointsY}%`;
   $('#intro-text-x').value = String(state.intro.textX); $('#intro-text-x-label').textContent = `${state.intro.textX}%`;
   $('#intro-text-y').value = String(state.intro.textY); $('#intro-text-y-label').textContent = `${state.intro.textY}%`;
   $('#intro-image-clear').disabled = !state.intro.name;
@@ -2793,7 +2810,7 @@ function resetProject() {
   document.documentElement.classList.remove('restoring-video');
   clearStillTimer();
   for (const still of [state.intro, state.outro]) if (still.url) URL.revokeObjectURL(still.url);
-  state.intro = { file: null, url: '', name: '', durationSec: 5, text: '', ...state.introTextStyleDefault, defaultImageApplied: false };
+  state.intro = { file: null, url: '', name: '', durationSec: 5, text: '', pointsText: '', ...state.introTextStyleDefault, defaultImageApplied: false };
   state.outro = { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false };
   state.stillImagesExplicitlyApplied = false;
   state.previewTime = 0; state.previewMode = 'main'; state.outputPlaying = false;
@@ -3201,13 +3218,17 @@ function loadProject(project) {
   for (const still of [state.intro, state.outro]) if (still.url) URL.revokeObjectURL(still.url);
   state.intro = {
     file: null, url: '', name: String(project.intro?.name || ''), defaultImageApplied: project.intro?.defaultImageApplied === true,
-    durationSec: clamp(project.intro?.durationSec ?? 5, .1, 60), text: String(project.intro?.text || '').slice(0, 80),
+    durationSec: clamp(project.intro?.durationSec ?? 5, .1, 60), text: String(project.intro?.text || '').slice(0, 80), pointsText: String(project.intro?.pointsText || '').slice(0, 300),
     textSize: clamp(project.intro?.textSize ?? state.introTextStyleDefault.textSize, 12, 160),
     textItalic: project.intro?.textItalic ?? state.introTextStyleDefault.textItalic,
     textBold: project.intro?.textBold ?? state.introTextStyleDefault.textBold,
     textColor: /^#[0-9a-fA-F]{6}$/.test(project.intro?.textColor || '') ? project.intro.textColor : state.introTextStyleDefault.textColor,
     textFontFamily: normalizeIntroFontFamily(project.intro?.textFontFamily ?? state.introTextStyleDefault.textFontFamily),
     textX: clamp(project.intro?.textX ?? state.introTextStyleDefault.textX, 10, 90), textY: clamp(project.intro?.textY ?? state.introTextStyleDefault.textY, 8, 92),
+    pointsTextSize: clamp(project.intro?.pointsTextSize ?? state.introTextStyleDefault.pointsTextSize, 14, 80),
+    pointsFontFamily: normalizeIntroFontFamily(project.intro?.pointsFontFamily ?? state.introTextStyleDefault.pointsFontFamily),
+    pointsColor: /^#[0-9a-fA-F]{6}$/.test(project.intro?.pointsColor || '') ? project.intro.pointsColor : state.introTextStyleDefault.pointsColor,
+    pointsY: clamp(project.intro?.pointsY ?? state.introTextStyleDefault.pointsY, 42, 88),
   };
   state.outro = { file: null, url: '', name: String(project.outro?.name || ''), durationSec: clamp(project.outro?.durationSec ?? 3, .1, 60), defaultImageApplied: project.outro?.defaultImageApplied === true };
   state.stillImagesExplicitlyApplied = project.stillImagesExplicitlyApplied === true;
@@ -3404,13 +3425,17 @@ function registerEvents() {
       textColor: /^#[0-9a-fA-F]{6}$/.test($('#intro-text-color').value) ? $('#intro-text-color').value : '#5b4bb7',
       textX: clamp($('#intro-text-x').value, 10, 90),
       textY: clamp($('#intro-text-y').value, 8, 92),
+      pointsTextSize: clamp($('#intro-points-size').value, 14, 80),
+      pointsFontFamily: normalizeIntroFontFamily($('#intro-points-font').value),
+      pointsColor: /^#[0-9a-fA-F]{6}$/.test($('#intro-points-color').value) ? $('#intro-points-color').value : '#555b6c',
+      pointsY: clamp($('#intro-points-y').value, 42, 88),
     };
     try {
       localStorage.setItem(INTRO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.introTextStyleDefault));
       localStorage.setItem(INTRO_TEXT_SIZE_DEFAULT_KEY, String(state.introTextStyleDefault.textSize));
     } catch { toast('片头文字默认样式无法保存到本机。', 'error'); return; }
     syncStillSettingsDialog();
-    toast('已将当前片头文字样式设为默认值。', 'success');
+    toast('已将当前片头标题和操作要点样式设为默认值。', 'success');
   });
   $('#intro-text-font').addEventListener('change', event => {
     state.intro.textFontFamily = normalizeIntroFontFamily(event.target.value);
@@ -3429,6 +3454,38 @@ function registerEvents() {
   });
   $('#intro-text-color').addEventListener('input', event => {
     state.intro.textColor = /^#[0-9a-fA-F]{6}$/.test(event.target.value) ? event.target.value : '#5b4bb7';
+    if (state.previewMode === 'intro') styleIntroPreviewText();
+    scheduleSave();
+  });
+  $('#intro-text-color-default').addEventListener('click', () => {
+    state.intro.textColor = state.introTextStyleDefault.textColor || '#5b4bb7';
+    $('#intro-text-color').value = state.intro.textColor;
+    if (state.previewMode === 'intro') styleIntroPreviewText();
+    scheduleSave();
+  });
+  $('#intro-points-text').addEventListener('input', event => {
+    state.intro.pointsText = event.target.value.slice(0, 300);
+    if (state.previewMode === 'intro') renderStillPreview('intro', state.previewTime);
+    scheduleSave();
+  });
+  $('#intro-points-size').addEventListener('input', event => {
+    state.intro.pointsTextSize = clamp(event.target.value, 14, 80);
+    if (state.previewMode === 'intro') styleIntroPreviewText();
+    scheduleSave();
+  });
+  $('#intro-points-font').addEventListener('change', event => {
+    state.intro.pointsFontFamily = normalizeIntroFontFamily(event.target.value);
+    if (state.previewMode === 'intro') styleIntroPreviewText();
+    scheduleSave();
+  });
+  $('#intro-points-color').addEventListener('input', event => {
+    state.intro.pointsColor = /^#[0-9a-fA-F]{6}$/.test(event.target.value) ? event.target.value : '#555b6c';
+    if (state.previewMode === 'intro') styleIntroPreviewText();
+    scheduleSave();
+  });
+  $('#intro-points-y').addEventListener('input', event => {
+    state.intro.pointsY = clamp(event.target.value, 42, 88);
+    $('#intro-points-y-label').textContent = `${state.intro.pointsY}%`;
     if (state.previewMode === 'intro') styleIntroPreviewText();
     scheduleSave();
   });

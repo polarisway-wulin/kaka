@@ -17,7 +17,7 @@
       } catch {}
     </script>
     <title>视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=66">
+    <link rel="stylesheet" href="./app.css?v=67">
   </head>
   <body>
     <template id="access-gate-template">
@@ -153,6 +153,7 @@
               <div id="still-preview" class="still-preview" hidden aria-label="片头片尾预览">
                 <img id="still-preview-image" alt="">
                 <div id="still-preview-text" class="still-preview-text" hidden></div>
+                <div id="still-preview-points" class="still-preview-points" hidden></div>
                 <div id="still-preview-missing" class="still-preview-missing" hidden>请重新选择这张图片</div>
               </div>
               <div id="step-overlay" class="step-overlay style-card position-bottom" hidden>
@@ -506,7 +507,7 @@
             <label class="still-duration-field">时长（秒）<input id="intro-duration" type="number" min="0.1" max="60" step="0.1" value="5"></label>
             <button id="intro-image-clear" class="danger-text-button" type="button">移除</button>
           </div>
-          <label class="still-text-field">片头文字<textarea id="intro-text" rows="2" maxlength="80" placeholder="输入片头标题"></textarea></label>
+          <label class="still-text-field">标题文字<textarea id="intro-text" rows="2" maxlength="80" placeholder="输入片头标题"></textarea></label>
           <div class="still-text-style-row">
             <label class="still-duration-field">字号（px）<input id="intro-text-size" type="number" min="12" max="160" step="1" value="72"></label>
             <button id="intro-text-style-default" class="tiny-text-button" type="button">设为默认值</button>
@@ -521,11 +522,29 @@
             </select></label>
             <label class="still-italic-field"><input id="intro-text-italic" type="checkbox" checked> 斜体</label>
             <label class="still-italic-field"><input id="intro-text-bold" type="checkbox" checked> 加粗</label>
-            <label class="still-color-field">文字颜色<input id="intro-text-color" type="color" value="#5b4bb7"></label>
+            <label class="still-color-field">标题颜色<input id="intro-text-color" type="color" value="#5b4bb7"></label>
+            <button id="intro-text-color-default" class="tiny-text-button" type="button">默认颜色</button>
           </div>
           <div class="still-text-position-row">
             <label>水平位置 <span id="intro-text-x-label">50%</span><input id="intro-text-x" type="range" min="10" max="90" step="1" value="50"></label>
             <label>垂直位置 <span id="intro-text-y-label">39%</span><input id="intro-text-y" type="range" min="8" max="92" step="1" value="39"></label>
+          </div>
+          <div class="still-points-settings">
+            <label class="still-text-field">操作要点<textarea id="intro-points-text" rows="4" maxlength="300" placeholder="每行填写一条要点，例如：先完成授权，再进入商品管理"></textarea></label>
+            <div class="still-points-style-row">
+              <label class="still-duration-field">字号（px）<input id="intro-points-size" type="number" min="14" max="80" step="1" value="28"></label>
+              <label class="still-font-field">字体<select id="intro-points-font">
+                <option value="PingFang SC, Microsoft YaHei, sans-serif">苹方</option>
+                <option value="Songti SC, SimSun, serif">宋体</option>
+                <option value="Heiti SC, SimHei, sans-serif">黑体</option>
+                <option value="Microsoft YaHei, sans-serif">微软雅黑</option>
+                <option value="KaiTi, STKaiti, serif">楷体</option>
+                <option value="FangSong, STFangsong, serif">仿宋</option>
+                <option value="Arial, sans-serif">Arial</option>
+              </select></label>
+              <label class="still-color-field">要点颜色<input id="intro-points-color" type="color" value="#555b6c"></label>
+            </div>
+            <label class="still-points-position">要点垂直位置 <span id="intro-points-y-label">62%</span><input id="intro-points-y" type="range" min="42" max="88" step="1" value="62"></label>
           </div>
         </section>
         <section class="still-settings-section">
@@ -557,6 +576,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=123"></script>
+    <script type="module" src="./app.js?v=124"></script>
   </body>
 </html>

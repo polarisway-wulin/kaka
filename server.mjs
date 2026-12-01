@@ -262,13 +262,14 @@ const annotations=document.getElementById('annotation-layer');
 const shapes=document.getElementById('annotation-shapes');
 const maskLayer=document.getElementById('mask-layer');
 const introText=document.getElementById('render-intro-text');
+const introPoints=document.createElement('div');introPoints.id='render-intro-points';Object.assign(introPoints.style,{position:'absolute',zIndex:'7',left:'50%',top:'62%',width:'82%',maxHeight:'34%',overflow:'hidden',boxSizing:'border-box',padding:'0 4px',transform:'translate(-50%,-50%)',lineHeight:'1.55',textAlign:'left',whiteSpace:'pre-wrap',overflowWrap:'anywhere'});stage.append(introPoints);
 const videoText=document.createElement('div');videoText.id='render-video-text';Object.assign(videoText.style,{position:'absolute',inset:'0',zIndex:'8',pointerEvents:'none'});stage.append(videoText);
 const renderHand=document.getElementById('render-click-hand');
 const renderHandImage=renderHand.querySelector('img');
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 window.renderMask=async spec=>{
-  card.hidden=true; annotations.hidden=true; introText.hidden=true; videoText.innerHTML='';
+  card.hidden=true; annotations.hidden=true; introText.hidden=true; introPoints.innerHTML=''; videoText.innerHTML='';
   const x=clamp(spec.x,0,1)*stage.clientWidth,y=clamp(spec.y,0,1)*stage.clientHeight;
   const width=clamp(spec.width,.02,1)*stage.clientWidth,height=clamp(spec.height,.02,1)*stage.clientHeight;
   const opacity=clamp(spec.opacity,.1,.8),shape=spec.shape==='ellipse'
@@ -278,7 +279,7 @@ window.renderMask=async spec=>{
   await paint();
 };
 window.renderStep=async spec=>{
-  annotations.hidden=false; introText.hidden=true; videoText.innerHTML=''; shapes.innerHTML=spec.annotationMarkup||'';
+  annotations.hidden=false; introText.hidden=true; introPoints.innerHTML=''; videoText.innerHTML=''; shapes.innerHTML=spec.annotationMarkup||'';
   card.className='step-overlay style-'+spec.style; card.hidden=false;
   const width=stage.clientWidth*spec.cardWidth/100; const scale=width/770;
   card.style.width=width+'px'; card.style.left=(clamp(spec.position.x,width/2/stage.clientWidth,1-width/2/stage.clientWidth)*stage.clientWidth)+'px';
@@ -297,10 +298,10 @@ window.renderStep=async spec=>{
   if(spec.position.y*stage.clientHeight>maxY) card.style.top=maxY+'px';
   await paint();
 };
-window.renderIntroText=async spec=>{card.hidden=true;annotations.hidden=true;maskLayer.innerHTML='';videoText.innerHTML='';introText.textContent=String(spec.text||'');introText.style.fontSize=String(spec.size)+'px';introText.style.fontStyle=spec.italic?'italic':'normal';introText.style.fontWeight=spec.bold?'700':'400';introText.style.fontFamily=spec.fontFamily;introText.style.left=String(spec.x)+'%';introText.style.top=String(spec.y)+'%';introText.style.transform=spec.italic?'translate(-50%,-50%) skewX(-8deg)':'translate(-50%,-50%)';introText.style.color=spec.color;introText.hidden=!introText.textContent.trim();await paint();};
-window.renderVideoText=async spec=>{card.hidden=true;annotations.hidden=true;introText.hidden=true;maskLayer.innerHTML='';videoText.innerHTML='';const note=document.createElement('div');note.className='render-video-text-note';note.textContent=String(spec.text||'');const alpha=Math.round(spec.backgroundOpacity*2.55).toString(16).padStart(2,'0');Object.assign(note.style,{position:'absolute',left:String(spec.x*100)+'%',top:String(spec.y*100)+'%',maxWidth:'90%',transform:'translate(-50%,-50%)',boxSizing:'border-box',padding:'6px 10px',border:'1px solid rgba(255,255,255,.25)',borderRadius:'5px',boxShadow:'0 2px 8px rgba(0,0,0,.18)',lineHeight:'1.3',textAlign:'center',whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontFamily:'"'+spec.fontFamily+'", "PingFang SC", Arial, sans-serif',fontSize:String(spec.fontSize)+'px',fontWeight:spec.bold?'700':'400',fontStyle:spec.italic?'italic':'normal',color:spec.color,backgroundColor:spec.backgroundColor+alpha});videoText.append(note);await paint();};
+window.renderIntroText=async spec=>{card.hidden=true;annotations.hidden=true;maskLayer.innerHTML='';videoText.innerHTML='';introText.textContent=String(spec.text||'');introText.style.fontSize=String(spec.size)+'px';introText.style.fontStyle=spec.italic?'italic':'normal';introText.style.fontWeight=spec.bold?'700':'400';introText.style.fontFamily=spec.fontFamily;introText.style.left=String(spec.x)+'%';introText.style.top=String(spec.y)+'%';introText.style.transform=spec.italic?'translate(-50%,-50%) skewX(-8deg)':'translate(-50%,-50%)';introText.style.color=spec.color;introText.hidden=!introText.textContent.trim();const lines=String(spec.pointsText||'').split('\\n').map(line=>line.trim()?('• '+line.trim()):'').join('\\n');introPoints.textContent=lines;introPoints.style.top=String(spec.pointsY)+'%';introPoints.style.fontSize=String(spec.pointsSize)+'px';introPoints.style.fontFamily=spec.pointsFontFamily;introPoints.style.color=spec.pointsColor;introPoints.hidden=!lines.trim();await paint();};
+window.renderVideoText=async spec=>{card.hidden=true;annotations.hidden=true;introText.hidden=true;introPoints.innerHTML='';maskLayer.innerHTML='';videoText.innerHTML='';const note=document.createElement('div');note.className='render-video-text-note';note.textContent=String(spec.text||'');const alpha=Math.round(spec.backgroundOpacity*2.55).toString(16).padStart(2,'0');Object.assign(note.style,{position:'absolute',left:String(spec.x*100)+'%',top:String(spec.y*100)+'%',maxWidth:'90%',transform:'translate(-50%,-50%)',boxSizing:'border-box',padding:'6px 10px',border:'1px solid rgba(255,255,255,.25)',borderRadius:'5px',boxShadow:'0 2px 8px rgba(0,0,0,.18)',lineHeight:'1.3',textAlign:'center',whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontFamily:'"'+spec.fontFamily+'", "PingFang SC", Arial, sans-serif',fontSize:String(spec.fontSize)+'px',fontWeight:spec.bold?'700':'400',fontStyle:spec.italic?'italic':'normal',color:spec.color,backgroundColor:spec.backgroundColor+alpha});videoText.append(note);await paint();};
 window.renderClickHandFrame=async spec=>{
-  card.hidden=true;annotations.hidden=true;introText.hidden=true;videoText.innerHTML='';maskLayer.innerHTML='';
+  card.hidden=true;annotations.hidden=true;introText.hidden=true;introPoints.innerHTML='';videoText.innerHTML='';maskLayer.innerHTML='';
   renderHand.hidden=false;renderHandImage.src=spec.dataUrl;
   renderHandImage.parentElement.style.setProperty('--hand-size',spec.width+'px');
   renderHandImage.parentElement.style.setProperty('--effect-duration','1.5s');
@@ -1085,9 +1086,9 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
     }
   }
   let introTextOverlay = null;
-  if (String(project.intro?.text || '').trim()) {
+  if (String(project.intro?.text || '').trim() || String(project.intro?.pointsText || '').trim()) {
     const introSpec = {
-      text: String(project.intro.text).slice(0, 80),
+      text: String(project.intro?.text || '').slice(0, 80),
       size: Math.max(12, Math.min(160, Number(project.intro.textSize) || 72)) / dpr,
       italic: project.intro.textItalic !== false,
       bold: project.intro.textBold !== false,
@@ -1095,6 +1096,11 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
       x: Math.max(10, Math.min(90, Number(project.intro.textX ?? 50))),
       y: Math.max(8, Math.min(92, Number(project.intro.textY ?? 39))),
       color: /^#[0-9a-fA-F]{6}$/.test(project.intro.textColor || '') ? project.intro.textColor : '#5b4bb7',
+      pointsText: String(project.intro.pointsText || '').slice(0, 300),
+      pointsSize: Math.max(14, Math.min(80, Number(project.intro.pointsTextSize) || 28)) / dpr,
+      pointsFontFamily: INTRO_FONT_FAMILIES.has(project.intro.pointsFontFamily) ? project.intro.pointsFontFamily : 'PingFang SC, Microsoft YaHei, sans-serif',
+      pointsColor: /^#[0-9a-fA-F]{6}$/.test(project.intro.pointsColor || '') ? project.intro.pointsColor : '#555b6c',
+      pointsY: Math.max(42, Math.min(88, Number(project.intro.pointsY ?? 62))),
     };
     const result = await cdp.send('Runtime.evaluate', { expression: `window.renderIntroText(${JSON.stringify(introSpec)})`, awaitPromise: true, returnByValue: true });
     if (result.exceptionDetails) throw new Error('渲染片头文字失败。');
