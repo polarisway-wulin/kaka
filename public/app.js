@@ -499,6 +499,7 @@ async function requestApi(url, options = {}) {
 }
 
 function setAiStatus(configured, label) {
+  if (!el.aiStatus) return;
   el.aiStatus.className = `status-chip ${configured ? 'status-ok' : 'status-muted'}`;
   el.aiStatus.innerHTML = `<i></i>${esc(label || (configured ? 'AI 已配置' : 'AI 未配置'))}`;
 }
@@ -4124,16 +4125,6 @@ function registerEvents() {
     $('#api-key-input').placeholder = reusingKey ? '已配置；留空以沿用当前 Key' : (isQwen ? '粘贴百炼 API Key' : '粘贴 OpenAI API Key');
     $('#ai-model-input').placeholder = isQwen ? 'qwen3-vl-plus' : 'gpt-6.1-terra';
   };
-  $('#settings-open').addEventListener('click', () => {
-    $('#ai-provider').value = state.aiProvider;
-    $('#workspace-id-input').value = state.workspaceId;
-    $('#ai-model-input').value = state.aiModel;
-    $('#api-key-input').value = '';
-    $('#api-key-input').placeholder = state.sessionApiKey ? '已配置；留空以沿用当前 Key' : (state.aiProvider === 'qwen' ? '粘贴百炼 API Key' : '粘贴 OpenAI API Key');
-    $('#api-feedback').textContent = state.sessionApiKey ? '密钥不会回显；可留空并沿用当前 Key。配置将在首次解析时验证。' : '';
-    syncAISettings();
-    $('#api-dialog').showModal();
-  });
   $('#ai-provider').addEventListener('change', () => {
     $('#ai-model-input').value = $('#ai-provider').value === 'qwen' ? 'qwen3-vl-plus' : 'gpt-6.1-terra';
     syncAISettings();
