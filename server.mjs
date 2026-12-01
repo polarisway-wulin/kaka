@@ -882,11 +882,30 @@ function buildSpeedTimeline(project, duration, retainedRanges = [{ startSec: 0, 
     }
     if (cursor < range.endSec) timeline.push({ startSec: cursor, endSec: range.endSec, rate: 1 });
   }
-  return timeline;
+  const freezes = (Array.isArray(project.freezeFrames) ? project.freezeFrames : []).map(frame => ({
+    id: String(frame.id || ''), time: Math.max(0, Math.min(Math.max(0, duration - .02), Number(frame.time))), durationSec: Math.max(.1, Math.min(60, Number(frame.durationSec) || 5)),
+  })).filter(frame => Number.isFinite(frame.time)).sort((a, b) => a.time - b.time);
+  for (let index = freezes.length - 1; index > 0; index -= 1) {
+    if (freezes[index].time - freezes[index - 1].time < .08) freezes.splice(index, 1);
+  }
+  const expanded = [];
+  for (const part of timeline) {
+    let cursor = part.startSec;
+    for (const freeze of freezes) {
+      if (freeze.time < cursor || freeze.time >= part.endSec) continue;
+      if (freeze.time > cursor) expanded.push({ ...part, startSec: cursor, endSec: freeze.time });
+      expanded.push({ ...freeze, freeze: true, startSec: freeze.time, endSec: freeze.time, rate: 1 });
+      cursor = freeze.time;
+    }
+    if (part.endSec > cursor) expanded.push({ ...part, startSec: cursor, endSec: part.endSec });
+  }
+  return expanded;
 }
 
 function mapSourceTime(time, timeline) {
-  return timeline.reduce((mapped, part) => mapped + Math.max(0, Math.min(time, part.endSec) - part.startSec) / part.rate, 0);
+  return timeline.reduce((mapped, part) => mapped + (part.freeze
+    ? (time > part.time ? part.durationSec : 0)
+    : Math.max(0, Math.min(time, part.endSec) - part.startSec) / part.rate), 0);
 }
 
 function dedupeClickPoints(points) {
@@ -901,6 +920,11 @@ function dedupeClickPoints(points) {
 function sourceTimeAtOutput(time, timeline) {
   let elapsed = 0;
   for (const part of timeline) {
+    if (part.freeze) {
+      if (time < elapsed + part.durationSec) return part.time;
+      elapsed += part.durationSec;
+      continue;
+    }
     const outputLength = (part.endSec - part.startSec) / part.rate;
     if (time <= elapsed + outputLength) return part.startSec + Math.max(0, time - elapsed) * part.rate;
     elapsed += outputLength;
@@ -1340,7 +1364,12 @@ async function executeRenderJob(job) {
       const splitLabels = speedTimeline.map((_, index) => `[speedin${index}]`).join('');
       graph.push(`[0:v]scale=iw:ih:in_range=${inputColorRange}:out_range=tv,split=${speedTimeline.length}${splitLabels}`);
       speedTimeline.forEach((part, index) => {
-        graph.push(`[speedin${index}]trim=start=${part.startSec.toFixed(3)}:end=${part.endSec.toFixed(3)},setpts=(PTS-STARTPTS)/${part.rate}[speedpart${index}]`);
+        if (part.freeze) {
+          const [fpsNumerator, fpsDenominator = 1] = media.fps.split('/').map(Number);
+          const frameCount = Math.max(1, Math.ceil(part.durationSec * fpsNumerator / fpsDenominator));
+          const frameWindow = 2 * fpsDenominator / fpsNumerator;
+          graph.push(`[speedin${index}]trim=start=${part.time.toFixed(6)}:duration=${frameWindow.toFixed(6)},select='eq(n\\,0)',loop=loop=${frameCount - 1}:size=1:start=0,setpts=N*${fpsDenominator}/(${fpsNumerator}*TB),trim=duration=${part.durationSec.toFixed(6)}[speedpart${index}]`);
+        } else graph.push(`[speedin${index}]trim=start=${part.startSec.toFixed(3)}:end=${part.endSec.toFixed(3)},setpts=(PTS-STARTPTS)/${part.rate}[speedpart${index}]`);
       });
       const concatInputs = speedTimeline.map((_, index) => `[speedpart${index}]`).join('');
       graph.push(`${concatInputs}concat=n=${speedTimeline.length}:v=1:a=0[base]`);
@@ -1421,14 +1450,15 @@ async function executeRenderJob(job) {
     else graph.push(`${videoParts.join('')}concat=n=${videoParts.length}:v=1:a=0[vout]`);
 
     const tempoAudio = (stream, label, volume = 1) => {
-      const splitLabels = speedTimeline.map((_, index) => `[${label}src${index}]`).join('');
-      graph.push(`${stream}aformat=channel_layouts=stereo,apad,atrim=duration=${duration.toFixed(6)},asplit=${speedTimeline.length}${splitLabels}`);
-      const parts = speedTimeline.map((part, index) => {
+      const activeParts = speedTimeline.filter(part => !part.freeze);
+      const splitLabels = activeParts.map((_, index) => `[${label}src${index}]`).join('');
+      graph.push(`${stream}aformat=channel_layouts=stereo,apad,atrim=duration=${duration.toFixed(6)},asplit=${activeParts.length}${splitLabels}`);
+      const parts = activeParts.map((part, index) => {
         const partLabel = `${label}part${index}`;
         graph.push(`[${label}src${index}]atrim=start=${part.startSec.toFixed(6)}:end=${part.endSec.toFixed(6)},asetpts=PTS-STARTPTS,atempo=${part.rate}[${partLabel}]`);
         return `[${partLabel}]`;
       }).join('');
-      graph.push(`${parts}concat=n=${speedTimeline.length}:v=0:a=1${volume === 1 ? '' : `,volume=${volume}`},apad,atrim=duration=${mainOutputDuration.toFixed(6)}[${label}]`);
+      graph.push(`${parts}concat=n=${activeParts.length}:v=0:a=1${volume === 1 ? '' : `,volume=${volume}`},apad,atrim=duration=${mainOutputDuration.toFixed(6)}[${label}]`);
       return `[${label}]`;
     };
 

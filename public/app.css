@@ -317,6 +317,13 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .speed-segment-row label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 9px; }
 .speed-segment-row input, .speed-segment-row select { width: 100%; min-width: 0; height: 28px; box-sizing: border-box; padding: 3px 5px; font-size: 10px; }
 .speed-segment-delete { width: 28px; height: 28px; border: 0; color: var(--red); background: transparent; cursor: pointer; font-size: 16px; }
+.freeze-frame-section { display: grid; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.freeze-frame-list { display: grid; gap: 8px; }
+.freeze-frame-row { display: grid; grid-template-columns: 1fr 1fr 28px; align-items: end; gap: 6px; border-bottom: 1px solid var(--line); padding: 7px 0; }
+.freeze-frame-row label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 9px; }
+.freeze-frame-row input { width: 100%; min-width: 0; height: 28px; box-sizing: border-box; padding: 3px 5px; font-size: 10px; }
+.freeze-frame-delete { width: 28px; height: 28px; border: 0; color: var(--red); background: transparent; cursor: pointer; font-size: 16px; }
+.freeze-frame-empty { padding: 8px 0; color: var(--muted); font-size: 10px; text-align: center; }
 .speed-empty { padding: 10px 0; color: var(--muted); font-size: 9px; }
 .is-marker-editable .click-marker-visual[data-selected="true"] { pointer-events: auto; cursor: move; }
 .is-marker-editable .click-marker-visual[data-selected="true"] img { cursor: grab; }

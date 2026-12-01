@@ -17,7 +17,7 @@
       } catch {}
     </script>
     <title>视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=67">
+    <link rel="stylesheet" href="./app.css?v=68">
   </head>
   <body>
     <template id="access-gate-template">
@@ -407,6 +407,11 @@
             <div class="panel-heading"><h2>原视频速度</h2><p>设置源视频时间区间，变速后成片时长自动调整</p></div>
             <button id="speed-segment-add" class="secondary-button speed-add-button" type="button">+ 添加速度区间</button>
             <div id="speed-segment-list" class="speed-segment-list"></div>
+            <section class="freeze-frame-section" aria-label="视频定格帧">
+              <div class="panel-heading"><h2>定格画面</h2><p>在当前播放头截取一帧并暂停画面，可调整停留时间</p></div>
+              <button id="freeze-frame-add" class="secondary-button speed-add-button" type="button" disabled>+ 添加定格帧</button>
+              <div id="freeze-frame-list" class="freeze-frame-list"></div>
+            </section>
           </div>
 
           <div id="panel-voice" class="inspector-panel" role="tabpanel" aria-labelledby="tab-voice" hidden>
@@ -576,6 +581,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=124"></script>
+    <script type="module" src="./app.js?v=125"></script>
   </body>
 </html>

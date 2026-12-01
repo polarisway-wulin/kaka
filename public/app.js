@@ -101,7 +101,7 @@ const state = {
   manualGuide: '', transcript: '', visualSteps: [], visualStepsSource: '', reviewNotes: [], frames: [], steps: [], activeStepId: '', currentTime: 0, videoClickPoints: [], videoTextNotes: [], selectedVideoTextId: '', videoTextDrag: null,
   cardStyle: 'card', cardPosition: 'bottom', cardWidth: readCardWidthDefault(), cardWidthDefault: readCardWidthDefault(), cardOpacity: 100, cardAccent: '#6254d8', cardBackgroundColor: '#ffffff', highlightsEnabled: true,
   typographyDefaults: readTypographyDefaults(), timelineDrag: null, cardDrag: null, clickPointDrag: null, maskDrawing: null, maskDrawMode: false, maskDrawTargetId: '', effectThreePendingAddId: '', suppressStageClick: false, clickRecordingPausedForMask: false, selectedClickPointId: '', clickPointPreviewId: '', clickRecording: false, exportDirectoryHandle: null, exportXhr: null, exportJobId: '', exportCancelRequested: false,
-  speedSegments: [], markerReorderId: '', effectOne: { enabled: false, handScale: 1.5, rippleColor: '#87c7f0', rippleOpacity: 78 }, effectTwo: { enabled: false, handScale: 2.25 }, persistentHand: { enabled: false }, maskRadiusDefault: readMaskRadiusDefault(), maskOpacityDefault: readMaskOpacityDefault(), effectThree: { enabled: false, maskOpacity: readMaskOpacityDefault(), shape: 'rectangle', maskRadius: readMaskRadiusDefault() }, effectPointMode: false, clickEffectRenderTime: 0,
+  speedSegments: [], freezeFrames: [], freezeTimer: null, activeFreezePlayback: null, previewFreezeSeek: null, playedFreezeIds: new Set(), lastPlaybackSourceTime: 0, markerReorderId: '', effectOne: { enabled: false, handScale: 1.5, rippleColor: '#87c7f0', rippleOpacity: 78 }, effectTwo: { enabled: false, handScale: 2.25 }, persistentHand: { enabled: false }, maskRadiusDefault: readMaskRadiusDefault(), maskOpacityDefault: readMaskOpacityDefault(), effectThree: { enabled: false, maskOpacity: readMaskOpacityDefault(), shape: 'rectangle', maskRadius: readMaskRadiusDefault() }, effectPointMode: false, clickEffectRenderTime: 0,
   keepSourceAudio: true, sessionApiKey: false, aiProvider: 'qwen', aiModel: 'qwen3-vl-plus', workspaceId: '',
   stepAudioFiles: new Map(), globalAudioFile: null, selectedAnnotationId: '', targetDrag: null,
 };
@@ -436,7 +436,7 @@ function snapshot() {
     manualGuide: state.manualGuide, transcript: state.transcript, visualSteps: state.visualSteps, visualStepsSource: state.visualStepsSource, reviewNotes: state.reviewNotes,
     steps: state.steps, videoClickPoints: state.videoClickPoints, videoTextNotes: state.videoTextNotes, cardStyle: state.cardStyle, cardPosition: state.cardPosition, cardWidth: state.cardWidth, cardOpacity: state.cardOpacity,
     cardAccent: state.cardAccent, cardBackgroundColor: state.cardBackgroundColor, highlightsEnabled: state.highlightsEnabled, keepSourceAudio: state.keepSourceAudio,
-    effectOne: state.effectOne, effectTwo: state.effectTwo, persistentHand: state.persistentHand, effectThree: state.effectThree, typographyDefaults: state.typographyDefaults, speedSegments: state.speedSegments,
+    effectOne: state.effectOne, effectTwo: state.effectTwo, persistentHand: state.persistentHand, effectThree: state.effectThree, typographyDefaults: state.typographyDefaults, speedSegments: state.speedSegments, freezeFrames: state.freezeFrames,
   };
 }
 function scheduleSave() {
@@ -545,6 +545,7 @@ function updateActions() {
 function setVideo(file, options = {}) {
   if (!file) return;
   if (state.clickRecording) finishClickRecording(true);
+  clearStillTimer(); state.outputPlaying = false; setOutputPlaying(false); el.videoPlayer.pause(); state.playedFreezeIds.clear();
   const clips = options.clips?.length ? options.clips : [{ id: uid(), file, name: file.name, size: file.size, durationSec: 0 }];
   if (!state.videoClips.length && !state.titleManuallyEdited) {
     state.title = firstImportedVideoName(clips) || '未命名教程';
@@ -579,6 +580,8 @@ function setVideo(file, options = {}) {
     syncTrimBounds();
     state.width = el.videoPlayer.videoWidth || 0; state.height = el.videoPlayer.videoHeight || 0;
     state.speedSegments = normalizeSpeedSegments(state.speedSegments, state.duration);
+    state.freezeFrames = normalizeFreezeFrames(state.freezeFrames, state.duration);
+    state.playedFreezeIds.clear();
     state.videoClickPoints = normalizeVideoClickPoints(state.videoClickPoints, state.duration);
     el.previewResolution.textContent = `${state.width} × ${state.height}`;
     el.stage.style.aspectRatio = state.width && state.height ? `${state.width} / ${state.height}` : '9 / 19.55';
@@ -724,6 +727,10 @@ function remapVideoTimeline(oldClips, newClips, { appended = [] } = {}) {
   }).filter(Boolean).sort((a, b) => a.second - b.second);
   state.visualSteps = remapIntervalList(state.visualSteps);
   state.speedSegments = remapIntervalList(state.speedSegments);
+  state.freezeFrames = state.freezeFrames.map(frame => {
+    const time = mapClipTime(frame.time, oldClips, newClips, oldOffsets, newOffsets);
+    return time == null ? null : { ...frame, time };
+  }).filter(Boolean);
   state.videoTextNotes = remapIntervalList(state.videoTextNotes);
   state.trimRanges = remapIntervalList(state.trimRanges);
   for (const clip of appended) {
@@ -733,6 +740,7 @@ function remapVideoTimeline(oldClips, newClips, { appended = [] } = {}) {
   state.trimRanges.sort((a, b) => a.startSec - b.startSec);
   state.videoClickPoints = normalizeVideoClickPoints(state.videoClickPoints, newOffsets.reduce((sum, item) => sum + item.durationSec, 0));
   state.speedSegments = normalizeSpeedSegments(state.speedSegments, newOffsets.reduce((sum, item) => sum + item.durationSec, 0));
+  state.freezeFrames = normalizeFreezeFrames(state.freezeFrames, newOffsets.reduce((sum, item) => sum + item.durationSec, 0));
   const current = mapClipTime(state.currentTime, oldClips, newClips, oldOffsets, newOffsets);
   state.currentTime = current ?? newOffsets[0].offsetSec;
   state.previewTime = introDuration() + mainOutputAtSource(state.currentTime);
@@ -848,7 +856,7 @@ function clearImportedVideo() {
   state.videoUrl = ''; state.videoFile = null; state.videoName = ''; state.videoClips = []; state.clipReorderId = '';
   state.duration = 0; state.width = 0; state.height = 0; state.currentTime = 0;
   state.trimStartSec = 0; state.trimEndSec = 0; state.trimRanges = []; state.selectedTrimRangeId = '';
-  state.speedSegments = []; state.videoClickPoints = [];
+  state.speedSegments = []; state.freezeFrames = []; state.playedFreezeIds.clear(); state.videoClickPoints = [];
   state.videoTextNotes = []; state.selectedVideoTextId = ''; state.videoTextDrag = null;
   state.previewTime = 0; state.previewMode = 'main';
   el.videoPlayer.removeAttribute('src'); el.videoPlayer.load(); el.videoPlayer.hidden = true;
@@ -892,6 +900,12 @@ function nextRetainedTime(time) {
   const containing = trimRangeAt(time);
   if (containing) return time;
   return state.trimRanges.find(range => range.startSec >= time - .001)?.startSec ?? state.trimRanges.at(-1)?.endSec ?? 0;
+}
+function nextRetainedFreezeTime(time) {
+  const next = nextRetainedTime(time);
+  if (trimRangeAt(next)) return next;
+  const last = state.trimRanges.at(-1);
+  return last ? Math.max(last.startSec, last.endSec - .02) : 0;
 }
 
 function renderVideoTrim() {
@@ -986,11 +1000,23 @@ function previewSpeedTimeline() {
     }
     if (cursor < range.endSec) timeline.push({ startSec: cursor, endSec: range.endSec, rate: 1 });
   }
-  return timeline;
+  const freezes = [...state.freezeFrames].sort((a, b) => a.time - b.time);
+  const expanded = [];
+  for (const part of timeline) {
+    let cursor = part.startSec;
+    for (const freeze of freezes) {
+      if (freeze.time < cursor || freeze.time >= part.endSec) continue;
+      if (freeze.time > cursor) expanded.push({ ...part, startSec: cursor, endSec: freeze.time });
+      expanded.push({ id: freeze.id, freeze: true, time: freeze.time, startSec: freeze.time, endSec: freeze.time, durationSec: freeze.durationSec });
+      cursor = freeze.time;
+    }
+    if (part.endSec > cursor) expanded.push({ ...part, startSec: cursor, endSec: part.endSec });
+  }
+  return expanded;
 }
 
 function mainOutputDuration() {
-  return previewSpeedTimeline().reduce((sum, part) => sum + (part.endSec - part.startSec) / part.rate, 0);
+  return previewSpeedTimeline().reduce((sum, part) => sum + (part.freeze ? part.durationSec : (part.endSec - part.startSec) / part.rate), 0);
 }
 function introDuration() { return state.intro.name ? state.intro.durationSec : 0; }
 function outroDuration() { return state.outro.name ? state.outro.durationSec : 0; }
@@ -1000,6 +1026,11 @@ function sourceAtMainOutput(outputTime) {
   const timeline = previewSpeedTimeline();
   let elapsed = 0;
   for (const part of timeline) {
+    if (part.freeze) {
+      if (outputTime < elapsed + part.durationSec) return part.time;
+      elapsed += part.durationSec;
+      continue;
+    }
     const length = (part.endSec - part.startSec) / part.rate;
     if (outputTime <= elapsed + length) return part.startSec + Math.max(0, outputTime - elapsed) * part.rate;
     elapsed += length;
@@ -1010,11 +1041,84 @@ function sourceAtMainOutput(outputTime) {
 function mainOutputAtSource(sourceTime) {
   let elapsed = 0;
   for (const part of previewSpeedTimeline()) {
+    if (part.freeze) {
+      if (sourceTime <= part.time) return elapsed;
+      elapsed += part.durationSec;
+      continue;
+    }
     if (sourceTime >= part.endSec) elapsed += (part.endSec - part.startSec) / part.rate;
     else if (sourceTime > part.startSec) return elapsed + (sourceTime - part.startSec) / part.rate;
     else if (sourceTime <= part.startSec) return elapsed;
   }
   return elapsed;
+}
+
+function freezeAtMainOutput(outputTime) {
+  let elapsed = 0;
+  for (const part of previewSpeedTimeline()) {
+    if (part.freeze) {
+      if (outputTime >= elapsed && outputTime < elapsed + part.durationSec) return { ...part, elapsedSec: outputTime - elapsed };
+      elapsed += part.durationSec;
+    } else elapsed += (part.endSec - part.startSec) / part.rate;
+  }
+  return null;
+}
+
+function freezeOutputStart(id) {
+  let elapsed = 0;
+  for (const part of previewSpeedTimeline()) {
+    if (part.freeze && part.id === id) return elapsed;
+    elapsed += part.freeze ? part.durationSec : (part.endSec - part.startSec) / part.rate;
+  }
+  return 0;
+}
+
+function isPreviewFreezeSeek(time = el.videoPlayer.currentTime || state.currentTime) {
+  const frame = state.freezeFrames.find(item => item.id === state.previewFreezeSeek?.id);
+  return Boolean(frame && state.previewMode === 'main' && Math.abs(time - frame.time) < .04);
+}
+
+function syncPlayedFreezeFrames(outputTime) {
+  let elapsed = 0;
+  const played = new Set();
+  for (const part of previewSpeedTimeline()) {
+    if (part.freeze) {
+      if (elapsed + part.durationSec <= outputTime + .001) played.add(part.id);
+      elapsed += part.durationSec;
+    } else elapsed += (part.endSec - part.startSec) / part.rate;
+  }
+  state.playedFreezeIds = played;
+}
+
+function startFreezePlayback(frame, elapsedSec = 0) {
+  clearStillTimer();
+  state.previewFreezeSeek = null;
+  state.previewMode = 'main'; el.stillPreview.hidden = true;
+  state.activeFreezePlayback = frame.id;
+  state.lastPlaybackSourceTime = frame.time;
+  state.currentTime = frame.time;
+  el.videoPlayer.pause();
+  if (Math.abs(el.videoPlayer.currentTime - frame.time) > .01) el.videoPlayer.currentTime = frame.time;
+  state.outputPlaying = true;
+  setOutputPlaying(true);
+  const frozenAt = freezeOutputStart(frame.id);
+  const startedAt = performance.now() - elapsedSec * 1000;
+  state.previewTime = introDuration() + frozenAt + elapsedSec;
+  renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility(); updateTransportReadout();
+  state.freezeTimer = setInterval(() => {
+    if (!state.outputPlaying || state.activeFreezePlayback !== frame.id) return;
+    const elapsed = (performance.now() - startedAt) / 1000;
+    if (elapsed >= frame.durationSec) {
+      state.playedFreezeIds.add(frame.id);
+      state.previewTime = introDuration() + frozenAt + frame.durationSec;
+      state.currentTime = frame.time;
+      clearStillTimer();
+      startMainPlayback(frame.time);
+      return;
+    }
+    state.previewTime = introDuration() + frozenAt + elapsed;
+    updateTransportReadout();
+  }, 40);
 }
 
 function updateTransportReadout() {
@@ -1036,6 +1140,10 @@ function updateTransportDuration() {
 function clearStillTimer() {
   clearInterval(state.stillTimer);
   state.stillTimer = null;
+  clearInterval(state.freezeTimer);
+  state.freezeTimer = null;
+  state.activeFreezePlayback = null;
+  state.previewFreezeSeek = null;
 }
 
 function positionStillPreview() {
@@ -1117,11 +1225,15 @@ function startStillPlayback(mode) {
 
 function startMainPlayback(sourceTime) {
   clearStillTimer();
+  state.previewFreezeSeek = null;
+  const initialFreeze = state.freezeFrames.find(frame => Math.abs(frame.time - sourceTime) < .025 && !state.playedFreezeIds.has(frame.id));
+  if (initialFreeze) { startFreezePlayback(initialFreeze); return; }
   state.previewMode = 'main';
   el.stillPreview.hidden = true;
   renderVideoTextVisibility();
   if (Math.abs(el.videoPlayer.currentTime - sourceTime) > .035) el.videoPlayer.currentTime = sourceTime;
   state.currentTime = sourceTime;
+  state.lastPlaybackSourceTime = sourceTime;
   updateVideoPlaybackRate();
   state.outputPlaying = true;
   el.videoPlayer.play().catch(() => { state.outputPlaying = false; setOutputPlaying(false); toast('视频无法播放，请重新选择 MP4 或 MOV 文件。', 'error'); });
@@ -1132,6 +1244,7 @@ function seekOutputPosition(value, resume = false) {
   clearStillTimer(); el.videoPlayer.pause();
   state.outputPlaying = false; setOutputPlaying(false);
   state.previewTime = target;
+  syncPlayedFreezeFrames(clamp(target - introDuration(), 0, mainOutputDuration()));
   if (!state.videoFile) {
     if (state.intro.name && target < introDuration()) renderStillPreview('intro', target);
     else if (state.outro.name) renderStillPreview('outro', Math.max(introDuration(), target));
@@ -1146,8 +1259,10 @@ function seekOutputPosition(value, resume = false) {
     renderStillPreview('outro', target);
   } else {
     const mainTime = clamp(target - introDuration(), 0, mainOutputDuration());
-    const sourceTime = nextRetainedTime(sourceAtMainOutput(mainTime));
-    state.previewTime = introDuration() + mainOutputAtSource(sourceTime);
+    const freeze = freezeAtMainOutput(mainTime);
+    const sourceTime = freeze?.time ?? nextRetainedTime(sourceAtMainOutput(mainTime));
+    state.previewFreezeSeek = freeze ? { id: freeze.id, outputTime: target } : null;
+    if (!freeze) state.previewTime = introDuration() + mainOutputAtSource(sourceTime);
     state.previewMode = 'main'; el.stillPreview.hidden = true;
     el.videoPlayer.currentTime = sourceTime; state.currentTime = sourceTime;
     updateVideoPlaybackRate(); renderOverlay(); renderAnnotations(); renderClickEffect();
@@ -1469,6 +1584,20 @@ function normalizeSpeedSegments(rawSegments = [], duration = state.duration) {
   });
 }
 
+function normalizeFreezeFrames(rawFrames = [], duration = state.duration) {
+  const limit = Number.isFinite(duration) && duration > 0 ? duration : Number.MAX_SAFE_INTEGER;
+  const sorted = (Array.isArray(rawFrames) ? rawFrames : []).map(frame => ({
+    id: frame.id || uid(), time: Number(frame.time), durationSec: clamp(frame.durationSec ?? 5, .1, 60),
+  })).filter(frame => Number.isFinite(frame.time)).sort((a, b) => a.time - b.time);
+  let lastTime = -Infinity;
+  return sorted.flatMap(frame => {
+    const time = clamp(frame.time, 0, Math.max(0, limit - .02));
+    if (time - lastTime < .08) return [];
+    lastTime = time;
+    return [{ ...frame, time }];
+  });
+}
+
 function playbackRateAt(time = state.currentTime) {
   return state.speedSegments.find(segment => time >= segment.startSec && time < segment.endSec)?.rate || 1;
 }
@@ -1480,6 +1609,7 @@ function updateVideoPlaybackRate() {
 function renderSpeedSegments() {
   if (state.previewMode === 'main' && state.videoFile) state.previewTime = introDuration() + mainOutputAtSource(el.videoPlayer.currentTime || 0);
   updateTransportDuration();
+  renderFreezeFrames();
   if (!state.speedSegments.length) {
     el.speedSegmentList.innerHTML = '<div class="speed-empty">还没有速度区间。</div>';
     return;
@@ -1523,6 +1653,60 @@ function addSpeedSegment() {
   state.speedSegments.push({ id: uid(), startSec, endSec, rate: 1.5 });
   state.speedSegments.sort((a, b) => a.startSec - b.startSec);
   renderSpeedSegments(); scheduleSave();
+}
+
+function renderFreezeFrames() {
+  $('#freeze-frame-add').disabled = !state.videoFile;
+  const list = $('#freeze-frame-list');
+  if (!state.freezeFrames.length) {
+    list.innerHTML = '<div class="freeze-frame-empty">还没有定格帧。</div>';
+    return;
+  }
+  list.innerHTML = state.freezeFrames.map((frame, index) => `
+    <div class="freeze-frame-row" data-freeze-id="${esc(frame.id)}">
+      <label>定格帧（秒）<input type="number" min="0" max="${Math.max(0, state.duration - .02).toFixed(1)}" step="0.1" value="${frame.time.toFixed(1)}" data-freeze-field="time" aria-label="定格帧 ${index + 1} 时间"></label>
+      <label>停留时长（秒）<input type="number" min="0.1" max="60" step="0.1" value="${frame.durationSec.toFixed(1)}" data-freeze-field="durationSec" aria-label="定格帧 ${index + 1} 停留时长"></label>
+      <button class="freeze-frame-delete" type="button" data-delete-freeze="${esc(frame.id)}" aria-label="删除定格帧 ${index + 1}" title="删除定格帧">×</button>
+    </div>`).join('');
+  $$('[data-freeze-field]').forEach(input => input.addEventListener('change', () => updateFreezeFrame(input)));
+  $$('[data-delete-freeze]').forEach(button => button.addEventListener('click', () => deleteFreezeFrame(button.dataset.deleteFreeze)));
+}
+
+function addFreezeFrame() {
+  if (!state.videoFile || !state.duration) return toast('先导入视频再添加定格帧。', 'warn');
+  const playhead = el.videoPlayer.currentTime || state.currentTime;
+  const time = clamp(nextRetainedFreezeTime(playhead), 0, Math.max(0, state.duration - .02));
+  if (state.freezeFrames.some(frame => Math.abs(frame.time - time) < .08)) return toast('这个时间点附近已有定格帧。', 'warn');
+  if (state.outputPlaying) { state.outputPlaying = false; clearStillTimer(); el.videoPlayer.pause(); setOutputPlaying(false); }
+  const frame = { id: uid(), time, durationSec: 5 };
+  state.freezeFrames.push(frame);
+  state.freezeFrames = normalizeFreezeFrames(state.freezeFrames, state.duration);
+  renderSpeedSegments(); seekSourceTime(time); scheduleSave();
+}
+
+function updateFreezeFrame(input) {
+  const frame = state.freezeFrames.find(item => item.id === input.closest('[data-freeze-id]')?.dataset.freezeId);
+  if (!frame) return;
+  if (state.outputPlaying) { state.outputPlaying = false; clearStillTimer(); el.videoPlayer.pause(); setOutputPlaying(false); }
+  if (input.dataset.freezeField === 'time') {
+    const time = clamp(nextRetainedFreezeTime(clamp(input.value, 0, Math.max(0, state.duration - .02))), 0, Math.max(0, state.duration - .02));
+    if (state.freezeFrames.some(item => item.id !== frame.id && Math.abs(item.time - time) < .08)) {
+      toast('这个时间点附近已有定格帧。', 'warn'); renderFreezeFrames(); return;
+    }
+    frame.time = time;
+  } else frame.durationSec = clamp(input.value, .1, 60);
+  state.freezeFrames.sort((a, b) => a.time - b.time);
+  renderSpeedSegments(); seekSourceTime(frame.time); scheduleSave();
+}
+
+function deleteFreezeFrame(id) {
+  const wasActive = state.activeFreezePlayback === id;
+  const frame = state.freezeFrames.find(item => item.id === id);
+  state.freezeFrames = state.freezeFrames.filter(frame => frame.id !== id);
+  state.playedFreezeIds.delete(id);
+  if (wasActive) clearStillTimer();
+  renderSpeedSegments(); scheduleSave();
+  if (wasActive && frame && state.videoFile) startMainPlayback(frame.time);
 }
 
 function beginTimelineDrag(event) {
@@ -1928,17 +2112,7 @@ function renderClickMask() {
 }
 
 function continuousHandPositionAt(points, time) {
-  const toOutputTime = sourceTime => {
-    let sourceCursor = 0, outputTime = 0;
-    for (const segment of [...state.speedSegments].sort((a, b) => a.startSec - b.startSec)) {
-      if (sourceTime <= segment.startSec) return outputTime + sourceTime - sourceCursor;
-      outputTime += segment.startSec - sourceCursor;
-      if (sourceTime <= segment.endSec) return outputTime + (sourceTime - segment.startSec) / segment.rate;
-      outputTime += (segment.endSec - segment.startSec) / segment.rate;
-      sourceCursor = segment.endSec;
-    }
-    return outputTime + sourceTime - sourceCursor;
-  };
+  const toOutputTime = sourceTime => mainOutputAtSource(sourceTime);
   const ordered = [...points].map(point => ({ ...point, pathTime: toOutputTime(Number(point.time)) })).sort((a, b) => a.pathTime - b.pathTime);
   if (!ordered.length) return null;
   const pathTime = toOutputTime(time);
@@ -2413,7 +2587,11 @@ async function toggleVideoPlayback() {
   if (state.outro.name && target >= mainEnd) {
     el.videoPlayer.pause(); renderStillPreview('outro', target); startStillPlayback('outro'); return;
   }
-  const sourceTime = nextRetainedTime(sourceAtMainOutput(Math.max(0, target - introDuration())));
+  const mainTime = Math.max(0, target - introDuration());
+  syncPlayedFreezeFrames(mainTime);
+  const freeze = freezeAtMainOutput(mainTime);
+  if (freeze) { startFreezePlayback(freeze, freeze.elapsedSec); return; }
+  const sourceTime = nextRetainedTime(sourceAtMainOutput(mainTime));
   startMainPlayback(sourceTime);
 }
 
@@ -2842,6 +3020,7 @@ function resetProject() {
   state.cardDrag = null;
   state.clickPointDrag = null;
   state.speedSegments = [];
+  state.freezeFrames = []; state.playedFreezeIds.clear();
   state.effectPointMode = false;
   state.effectOne = { enabled: false, handScale: 1.5, rippleColor: '#87c7f0', rippleOpacity: 78 };
   state.effectTwo = { enabled: false, handScale: 2.25 };
@@ -3204,6 +3383,7 @@ function exportGuide(format = 'txt') {
 
 function loadProject(project) {
   const restoreRevision = ++state.videoRestoreRevision;
+  clearStillTimer(); state.playedFreezeIds.clear();
   state.clickRecording = false; state.clickRecordingPausedForMask = false; state.maskDrawMode = false; state.maskDrawTargetId = ''; state.effectThreePendingAddId = ''; state.maskDrawing = null; state.suppressStageClick = false;
   state.title = String(project.title || '未命名教程');
   state.videoName = String(project.videoName || '');
@@ -3255,6 +3435,8 @@ function loadProject(project) {
   state.selectedVideoTextId = state.videoTextNotes[0]?.id || '';
   state.steps = normalizeApiSteps(project.steps || []); attachVideoClickPointsToSteps(); state.activeStepId = state.steps[0]?.id || '';
   state.speedSegments = normalizeSpeedSegments(project.speedSegments || [], state.duration || Infinity);
+  state.freezeFrames = normalizeFreezeFrames(project.freezeFrames || [], state.duration || Infinity);
+  state.playedFreezeIds.clear();
   state.cardStyle = ['card', 'transparent', 'dark', 'compact'].includes(project.cardStyle) ? project.cardStyle : 'card';
   state.cardWidth = clamp(project.cardWidth ?? state.cardWidthDefault, 50, 100);
   state.cardOpacity = Number(project.version || 1) < 2 ? 100 : clamp(project.cardOpacity ?? 100, 50, 100);
@@ -3654,7 +3836,7 @@ function registerEvents() {
     if (state.clickRecording) { renderClickEffect(); updateActions(); }
   });
   el.videoPlayer.addEventListener('pause', () => {
-    if (state.previewMode === 'main') state.outputPlaying = false;
+    if (state.previewMode === 'main' && !state.activeFreezePlayback) state.outputPlaying = false;
     if (!state.outputPlaying) setOutputPlaying(false);
     if (state.clickRecording) { renderClickEffect(); updateActions(); }
   });
@@ -3668,7 +3850,19 @@ function registerEvents() {
     } else { state.outputPlaying = false; setOutputPlaying(false); updateTransportReadout(); }
   });
   el.videoPlayer.addEventListener('timeupdate', () => {
-    state.currentTime = el.videoPlayer.currentTime || 0;
+    const playbackTime = el.videoPlayer.currentTime || 0;
+    if (!el.videoPlayer.paused) {
+      const crossedFreeze = state.freezeFrames.find(frame => !state.playedFreezeIds.has(frame.id)
+        && state.lastPlaybackSourceTime <= frame.time + .005 && playbackTime >= frame.time
+        && trimRangeAt(frame.time));
+      if (crossedFreeze) {
+        state.playedFreezeIds.add(crossedFreeze.id);
+        startFreezePlayback(crossedFreeze);
+        return;
+      }
+    }
+    state.currentTime = playbackTime;
+    if (!el.videoPlayer.paused) state.lastPlaybackSourceTime = playbackTime;
     if (!el.videoPlayer.paused) {
       const range = trimRangeAt(state.currentTime);
       if (!range) {
@@ -3694,7 +3888,7 @@ function registerEvents() {
         }
       }
     }
-    if (state.previewMode === 'main') state.previewTime = introDuration() + mainOutputAtSource(state.currentTime);
+    if (state.previewMode === 'main' && !state.activeFreezePlayback && !isPreviewFreezeSeek(state.currentTime)) state.previewTime = introDuration() + mainOutputAtSource(state.currentTime);
     updateTransportReadout();
     updateVideoPlaybackRate();
     const playhead = el.trimTrack.querySelector('.trim-track-playhead');
@@ -3704,7 +3898,7 @@ function registerEvents() {
   });
   el.videoPlayer.addEventListener('seeked', () => {
     state.currentTime = el.videoPlayer.currentTime || 0;
-    if (state.previewMode === 'main') state.previewTime = introDuration() + mainOutputAtSource(state.currentTime);
+    if (!state.activeFreezePlayback && state.previewMode === 'main' && !isPreviewFreezeSeek(state.currentTime)) state.previewTime = introDuration() + mainOutputAtSource(state.currentTime);
     updateTransportReadout();
     renderVideoTrim(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility();
   });
@@ -3810,6 +4004,7 @@ function registerEvents() {
     renderClickPointList(); renderClickEffect(); renderStepList(); updateActions(); scheduleSave();
   });
   $('#speed-segment-add').addEventListener('click', addSpeedSegment);
+  $('#freeze-frame-add').addEventListener('click', addFreezeFrame);
   el.seekBar.addEventListener('input', () => seekOutputPosition(el.seekBar.value, state.outputPlaying));
   el.fullscreenSeek.addEventListener('input', () => seekOutputPosition(el.fullscreenSeek.value, state.outputPlaying));
   $('#replace-video').addEventListener('click', () => chooseVideo('replace'));
