@@ -3358,8 +3358,7 @@ function registerEvents() {
     resetProject();
   });
   $('#project-save').addEventListener('click', () => { scheduleSave(); toast('项目已保存到本机浏览器。'); });
-  $('#project-open').addEventListener('click', () => $('#project-file').click());
-  $('#project-file').addEventListener('change', async () => { const file = $('#project-file').files?.[0]; if (!file) return; try { loadProject(JSON.parse(await file.text())); toast('项目设置已载入，正在检查本机视频缓存。'); } catch { toast('项目 JSON 读取失败。', 'error'); } });
+  $('#project-open').addEventListener('click', () => chooseVideo('replace'));
   $('#export-video').addEventListener('click', openExportNameDialog);
   $('#export-name-form').addEventListener('submit', event => {
     event.preventDefault();
