@@ -42,7 +42,7 @@ function normalizeIntroFontFamily(value) {
 }
 
 function readIntroTextStyleDefault() {
-  const defaults = { textSize: readIntroTextSizeDefault(), textFontFamily: DEFAULT_INTRO_FONT, textItalic: true, textBold: true, textColor: '#5b4bb7', textX: 50, textY: 39, pointsTextSize: 28, pointsFontFamily: DEFAULT_INTRO_FONT, pointsColor: '#555b6c', pointsY: 62 };
+  const defaults = { textSize: readIntroTextSizeDefault(), textFontFamily: DEFAULT_INTRO_FONT, textItalic: true, textBold: true, textColor: '#5b4bb7', textX: 50, textY: 39, pointsTextSize: 28, pointsFontFamily: DEFAULT_INTRO_FONT, pointsColor: '#555b6c', pointsX: 50, pointsY: 62 };
   try {
     const saved = JSON.parse(localStorage.getItem(INTRO_TEXT_STYLE_DEFAULT_KEY) || '{}');
     return {
@@ -56,6 +56,7 @@ function readIntroTextStyleDefault() {
       pointsTextSize: clamp(saved.pointsTextSize ?? defaults.pointsTextSize, 14, 80),
       pointsFontFamily: normalizeIntroFontFamily(saved.pointsFontFamily ?? defaults.pointsFontFamily),
       pointsColor: /^#[0-9a-fA-F]{6}$/.test(saved.pointsColor || '') ? saved.pointsColor : defaults.pointsColor,
+      pointsX: clamp(saved.pointsX ?? defaults.pointsX, 10, 90),
       pointsY: clamp(saved.pointsY ?? defaults.pointsY, 42, 88),
     };
   } catch { return defaults; }
@@ -434,7 +435,7 @@ async function restoreCachedVideoClips(expectedIds, revision) {
 function snapshot() {
   return {
     version: 3, title: state.title, titleManuallyEdited: state.titleManuallyEdited, videoName: state.videoName, videoClips: state.videoClips.map(({ id, name, size, durationSec, width, height, importOrder }) => ({ id, name, size, durationSec, width, height, importOrder })), duration: state.duration, trimStartSec: state.trimStartSec, trimEndSec: state.trimEndSec, trimRanges: state.trimRanges, width: state.width, height: state.height, stillImagesExplicitlyApplied: state.stillImagesExplicitlyApplied,
-    intro: { name: state.intro.name, durationSec: state.intro.durationSec, text: state.intro.text, textSize: state.intro.textSize, textItalic: state.intro.textItalic, textBold: state.intro.textBold, textColor: state.intro.textColor, textFontFamily: state.intro.textFontFamily, textX: state.intro.textX, textY: state.intro.textY, pointsText: state.intro.pointsText, pointsTextSize: state.intro.pointsTextSize, pointsFontFamily: state.intro.pointsFontFamily, pointsColor: state.intro.pointsColor, pointsY: state.intro.pointsY, defaultImageApplied: state.intro.defaultImageApplied }, outro: { name: state.outro.name, durationSec: state.outro.durationSec, defaultImageApplied: state.outro.defaultImageApplied },
+    intro: { name: state.intro.name, durationSec: state.intro.durationSec, text: state.intro.text, textSize: state.intro.textSize, textItalic: state.intro.textItalic, textBold: state.intro.textBold, textColor: state.intro.textColor, textFontFamily: state.intro.textFontFamily, textX: state.intro.textX, textY: state.intro.textY, pointsText: state.intro.pointsText, pointsTextSize: state.intro.pointsTextSize, pointsFontFamily: state.intro.pointsFontFamily, pointsColor: state.intro.pointsColor, pointsX: state.intro.pointsX, pointsY: state.intro.pointsY, defaultImageApplied: state.intro.defaultImageApplied }, outro: { name: state.outro.name, durationSec: state.outro.durationSec, defaultImageApplied: state.outro.defaultImageApplied },
     manualGuide: state.manualGuide, transcript: state.transcript, visualSteps: state.visualSteps, visualStepsSource: state.visualStepsSource, reviewNotes: state.reviewNotes,
     steps: state.steps, videoClickPoints: state.videoClickPoints, videoTextNotes: state.videoTextNotes, cardStyle: state.cardStyle, cardPosition: state.cardPosition, cardWidth: state.cardWidth, cardOpacity: state.cardOpacity,
     cardAccent: state.cardAccent, cardBackgroundColor: state.cardBackgroundColor, highlightsEnabled: state.highlightsEnabled, keepSourceAudio: state.keepSourceAudio,
@@ -1321,6 +1322,7 @@ function styleIntroPreviewText() {
   el.stillPreviewPoints.style.fontSize = `${state.intro.pointsTextSize * scale}px`;
   el.stillPreviewPoints.style.fontFamily = state.intro.pointsFontFamily;
   el.stillPreviewPoints.style.color = state.intro.pointsColor;
+  el.stillPreviewPoints.style.left = `${state.intro.pointsX}%`;
   el.stillPreviewPoints.style.top = `${state.intro.pointsY}%`;
 }
 
@@ -1336,7 +1338,7 @@ function renderStillPreview(mode, position = state.previewTime) {
   el.stillPreviewMissing.hidden = Boolean(still.url);
   el.stillPreviewText.textContent = mode === 'intro' ? state.intro.text : '';
   el.stillPreviewText.hidden = mode !== 'intro' || !state.intro.text.trim();
-  el.stillPreviewPoints.textContent = mode === 'intro' ? state.intro.pointsText.split('\n').map(line => line.trim() ? `• ${line.trim()}` : '').join('\n') : '';
+  el.stillPreviewPoints.textContent = mode === 'intro' ? state.intro.pointsText : '';
   el.stillPreviewPoints.hidden = mode !== 'intro' || !state.intro.pointsText.trim();
   styleIntroPreviewText();
   renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility(); updateTransportReadout();
@@ -1458,6 +1460,8 @@ function syncStillSettingsDialog() {
   $('#intro-points-size').value = String(state.intro.pointsTextSize);
   $('#intro-points-font').value = state.intro.pointsFontFamily;
   $('#intro-points-color').value = state.intro.pointsColor;
+  $('#intro-points-x').value = String(state.intro.pointsX);
+  $('#intro-points-x-label').textContent = `${state.intro.pointsX}%`;
   $('#intro-points-y').value = String(state.intro.pointsY);
   $('#intro-points-y-label').textContent = `${state.intro.pointsY}%`;
   $('#intro-text-x').value = String(state.intro.textX); $('#intro-text-x-label').textContent = `${state.intro.textX}%`;
@@ -3562,6 +3566,7 @@ function loadProject(project) {
     pointsTextSize: clamp(project.intro?.pointsTextSize ?? state.introTextStyleDefault.pointsTextSize, 14, 80),
     pointsFontFamily: normalizeIntroFontFamily(project.intro?.pointsFontFamily ?? state.introTextStyleDefault.pointsFontFamily),
     pointsColor: /^#[0-9a-fA-F]{6}$/.test(project.intro?.pointsColor || '') ? project.intro.pointsColor : state.introTextStyleDefault.pointsColor,
+    pointsX: clamp(project.intro?.pointsX ?? state.introTextStyleDefault.pointsX, 10, 90),
     pointsY: clamp(project.intro?.pointsY ?? state.introTextStyleDefault.pointsY, 42, 88),
   };
   state.outro = { file: null, url: '', name: String(project.outro?.name || ''), durationSec: clamp(project.outro?.durationSec ?? 3, .1, 60), defaultImageApplied: project.outro?.defaultImageApplied === true };
@@ -3793,6 +3798,7 @@ function registerEvents() {
       pointsTextSize: clamp($('#intro-points-size').value, 14, 80),
       pointsFontFamily: normalizeIntroFontFamily($('#intro-points-font').value),
       pointsColor: /^#[0-9a-fA-F]{6}$/.test($('#intro-points-color').value) ? $('#intro-points-color').value : '#555b6c',
+      pointsX: clamp($('#intro-points-x').value, 10, 90),
       pointsY: clamp($('#intro-points-y').value, 42, 88),
     };
     try {
@@ -3853,6 +3859,12 @@ function registerEvents() {
   });
   $('#intro-points-color').addEventListener('input', event => {
     state.intro.pointsColor = /^#[0-9a-fA-F]{6}$/.test(event.target.value) ? event.target.value : '#555b6c';
+    if (state.previewMode === 'intro') styleIntroPreviewText();
+    scheduleSave();
+  });
+  $('#intro-points-x').addEventListener('input', event => {
+    state.intro.pointsX = clamp(event.target.value, 10, 90);
+    $('#intro-points-x-label').textContent = `${state.intro.pointsX}%`;
     if (state.previewMode === 'intro') styleIntroPreviewText();
     scheduleSave();
   });
