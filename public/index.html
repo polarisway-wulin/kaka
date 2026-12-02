@@ -16,15 +16,15 @@
         if (!window.APP_CONFIG?.requireAccessCode && (project?.videoName || project?.videoClips?.length)) document.documentElement.classList.add('restoring-video');
       } catch {}
     </script>
-    <title>视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=74">
+    <title>多客视频制作台</title>
+    <link rel="stylesheet" href="./app.css?v=75">
   </head>
   <body>
     <template id="access-gate-template">
       <main id="access-gate" class="access-gate" hidden>
         <form id="access-form" class="access-form">
-          <span class="brand-mark" aria-hidden="true"><img src="./favicon.svg?v=2" alt=""></span>
-          <h1>视频制作台</h1>
+          <span class="brand-mark studio-brand-mark" aria-hidden="true">▶</span>
+          <h1>多客视频制作台</h1>
           <p>输入访问码进入制作台</p>
           <label>访问码<input id="access-code" type="password" autocomplete="current-password" required></label>
           <button class="primary-button" type="submit">进入制作台</button>
@@ -36,8 +36,8 @@
     <div class="app-shell">
       <header class="topbar">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true"><img src="./favicon.svg?v=2" alt=""></span>
-          <span class="brand-name">视频制作台</span>
+          <span class="brand-mark studio-brand-mark" aria-hidden="true">▶</span>
+          <span class="brand-name">多客视频制作台</span>
         </div>
         <div class="project-heading">
           <label class="project-title-label" for="project-title">标题：</label>
@@ -84,7 +84,6 @@
 
           <section id="left-panel-steps" class="left-tab-panel left-steps-panel" role="tabpanel" aria-labelledby="left-tab-steps" hidden>
             <a class="video-records-card" href="./records.html" target="_blank" rel="noopener" title="在新标签页打开视频解析卡">
-              <span class="video-records-card-icon" aria-hidden="true">▶</span>
               <span class="video-records-card-copy"><strong>视频解析卡</strong><small>打开视频解析卡网页，查看和管理已解析的视频步骤</small></span>
               <span class="video-records-card-arrow" aria-hidden="true">↗</span>
             </a>
