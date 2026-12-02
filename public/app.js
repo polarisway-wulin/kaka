@@ -4070,7 +4070,7 @@ function registerEvents() {
   window.addEventListener('pointercancel', finishMaskDrawing);
   document.addEventListener('fullscreenchange', () => requestAnimationFrame(() => requestAnimationFrame(() => { positionStillPreview(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextNotes(); })));
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && el.stage.classList.contains('is-preview-fullscreen')) exitPreviewFullscreen(); });
-  window.addEventListener('resize', () => { positionStillPreview(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextLayer(); renderClipTimeline(); });
+  window.addEventListener('resize', () => { positionStillPreview(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextLayer(); renderClipTimeline(); alignProjectHeadingToPreview(); });
   el.playToggle.addEventListener('click', () => { void toggleVideoPlayback(); });
   el.fullscreenPlayToggle.addEventListener('click', () => { void toggleVideoPlayback(); });
   $('#play-from-start').addEventListener('click', playFromBeginning);
@@ -4408,6 +4408,21 @@ function initStudio() {
   refreshStatus();
 }
 
+function alignProjectHeadingToPreview() {
+  const heading = $('.project-heading'), previewTitle = $('.preview-title'), actions = $('.top-actions');
+  if (!heading || !previewTitle || !actions) return;
+  if (window.matchMedia('(max-width: 980px)').matches) {
+    heading.style.removeProperty('transform');
+    return;
+  }
+  const headingRect = heading.getBoundingClientRect();
+  const titleInputRect = $('#project-title').getBoundingClientRect();
+  const actionsRect = actions.getBoundingClientRect();
+  const targetLeft = previewTitle.getBoundingClientRect().left;
+  const maxShift = Math.max(0, actionsRect.left - 10 - titleInputRect.right);
+  heading.style.transform = `translateX(${Math.min(targetLeft - headingRect.left, maxShift)}px)`;
+}
+
 function showAccessGate(message = '') {
   $('#access-gate').hidden = false;
   $('.app-shell').hidden = true;
@@ -4419,6 +4434,7 @@ function showStudio() {
   const gate = $('#access-gate');
   if (gate) gate.hidden = true;
   $('.app-shell').hidden = false;
+  requestAnimationFrame(alignProjectHeadingToPreview);
   document.documentElement.classList.remove('awaiting-access');
   const deployed = Boolean(window.APP_CONFIG?.requireAccessCode);
   $('#access-logout').hidden = !deployed;
