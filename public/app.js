@@ -4027,7 +4027,6 @@ function registerEvents() {
     resetProject();
   });
   $('#project-save').addEventListener('click', () => { scheduleSave(); toast('项目已保存到本机浏览器。'); });
-  $('#project-open').addEventListener('click', () => chooseVideo('replace'));
   $('#export-video').addEventListener('click', openExportNameDialog);
   $('#export-name-form').addEventListener('submit', event => {
     event.preventDefault();
