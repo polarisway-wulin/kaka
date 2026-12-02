@@ -117,7 +117,7 @@ const el = {
   stepOverlay: $('#step-overlay'), annotationLayer: $('#annotation-layer'), annotationShapes: $('#annotation-shapes'), stageLoading: $('#stage-loading'),
   processingProgress: $('#processing-progress'), processingPercent: $('#processing-percent'), processingDetail: $('#processing-detail'),
   clickEffectPreview: $('#click-effect-preview'), clickMaskPreview: $('#click-mask-preview'),
-  playToggle: $('#play-toggle'), timeReadout: $('#time-readout'), seekBar: $('#seek-bar'), timeline: $('#timeline'),
+  playToggle: $('#play-toggle'), timeReadout: $('#time-readout'), seekBar: $('#seek-bar'), timeline: $('#timeline'), timelineBlock: $('.timeline-block'),
   fullscreenPlayToggle: $('#fullscreen-play-toggle'), fullscreenTime: $('#fullscreen-time'), fullscreenSeek: $('#fullscreen-seek'),
   timelineDuration: $('#timeline-duration'), timelineMid: $('#timeline-mid'), timelineEnd: $('#timeline-end'), frameStrip: $('#frame-strip'),
   stepList: $('#step-list'), stepCount: $('#step-count'), manualGuide: $('#manual-guide'), guideCount: $('#guide-count'),
@@ -1540,6 +1540,7 @@ function renderSuggestions() {
 }
 
 function renderTimeline() {
+  el.timelineBlock.hidden = state.steps.length === 0;
   const duration = Math.max(.1, state.duration || Math.max(60, ...state.steps.map(step => step.endSec)));
   el.timeline.innerHTML = '';
   if (!state.steps.length) {
