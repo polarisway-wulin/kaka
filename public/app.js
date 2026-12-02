@@ -3822,6 +3822,14 @@ function registerEvents() {
     if (state.previewMode === 'intro') styleIntroPreviewText();
     scheduleSave();
   });
+  $('#intro-text-color-save-default').addEventListener('click', () => {
+    const color = /^#[0-9a-fA-F]{6}$/.test(state.intro.textColor || '') ? state.intro.textColor : '#5b4bb7';
+    state.introTextStyleDefault = { ...state.introTextStyleDefault, textColor: color };
+    try { localStorage.setItem(INTRO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.introTextStyleDefault)); }
+    catch { toast('标题默认颜色无法保存到本机。', 'error'); return; }
+    $('#intro-text-color-default').title = `恢复默认标题颜色 ${color}`;
+    toast('已将当前标题颜色设为新项目默认颜色。', 'success');
+  });
   $('#intro-text-color-default').addEventListener('click', () => {
     state.intro.textColor = state.introTextStyleDefault.textColor || '#5b4bb7';
     $('#intro-text-color').value = state.intro.textColor;
