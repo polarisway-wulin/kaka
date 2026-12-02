@@ -14,6 +14,7 @@ const ACCESS_TOKEN_KEY = 'kaka-access-token-v1';
 const VIDEO_CACHE_DB_NAME = 'multikee-tutorial-video-cache-v1';
 const VIDEO_CACHE_STORE = 'clips';
 const STILL_IMAGE_CACHE_STORE = 'still-images';
+const VIDEO_TEXT_STYLE_DEFAULT_KEY = 'multikee-tutorial-studio-video-text-style-default-v1';
 const STILL_IMAGE_DEFAULTS_KEY = 'multikee-tutorial-still-image-defaults-v1';
 const API_BASE_URL = String(window.APP_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
 const DEFAULT_TYPOGRAPHY = { fontFamily: 'PingFang SC', titleSize: 23, descriptionSize: 16 };
@@ -101,6 +102,7 @@ const state = {
   intro: { file: null, url: '', name: '', durationSec: 5, text: '', pointsText: '', ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
   stillImageDefaults: readStillImageApplyDefaults(), defaultStillImages: { intro: null, outro: null }, stillImagesExplicitlyApplied: false, previewTime: 0, previewMode: 'main', outputPlaying: false, stillTimer: null,
   manualGuide: '', transcript: '', visualSteps: [], visualStepsSource: '', reviewNotes: [], frames: [], steps: [], activeStepId: '', currentTime: 0, videoClickPoints: [], videoTextNotes: [], selectedVideoTextId: '', videoTextDrag: null,
+  videoTextStyleDefault: { fontFamily: 'PingFang SC', fontSize: 40, bold: true, italic: false, color: '#ffffff', backgroundColor: '#252936', backgroundOpacity: 82 },
   cardStyle: 'card', cardPosition: 'bottom', cardWidth: readCardWidthDefault(), cardWidthDefault: readCardWidthDefault(), cardOpacity: 100, cardAccent: '#6254d8', cardBackgroundColor: '#ffffff', highlightsEnabled: true,
   typographyDefaults: readTypographyDefaults(), timelineDrag: null, cardDrag: null, clickPointDrag: null, maskDrawing: null, maskDrawMode: false, maskDrawTargetId: '', effectThreePendingAddId: '', suppressStageClick: false, clickRecordingPausedForMask: false, selectedClickPointId: '', clickPointPreviewId: '', clickRecording: false, exportDirectoryHandle: null, exportXhr: null, exportJobId: '', exportCancelRequested: false,
   speedSegments: [], freezeFrames: [], freezeTimer: null, activeFreezePlayback: null, previewFreezeSeek: null, playedFreezeIds: new Set(), lastPlaybackSourceTime: 0, markerReorderId: '', effectOne: { enabled: false, handScale: 1.5, rippleColor: '#87c7f0', rippleOpacity: 78 }, effectTwo: { enabled: false, handScale: 2.25 }, persistentHand: { enabled: false }, maskRadiusDefault: readMaskRadiusDefault(), maskOpacityDefault: readMaskOpacityDefault(), effectThree: { enabled: false, maskOpacity: readMaskOpacityDefault(), shape: 'rectangle', maskRadius: readMaskRadiusDefault() }, effectPointMode: false, clickEffectRenderTime: 0,
@@ -165,6 +167,23 @@ function normalizeAnnotation(raw = {}) {
 }
 
 const VIDEO_TEXT_FONT_CHOICES = ['PingFang SC', 'Heiti SC', 'Songti SC', 'Microsoft YaHei', 'Arial'];
+function readVideoTextStyleDefault() {
+  const defaults = { fontFamily: 'PingFang SC', fontSize: 40, bold: true, italic: false, color: '#ffffff', backgroundColor: '#252936', backgroundOpacity: 82 };
+  try {
+    const saved = JSON.parse(localStorage.getItem(VIDEO_TEXT_STYLE_DEFAULT_KEY) || '{}');
+    return {
+      fontFamily: VIDEO_TEXT_FONT_CHOICES.includes(saved.fontFamily) ? saved.fontFamily : defaults.fontFamily,
+      fontSize: clamp(saved.fontSize ?? defaults.fontSize, 16, 120),
+      bold: saved.bold !== false,
+      italic: Boolean(saved.italic),
+      color: /^#[0-9a-fA-F]{6}$/.test(saved.color || '') ? saved.color : defaults.color,
+      backgroundColor: /^#[0-9a-fA-F]{6}$/.test(saved.backgroundColor || '') ? saved.backgroundColor : defaults.backgroundColor,
+      backgroundOpacity: clamp(saved.backgroundOpacity ?? defaults.backgroundOpacity, 0, 100),
+    };
+  } catch { return defaults; }
+}
+state.videoTextStyleDefault = readVideoTextStyleDefault();
+
 function normalizeVideoTextNote(raw = {}, duration = state.duration) {
   const limit = duration > 0 ? duration : Number.MAX_SAFE_INTEGER;
   const startSec = clamp(raw.startSec ?? 0, 0, Math.max(0, limit - .1));
@@ -2067,6 +2086,12 @@ function renderVideoTextEditor() {
   $('#video-text-background').value = note.backgroundColor;
   $('#video-text-background-opacity').value = String(note.backgroundOpacity);
   $('#video-text-background-opacity-label').textContent = `${note.backgroundOpacity}%`;
+  $('#video-text-default-summary').textContent = videoTextStyleDefaultSummary();
+}
+
+function videoTextStyleDefaultSummary() {
+  const style = state.videoTextStyleDefault;
+  return `新文字默认：${style.fontFamily} · ${style.fontSize}px · ${style.bold ? '加粗' : '常规'} · ${style.italic ? '斜体' : '常规'} · 底色透明度 ${style.backgroundOpacity}%`;
 }
 
 function renderVideoTextLayer() {
@@ -2111,7 +2136,7 @@ function addVideoTextNote() {
   state.previewMode = 'main'; el.stillPreview.hidden = true;
   const startSec = clamp(state.currentTime, 0, Math.max(0, state.duration - .1));
   const endSec = Math.min(state.duration, startSec + Math.min(4, Math.max(.1, state.duration - startSec)));
-  const note = normalizeVideoTextNote({ text: '在这里输入说明文字', startSec, endSec, x: .5, y: .5 });
+  const note = normalizeVideoTextNote({ ...state.videoTextStyleDefault, text: '在这里输入说明文字', startSec, endSec, x: .5, y: .5 });
   state.videoTextNotes.push(note);
   state.selectedVideoTextId = note.id;
   renderVideoTextNotes(); scheduleSave();
@@ -4281,6 +4306,21 @@ function registerEvents() {
   $('#video-text-color').addEventListener('input', event => updateSelectedVideoText('color', event.target.value));
   $('#video-text-background').addEventListener('input', event => updateSelectedVideoText('backgroundColor', event.target.value));
   $('#video-text-background-opacity').addEventListener('input', event => updateSelectedVideoText('backgroundOpacity', event.target.value));
+  $('#video-text-style-default').addEventListener('click', () => {
+    const note = state.videoTextNotes.find(item => item.id === state.selectedVideoTextId);
+    if (!note) return toast('先添加并选择一条画面文字说明。', 'warn');
+    state.videoTextStyleDefault = {
+      fontFamily: VIDEO_TEXT_FONT_CHOICES.includes(note.fontFamily) ? note.fontFamily : 'PingFang SC',
+      fontSize: clamp(note.fontSize, 16, 120), bold: Boolean(note.bold), italic: Boolean(note.italic),
+      color: /^#[0-9a-fA-F]{6}$/.test(note.color || '') ? note.color : '#ffffff',
+      backgroundColor: /^#[0-9a-fA-F]{6}$/.test(note.backgroundColor || '') ? note.backgroundColor : '#252936',
+      backgroundOpacity: clamp(note.backgroundOpacity, 0, 100),
+    };
+    try { localStorage.setItem(VIDEO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.videoTextStyleDefault)); }
+    catch { toast('画面文字默认样式无法保存到本机。', 'error'); return; }
+    $('#video-text-default-summary').textContent = videoTextStyleDefaultSummary();
+    toast('已将当前画面文字样式设为新文字默认值。', 'success');
+  });
   $$('.style-choice').forEach(button => button.addEventListener('click', () => { state.cardStyle = button.dataset.style; renderCardGallery(); renderOverlay(); scheduleSave(); }));
   $('#card-position').addEventListener('change', () => {
     state.cardPosition = $('#card-position').value;
