@@ -17,7 +17,7 @@
       } catch {}
     </script>
     <title>视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=72">
+    <link rel="stylesheet" href="./app.css?v=73">
   </head>
   <body>
     <template id="access-gate-template">
@@ -185,6 +185,25 @@
             <span id="time-readout" class="time-readout">00:00 / 00:00</span>
             <input id="seek-bar" class="seek-bar" type="range" min="0" max="100" value="0" aria-label="播放位置" disabled>
           </div>
+          <section id="video-edit-timeline" class="video-edit-timeline" hidden aria-label="视频剪辑时间轴">
+            <div class="video-edit-timeline-heading">
+              <strong>剪辑时间轴</strong>
+              <div class="video-edit-timeline-actions">
+                <button id="clip-timeline-split" class="tiny-text-button" type="button" disabled>分割</button>
+                <button id="clip-timeline-delete" class="danger-text-button" type="button" disabled>删除片段</button>
+              </div>
+            </div>
+            <div class="video-edit-timeline-scroll" id="video-edit-timeline-scroll">
+              <div id="video-edit-timeline-content" class="video-edit-timeline-content">
+                <div id="video-edit-ruler" class="video-edit-ruler"></div>
+                <div id="video-edit-track" class="video-edit-track" role="slider" tabindex="0" aria-label="视频剪辑时间轴，点击或拖动定位播放头">
+                  <div id="video-edit-segments" class="video-edit-segments"></div>
+                  <div id="video-edit-playhead" class="video-edit-playhead"><i></i></div>
+                </div>
+              </div>
+            </div>
+            <div class="video-edit-timeline-foot"><span id="video-edit-start">00:00</span><span id="video-edit-duration">00:00</span></div>
+          </section>
           <div class="timeline-block" hidden>
             <div class="timeline-header"><span>步骤时间线</span><span id="timeline-duration">--:--</span></div>
             <div id="timeline" class="timeline empty-timeline"><div class="timeline-empty">步骤区间会显示在这里，可拖动调整</div></div>
@@ -576,6 +595,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=130"></script>
+    <script type="module" src="./app.js?v=131"></script>
   </body>
 </html>

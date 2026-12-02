@@ -95,7 +95,7 @@ function readStillImageApplyDefaults() {
 
 const state = {
   title: '未命名教程', titleManuallyEdited: false, videoFile: null, videoUrl: '', videoName: '', duration: 0, trimStartSec: 0, trimEndSec: 0, trimRanges: [], selectedTrimRangeId: '', width: 0, height: 0,
-  videoClips: [], clipReorderId: '', videoRestoreRevision: 0,
+  videoClips: [], clipReorderId: '', videoRestoreRevision: 0, clipTimelineThumbnails: [], clipThumbnailRevision: 0, clipTimelineDrag: null,
   introTextStyleDefault: { ...DEFAULT_INTRO_TEXT_STYLE },
   intro: { file: null, url: '', name: '', durationSec: 5, text: '', pointsText: '', ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
   stillImageDefaults: readStillImageApplyDefaults(), defaultStillImages: { intro: null, outro: null }, stillImagesExplicitlyApplied: false, previewTime: 0, previewMode: 'main', outputPlaying: false, stillTimer: null,
@@ -118,6 +118,7 @@ const el = {
   processingProgress: $('#processing-progress'), processingPercent: $('#processing-percent'), processingDetail: $('#processing-detail'),
   clickEffectPreview: $('#click-effect-preview'), clickMaskPreview: $('#click-mask-preview'),
   playToggle: $('#play-toggle'), timeReadout: $('#time-readout'), seekBar: $('#seek-bar'), timeline: $('#timeline'), timelineBlock: $('.timeline-block'),
+  clipTimeline: $('#video-edit-timeline'), clipTimelineScroll: $('#video-edit-timeline-scroll'), clipTimelineContent: $('#video-edit-timeline-content'), clipTimelineRuler: $('#video-edit-ruler'), clipTimelineTrack: $('#video-edit-track'), clipTimelineSegments: $('#video-edit-segments'), clipTimelinePlayhead: $('#video-edit-playhead'),
   fullscreenPlayToggle: $('#fullscreen-play-toggle'), fullscreenTime: $('#fullscreen-time'), fullscreenSeek: $('#fullscreen-seek'),
   timelineDuration: $('#timeline-duration'), timelineMid: $('#timeline-mid'), timelineEnd: $('#timeline-end'), frameStrip: $('#frame-strip'),
   stepList: $('#step-list'), stepCount: $('#step-count'), manualGuide: $('#manual-guide'), guideCount: $('#guide-count'),
@@ -548,6 +549,7 @@ function setVideo(file, options = {}) {
   if (!file) return;
   if (state.clickRecording) finishClickRecording(true);
   clearStillTimer(); state.outputPlaying = false; setOutputPlaying(false); el.videoPlayer.pause(); state.playedFreezeIds.clear();
+  state.clipThumbnailRevision += 1; state.clipTimelineThumbnails = [];
   const clips = options.clips?.length ? options.clips : [{ id: uid(), file, name: file.name, size: file.size, durationSec: 0 }];
   if (!state.videoClips.length && !state.titleManuallyEdited) {
     state.title = firstImportedVideoName(clips) || '未命名教程';
@@ -584,6 +586,7 @@ function setVideo(file, options = {}) {
     state.speedSegments = normalizeSpeedSegments(state.speedSegments, state.duration);
     state.freezeFrames = normalizeFreezeFrames(state.freezeFrames, state.duration);
     state.playedFreezeIds.clear();
+    renderClipTimeline(); void generateClipTimelineThumbnails(file, state.duration).catch(() => {});
     state.videoClickPoints = normalizeVideoClickPoints(state.videoClickPoints, state.duration);
     el.previewResolution.textContent = `${state.width} × ${state.height}`;
     el.stage.style.aspectRatio = state.width && state.height ? `${state.width} / ${state.height}` : '9 / 19.55';
@@ -608,7 +611,7 @@ function setVideo(file, options = {}) {
       state.previewMode = 'main'; state.previewTime = introDuration() + mainOutputAtSource(firstSourceTime);
       el.stillPreview.hidden = true; updateTransportReadout();
     }
-    renderVideoTrim();
+    renderVideoTrim(); renderClipTimeline();
     renderVideoClipList();
     if (!state.steps.length) {
       const parsed = parseGuide(state.manualGuide);
@@ -846,6 +849,7 @@ async function updateVideoClipSequence(nextClips, message) {
 
 function clearImportedVideo() {
   state.videoRestoreRevision += 1;
+  state.clipThumbnailRevision += 1; state.clipTimelineThumbnails = []; state.clipTimelineDrag = null;
   void writeVideoCache([]).catch(() => {});
   document.documentElement.classList.remove('restoring-video');
   if (state.clickRecording) finishClickRecording(true);
@@ -911,7 +915,7 @@ function nextRetainedFreezeTime(time) {
 }
 
 function renderVideoTrim() {
-  if (!state.videoFile || !state.duration) { el.videoTrim.hidden = true; return; }
+  if (!state.videoFile || !state.duration) { el.videoTrim.hidden = true; renderClipTimeline(); return; }
   el.videoTrim.hidden = false;
   syncTrimBounds();
   const ranges = state.trimRanges;
@@ -933,6 +937,153 @@ function renderVideoTrim() {
   $('#trim-split').disabled = !ranges.some(range => playheadTime > range.startSec + .1 && playheadTime < range.endSec - .1);
 }
 
+function renderClipTimeline() {
+  const visible = Boolean(state.videoFile && state.duration > 0);
+  el.clipTimeline.hidden = !visible;
+  if (!visible) return;
+  const viewWidth = Math.max(640, el.clipTimelineScroll.clientWidth || 640);
+  const contentWidth = Math.max(viewWidth, Math.min(7200, state.duration * 12));
+  el.clipTimelineContent.style.width = `${contentWidth}px`;
+  const tickStep = state.duration > 900 ? 60 : state.duration > 300 ? 30 : state.duration > 120 ? 15 : state.duration > 60 ? 10 : 5;
+  const ticks = [];
+  for (let time = 0; time <= state.duration; time += tickStep) {
+    ticks.push(`<span class="video-edit-tick" style="left:${time / state.duration * 100}%"><span>${timeText(time)}</span></span>`);
+  }
+  if (Math.ceil(state.duration / tickStep) * tickStep < state.duration) {
+    ticks.push(`<span class="video-edit-tick" style="left:100%"><span>${timeText(state.duration)}</span></span>`);
+  }
+  el.clipTimelineRuler.innerHTML = ticks.join('');
+
+  let clipOffset = 0;
+  const clips = (state.videoClips.length ? state.videoClips : [{ id: 'source', name: state.videoName || '视频', durationSec: state.duration }]).map((clip, index) => {
+    const startSec = Number.isFinite(Number(clip.offsetSec)) ? Number(clip.offsetSec) : clipOffset;
+    const endSec = Math.min(state.duration, startSec + (Number(clip.durationSec) || state.duration));
+    clipOffset = endSec;
+    return { ...clip, index, startSec, endSec };
+  });
+  const pieces = [];
+  for (const clip of clips) for (const range of state.trimRanges) {
+    const startSec = Math.max(clip.startSec, range.startSec), endSec = Math.min(clip.endSec, range.endSec);
+    if (endSec <= startSec) continue;
+    const left = startSec / state.duration * 100, width = (endSec - startSec) / state.duration * 100;
+    const tileCount = Math.max(1, Math.min(12, Math.floor(contentWidth * width / 54)));
+    const tiles = Array.from({ length: tileCount }, (_, index) => {
+      const target = startSec + (endSec - startSec) * ((index + .5) / tileCount);
+      const thumbnail = state.clipTimelineThumbnails.reduce((nearest, item) =>
+        !nearest || Math.abs(item.time - target) < Math.abs(nearest.time - target) ? item : nearest, null);
+      return thumbnail ? `<img src="${thumbnail.dataUrl}" alt="" draggable="false">` : '<i aria-hidden="true"></i>';
+    }).join('');
+    pieces.push(`<div class="video-edit-segment${range.id === state.selectedTrimRangeId ? ' is-selected' : ''}" data-trim-id="${esc(range.id)}" style="left:${left}%;width:${width}%" title="${esc(clip.name)} · ${timeText(startSec)}–${timeText(endSec)}"><div class="video-edit-filmstrip">${tiles}</div><span class="video-edit-segment-name">${esc(clip.name || `片段 ${clip.index + 1}`)}</span></div>`);
+  }
+  el.clipTimelineSegments.innerHTML = pieces.join('');
+  updateClipTimelinePlayhead();
+  updateClipTimelineActions();
+  $('#video-edit-duration').textContent = timeText(state.duration);
+}
+
+function updateClipTimelineActions() {
+  const time = el.videoPlayer.currentTime || state.currentTime || 0;
+  $('#clip-timeline-split').disabled = !state.trimRanges.some(range => time > range.startSec + .1 && time < range.endSec - .1);
+  $('#clip-timeline-delete').disabled = state.trimRanges.length <= 1 || !state.selectedTrimRangeId;
+}
+
+function updateClipTimelinePlayhead() {
+  if (!state.duration || !el.clipTimelinePlayhead) return;
+  const time = clamp((el.videoPlayer.currentTime || state.currentTime || 0), 0, state.duration);
+  el.clipTimelinePlayhead.style.left = `${time / state.duration * 100}%`;
+  el.clipTimelineTrack.setAttribute('aria-valuemin', '0');
+  el.clipTimelineTrack.setAttribute('aria-valuemax', String(state.duration));
+  el.clipTimelineTrack.setAttribute('aria-valuenow', String(time));
+  el.clipTimelineTrack.setAttribute('aria-valuetext', `${time.toFixed(1)} 秒`);
+  updateClipTimelineActions();
+}
+
+async function generateClipTimelineThumbnails(file, duration) {
+  const revision = state.clipThumbnailRevision;
+  const objectUrl = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.muted = true; video.playsInline = true; video.preload = 'auto'; video.src = objectUrl;
+  const ready = new Promise(resolve => {
+    if (video.readyState >= 2) return resolve(true);
+    const finish = value => { video.removeEventListener('loadeddata', onReady); video.removeEventListener('error', onError); resolve(value); };
+    const onReady = () => finish(true), onError = () => finish(false);
+    video.addEventListener('loadeddata', onReady, { once: true });
+    video.addEventListener('error', onError, { once: true });
+    video.load();
+  });
+  const canvas = document.createElement('canvas');
+  canvas.width = 112; canvas.height = 64;
+  const context = canvas.getContext('2d');
+  const thumbnails = [];
+  try {
+    if (!await ready || !context || state.clipThumbnailRevision !== revision || state.videoFile !== file) return;
+    const count = Math.min(32, Math.max(8, Math.ceil(duration / 3.5)));
+    for (let index = 0; index < count; index += 1) {
+      if (state.clipThumbnailRevision !== revision || state.videoFile !== file) return;
+      const time = Math.min(Math.max(0, duration - .04), duration * index / Math.max(1, count - 1));
+      if (Math.abs((video.currentTime || 0) - time) > .025) {
+        await new Promise(resolve => {
+          let settled = false;
+          const finish = () => { if (settled) return; settled = true; clearTimeout(timeout); resolve(); };
+          const timeout = setTimeout(finish, 2500);
+          video.addEventListener('seeked', finish, { once: true });
+          try { video.currentTime = time; } catch { finish(); }
+        });
+      }
+      try {
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        thumbnails.push({ time, dataUrl: canvas.toDataURL('image/jpeg', .56) });
+      } catch { break; }
+    }
+    if (state.clipThumbnailRevision === revision && state.videoFile === file) {
+      state.clipTimelineThumbnails = thumbnails;
+      renderClipTimeline();
+    }
+  } finally {
+    video.pause(); video.removeAttribute('src'); video.load(); URL.revokeObjectURL(objectUrl);
+  }
+}
+
+function seekClipTimelineAt(event) {
+  const rect = el.clipTimelineTrack.getBoundingClientRect();
+  if (!rect.width || !state.duration) return;
+  const fraction = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+  const rawTime = fraction * state.duration;
+  const time = clamp(nextRetainedFreezeTime(rawTime), 0, Math.max(0, state.duration - .02));
+  if (state.outputPlaying) { state.outputPlaying = false; clearStillTimer(); el.videoPlayer.pause(); setOutputPlaying(false); }
+  seekSourceTime(time);
+  if (state.clipTimelineDrag) state.clipTimelineDrag.lastTime = time;
+}
+
+function beginClipTimelineDrag(event) {
+  if (!state.videoFile || event.button !== 0) return;
+  const segment = event.target.closest('.video-edit-segment');
+  if (segment && segment.dataset.trimId !== state.selectedTrimRangeId) {
+    state.selectedTrimRangeId = segment.dataset.trimId;
+    renderVideoTrim();
+    renderClipTimeline();
+  }
+  state.clipTimelineDrag = { pointerId: event.pointerId, lastTime: -1 };
+  el.clipTimelineTrack.setPointerCapture(event.pointerId);
+  seekClipTimelineAt(event);
+  event.preventDefault();
+}
+
+function moveClipTimelineDrag(event) {
+  if (!state.clipTimelineDrag || event.pointerId !== state.clipTimelineDrag.pointerId) return;
+  const rect = el.clipTimelineTrack.getBoundingClientRect();
+  if (!rect.width) return;
+  const time = clamp((event.clientX - rect.left) / rect.width, 0, 1) * state.duration;
+  if (Math.abs(time - state.clipTimelineDrag.lastTime) < .08) return;
+  seekClipTimelineAt(event);
+  event.preventDefault();
+}
+
+function finishClipTimelineDrag(event) {
+  if (!state.clipTimelineDrag || (event?.pointerId != null && event.pointerId !== state.clipTimelineDrag.pointerId)) return;
+  state.clipTimelineDrag = null;
+}
+
 function trimChanged(seekTime = null) {
   state.trimRanges = normalizeTrimRanges(state.trimRanges, state.duration);
   syncTrimBounds();
@@ -944,7 +1095,7 @@ function trimChanged(seekTime = null) {
   }
   if (state.previewMode === 'main') state.previewTime = introDuration() + mainOutputAtSource(el.videoPlayer.currentTime || 0);
   updateTransportDuration();
-  renderVideoTrim(); renderOverlay(); renderClickEffect(); renderAnnotations(); scheduleSave();
+  renderVideoTrim(); renderClipTimeline(); renderOverlay(); renderClickEffect(); renderAnnotations(); scheduleSave();
 }
 
 function splitTrimAtPlayhead() {
@@ -3718,13 +3869,13 @@ function registerEvents() {
     if (!range) return;
     state.selectedTrimRangeId = range.id;
     seekSourceTime(range.startSec);
-    renderVideoTrim(); renderOverlay(); renderClickEffect();
+    renderVideoTrim(); renderClipTimeline(); renderOverlay(); renderClickEffect();
   });
   el.trimRangeList.addEventListener('click', event => {
     const remove = event.target.closest('[data-trim-remove]');
     if (remove) { state.selectedTrimRangeId = remove.dataset.trimRemove; deleteSelectedTrimRange(); return; }
     const row = event.target.closest('[data-trim-row]');
-    if (row && !event.target.matches('input')) { state.selectedTrimRangeId = row.dataset.trimRow; renderVideoTrim(); }
+    if (row && !event.target.matches('input')) { state.selectedTrimRangeId = row.dataset.trimRow; renderVideoTrim(); renderClipTimeline(); }
   });
   el.trimRangeList.addEventListener('change', event => {
     const input = event.target.closest('[data-trim-bound]');
@@ -3734,6 +3885,22 @@ function registerEvents() {
   $('#trim-split').addEventListener('click', splitTrimAtPlayhead);
   $('#trim-delete').addEventListener('click', deleteSelectedTrimRange);
   $('#trim-reset').addEventListener('click', resetVideoTrim);
+  $('#clip-timeline-split').addEventListener('click', splitTrimAtPlayhead);
+  $('#clip-timeline-delete').addEventListener('click', deleteSelectedTrimRange);
+  el.clipTimelineTrack.addEventListener('pointerdown', beginClipTimelineDrag);
+  el.clipTimelineTrack.addEventListener('pointermove', moveClipTimelineDrag);
+  el.clipTimelineTrack.addEventListener('pointerup', finishClipTimelineDrag);
+  el.clipTimelineTrack.addEventListener('pointercancel', finishClipTimelineDrag);
+  el.clipTimelineTrack.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || !state.duration) return;
+    event.preventDefault();
+    const current = el.videoPlayer.currentTime || state.currentTime;
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? state.duration - .02 : current + (event.key === 'ArrowLeft' ? -.5 : .5);
+    seekSourceTime(nextRetainedFreezeTime(clamp(next, 0, state.duration - .02)));
+  });
+  window.addEventListener('pointermove', moveClipTimelineDrag);
+  window.addEventListener('pointerup', finishClipTimelineDrag);
+  window.addEventListener('pointercancel', finishClipTimelineDrag);
   el.projectTitle.addEventListener('input', () => { state.title = el.projectTitle.value; state.titleManuallyEdited = true; scheduleSave(); });
   el.manualGuide.addEventListener('input', () => { state.manualGuide = el.manualGuide.value; el.guideCount.textContent = `${state.manualGuide.length} 字`; updateActions(); scheduleSave(); });
   $('#import-guide').addEventListener('click', async () => {
@@ -3858,7 +4025,7 @@ function registerEvents() {
   window.addEventListener('pointercancel', finishMaskDrawing);
   document.addEventListener('fullscreenchange', () => requestAnimationFrame(() => requestAnimationFrame(() => { positionStillPreview(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextNotes(); })));
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && el.stage.classList.contains('is-preview-fullscreen')) exitPreviewFullscreen(); });
-  window.addEventListener('resize', () => { positionStillPreview(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextLayer(); });
+  window.addEventListener('resize', () => { positionStillPreview(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextLayer(); renderClipTimeline(); });
   el.playToggle.addEventListener('click', () => { void toggleVideoPlayback(); });
   el.fullscreenPlayToggle.addEventListener('click', () => { void toggleVideoPlayback(); });
   $('#play-from-start').addEventListener('click', playFromBeginning);
@@ -3924,6 +4091,7 @@ function registerEvents() {
     updateVideoPlaybackRate();
     const playhead = el.trimTrack.querySelector('.trim-track-playhead');
     if (playhead && state.duration) playhead.style.left = `${clamp(state.currentTime / state.duration * 100, 0, 100)}%`;
+    updateClipTimelinePlayhead();
     $('#trim-split').disabled = !state.trimRanges.some(range => state.currentTime > range.startSec + .1 && state.currentTime < range.endSec - .1);
     renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility(); const active = activeStepAt(); $$('.timeline-segment').forEach(segment => segment.classList.toggle('active', segment.dataset.stepId === active?.id));
   });
@@ -3931,7 +4099,7 @@ function registerEvents() {
     state.currentTime = el.videoPlayer.currentTime || 0;
     if (!state.activeFreezePlayback && state.previewMode === 'main' && !isPreviewFreezeSeek(state.currentTime)) state.previewTime = introDuration() + mainOutputAtSource(state.currentTime);
     updateTransportReadout();
-    renderVideoTrim(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility();
+    renderVideoTrim(); updateClipTimelinePlayhead(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility();
   });
   el.stage.addEventListener('click', captureClickPoint, true);
   el.effectTwoApply.addEventListener('click', applyEffectTwo);
