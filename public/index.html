@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=80">
+    <link rel="stylesheet" href="./app.css?v=84">
   </head>
   <body>
     <template id="access-gate-template">
@@ -198,6 +198,16 @@
               </div>
             </div>
             <div class="video-edit-timeline-foot"><span id="video-edit-start">00:00</span><span id="video-edit-duration">00:00</span></div>
+          </section>
+          <section id="voice-timeline" class="voice-timeline" hidden aria-label="朗读文字轨和配音轨">
+            <div class="voice-timeline-heading"><div><strong>文字与配音轨</strong><span>文字只用于朗读，不会显示在成片画面</span></div><button id="voice-timeline-hide" class="tiny-text-button" type="button">收起</button></div>
+            <div id="voice-timeline-scroll" class="voice-timeline-scroll">
+              <div id="voice-timeline-content" class="voice-timeline-content">
+                <div class="voice-timeline-ruler-row"><span></span><div id="voice-timeline-ruler" class="voice-timeline-ruler"></div></div>
+                <div class="voice-timeline-lane"><strong>文字轨</strong><div id="voice-text-track" class="voice-track-canvas voice-text-track"></div></div>
+                <div class="voice-timeline-lane"><strong>配音轨</strong><div id="voice-audio-track" class="voice-track-canvas voice-audio-track"></div></div>
+              </div>
+            </div>
           </section>
           <div class="timeline-block" hidden>
             <div class="timeline-header"><span>步骤时间线</span><span id="timeline-duration">--:--</span></div>
@@ -425,33 +435,22 @@
           </div>
 
           <div id="panel-voice" class="inspector-panel" role="tabpanel" aria-labelledby="tab-voice" hidden>
-            <div class="panel-heading"><h2>步骤配音</h2><p>使用剪映“小姐姐”音色朗读卡片文案</p></div>
-            <section class="voice-step-section" aria-label="当前步骤旁白和配音">
-              <div class="selected-step-subheading"><strong>当前步骤旁白和配音</strong></div>
-              <div id="voice-step-empty" class="inspector-empty">选择左侧步骤后，可编辑旁白并导入该步骤的配音。</div>
-              <div id="voice-step-fields" hidden>
-                <div class="field-group">
-                  <div class="label-row"><label for="step-narration">朗读文案</label><button id="copy-narration" class="tiny-text-button" type="button">复制朗读稿</button></div>
-                  <textarea id="step-narration" rows="4" maxlength="500" placeholder="这一段旁白"></textarea>
-                </div>
-                <div class="field-group">
-                  <label class="upload-label" for="step-audio-file">导入此步骤的小姐姐配音</label>
-                  <input id="step-audio-file" class="file-control" type="file" accept="audio/*">
-                  <div class="audio-file-row"><span id="step-audio-name" class="field-hint">未导入音频</span><button id="preview-step-audio" class="tiny-text-button" type="button" disabled>试听</button></div>
-                </div>
-              </div>
-            </section>
-            <div class="fixed-voice-card voice-panel-card"><span>当前音色</span><strong>小姐姐 · 剪映免费音色</strong><span>导出朗读稿，在剪映生成语音后，可按步骤导入音频。</span></div>
-            <div class="field-group">
-              <label for="voice-audio-file">导入完整小姐姐配音音轨（可选）</label>
-              <input id="voice-audio-file" class="file-control" type="file" accept="audio/*">
-              <div class="audio-file-row"><span id="voice-audio-name" class="field-hint">未导入完整音轨</span><button id="preview-full-audio" class="tiny-text-button" type="button" disabled>试听</button></div>
-              <label class="check-control"><input id="keep-source-audio" type="checkbox" checked><span>保留原视频音轨</span></label>
+            <div class="panel-heading"><h2>文字配音工作台</h2><p>自己添加朗读文字，生成后可在下方配音轨拖动位置</p></div>
+            <div class="voice-engine-note" id="voice-engine-note">正在读取可用音色…</div>
+            <div class="voice-picker-heading"><strong>选择音色</strong><button id="voice-preview-sample" class="tiny-text-button" type="button" disabled>试听所选音色</button></div>
+            <div id="voice-choice-list" class="voice-choice-list" role="radiogroup" aria-label="配音音色"></div>
+            <div class="voice-controls-row">
+              <button id="voice-apply-all" class="text-button" type="button" disabled>应用到全部文字</button>
             </div>
-            <div class="voice-export-actions">
-              <button id="copy-all-narration" class="secondary-button" type="button" disabled>复制全部朗读稿</button>
-              <button id="download-voice-sheet" class="text-button" type="button" disabled>下载朗读稿</button>
+            <label class="check-control voice-source-audio"><input id="keep-source-audio" type="checkbox" checked><span>保留原视频音轨</span></label>
+            <div class="voice-workspace-actions">
+              <button id="voice-add-segment" class="secondary-button" type="button">+ 添加朗读文字</button>
+              <button id="voice-timeline-toggle" class="text-button" type="button">显示文字/配音轨</button>
+              <button id="voice-generate-all" class="primary-button" type="button" disabled>生成全部配音</button>
             </div>
+            <p class="voice-track-note">文字轨只作为朗读稿，不会叠加到视频画面；每段配音都可以单独生成、试听和调整起始时间。</p>
+            <div id="voice-generation-status" class="inline-status" aria-live="polite"></div>
+            <div id="voice-segment-list" class="voice-segment-list"></div>
           </div>
 
           <div class="right-footer">
@@ -604,6 +603,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=145"></script>
+    <script type="module" src="./app.js?v=151"></script>
   </body>
 </html>

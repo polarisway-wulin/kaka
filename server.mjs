@@ -37,6 +37,14 @@ const DEFAULT_VOICES = [
   { id: 'capcut-knowledge-f', name: '知性女声', group: '知识讲解', access: 'verify', note: '请在当前剪映账号内核验可用状态' },
   { id: 'capcut-warm-f', name: '亲切女声', group: '女声', access: 'verify', note: '请在当前剪映账号内核验可用状态' },
 ];
+const QWEN_TTS_VOICES = [
+  { id: 'longanhuan_v3.1', name: '龙安欢', group: '温柔女声', description: '自然、温和，适合教程讲解' },
+  { id: 'longanlingxin_v3.1', name: '龙安灵心', group: '知性女声', description: '清晰、自然，适合知识讲解' },
+  { id: 'longanfengyue_v3.1', name: '龙安风月', group: '亲切女声', description: '温暖、柔和，适合日常讲解' },
+  { id: 'xunanchuan_v3.1', name: '徐南川', group: '沉稳男声', description: '清楚、沉稳，适合教程旁白' },
+  { id: 'yuxiaoyun_v3.1', name: '俞晓云', group: '活力女声', description: '明亮、亲切，适合产品介绍' },
+  { id: 'anmingyuan_v3.1', name: '安明远', group: '自然男声', description: '清晰、自然，适合视频旁白' },
+];
 
 const sessionAIConfigs = new Map();
 const accessSessions = new Map();
@@ -130,7 +138,9 @@ async function createQwenStructured(client, { model, messages, schemaName, schem
 async function which(command) {
   const candidates = command === 'ffmpeg'
     ? [process.env.FFMPEG_PATH, '/Applications/EVCapture.app/Contents/Frameworks/ffmpeg']
-    : [process.env.FFPROBE_PATH, '/Applications/EVCapture.app/Contents/Frameworks/ffprobe'];
+    : command === 'ffprobe'
+      ? [process.env.FFPROBE_PATH, '/Applications/EVCapture.app/Contents/Frameworks/ffprobe']
+      : [];
   for (const candidate of candidates) {
     if (!candidate) continue;
     try { await access(candidate); return candidate; } catch {}
@@ -374,7 +384,7 @@ async function receiveMultipart(req, directory) {
     try {
       parser = Busboy({
         headers: req.headers,
-        limits: { files: 52, fields: 20, fileSize: MAX_VIDEO_BYTES },
+        limits: { files: 160, fields: 20, fileSize: MAX_VIDEO_BYTES },
       });
     } catch (error) {
       reject(error);
@@ -394,7 +404,7 @@ async function receiveMultipart(req, directory) {
     parser.on('file', (name, stream, info) => {
       const safeExt = path.extname(info.filename || '').slice(0, 8) || (name === 'voiceTrack' ? '.mp3' : '.mp4');
       const filePath = path.join(directory, `${name}-${Date.now()}${safeExt}`);
-      const maxBytes = name === 'introImage' || name === 'outroImage' ? 30 * 1024 * 1024 : name === 'voiceTrack' || name.startsWith('stepAudio-') ? MAX_AUDIO_BYTES : MAX_VIDEO_BYTES;
+      const maxBytes = name === 'introImage' || name === 'outroImage' ? 30 * 1024 * 1024 : name === 'voiceTrack' || name.startsWith('stepAudio-') || name.startsWith('voiceSegment-') ? MAX_AUDIO_BYTES : MAX_VIDEO_BYTES;
       let size = 0;
       stream.on('data', chunk => {
         size += chunk.length;
@@ -502,6 +512,61 @@ async function getVoiceLibrary() {
     voiceCache = DEFAULT_VOICES;
   }
   return voiceCache;
+}
+
+let macTtsVoiceCache = null;
+async function getMacTtsVoices() {
+  if (macTtsVoiceCache) return macTtsVoiceCache;
+  const say = await which('say');
+  const result = await run(say, ['-v', '?'], 10000);
+  const rows = `${result.stdout}\n${result.stderr}`.split(/\r?\n/).map(line => line.match(/^(.+?)\s{2,}(zh_CN|zh_TW|zh_HK)\s+#\s*(.*)$/)).filter(Boolean);
+  const unique = new Map();
+  for (const [, fullName, locale, sample] of rows) {
+    const id = `${fullName.split(/\s/)[0]}@@${locale}`;
+    if (!unique.has(id)) unique.set(id, { id, name: fullName.split(/\s/)[0], group: locale === 'zh_CN' ? '普通话' : locale === 'zh_TW' ? '台湾口音' : '粤语', description: sample.slice(0, 42), engine: 'macos' });
+  }
+  macTtsVoiceCache = [...unique.values()];
+  if (!macTtsVoiceCache.length) throw new Error('本机没有可用的中文系统音色。');
+  return macTtsVoiceCache;
+}
+
+async function synthesizeQwenSpeech(config, text, voiceId) {
+  if (config.provider !== 'qwen' || !aiIsConfigured(config)) throw new Error('请先在“AI 设置”中配置百炼 API Key 和 Workspace ID。');
+  if (!QWEN_TTS_VOICES.some(voice => voice.id === voiceId)) throw new Error('所选音色不可用，请重新选择。');
+  const endpoint = `https://${config.workspaceId}.cn-beijing.maas.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer`;
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: 'qwen-audio-3.1-tts-flash', input: { text, voice: voiceId, format: 'mp3', sample_rate: 24000 } }),
+    signal: AbortSignal.timeout(90000),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.message || payload.error?.message || `百炼语音合成失败 (${response.status})`);
+  const audio = payload.output?.audio;
+  if (audio?.data) return Buffer.from(audio.data, 'base64');
+  if (audio?.url) {
+    const audioResponse = await fetch(audio.url, { signal: AbortSignal.timeout(60000) });
+    if (!audioResponse.ok) throw new Error('无法下载合成后的语音文件。');
+    return Buffer.from(await audioResponse.arrayBuffer());
+  }
+  throw new Error('百炼没有返回语音文件。');
+}
+
+async function synthesizeMacSpeech(text, voiceId) {
+  const voices = await getMacTtsVoices();
+  const voice = voices.find(item => item.id === voiceId);
+  if (!voice) throw new Error('所选本机音色不可用，请重新选择。');
+  const voiceName = voiceId.split('@@')[0];
+  const workDir = await mkdtemp(path.join(os.tmpdir(), 'tutorial-tts-'));
+  const aiffPath = path.join(workDir, 'speech.aiff');
+  const mp3Path = path.join(workDir, 'speech.mp3');
+  const textPath = path.join(workDir, 'speech.txt');
+  try {
+    await writeFile(textPath, text, 'utf8');
+    await run(await which('say'), ['-v', voiceName, '-o', aiffPath, '-f', textPath], 120000);
+    await run(await which('ffmpeg'), ['-hide_banner', '-loglevel', 'error', '-y', '-i', aiffPath, '-ac', '1', '-ar', '24000', '-codec:a', 'libmp3lame', '-b:a', '96k', mp3Path], 120000);
+    return await readFile(mp3Path);
+  } finally { await rm(workDir, { recursive: true, force: true }).catch(() => {}); }
 }
 
 async function saveVoiceLibrary(voices) {
@@ -1330,10 +1395,17 @@ async function executeRenderJob(job) {
 
     const globalVoice = job.files.voiceTrack;
     const stepAudioFiles = steps.map(step => ({ step, file: job.files[`stepAudio-${step.id}`] })).filter(item => item.file);
+    const voiceSegmentFiles = (Array.isArray(project.voiceSegments) ? project.voiceSegments : []).slice(0, 120).map(segment => {
+      const id = String(segment.id || '');
+      const file = /^[a-zA-Z0-9_-]{1,120}$/.test(id) ? job.files[`voiceSegment-${id}`] : null;
+      return { segment, file };
+    }).filter(item => item.file && Number(item.segment.audioDurationSec) > 0);
     const globalVoiceIndex = globalVoice ? args.filter((value, index) => value === '-i').length : -1;
     if (globalVoice) args.push('-i', globalVoice.path);
     const stepAudioInputStart = args.filter((value, index) => value === '-i').length;
-    if (!globalVoice) for (const item of stepAudioFiles) args.push('-i', item.file.path);
+    for (const item of stepAudioFiles) args.push('-i', item.file.path);
+    const voiceSegmentInputStart = args.filter(value => value === '-i').length;
+    for (const item of voiceSegmentFiles) args.push('-i', item.file.path);
     const handInputStart = args.filter((value, index) => value === '-i').length;
     const handAsset = path.join(PUBLIC_DIR, 'click-hand-effect-one.png');
     if (project.persistentHand?.enabled && overlays.clickRenders.length) {
@@ -1465,28 +1537,34 @@ async function executeRenderJob(job) {
 
     let audioOutput = '';
     const audioEnabled = project.keepSourceAudio !== false;
-    if (globalVoice) {
-      const voice = tempoAudio(`[${globalVoiceIndex}:a:0]`, 'voice');
-      if (media.hasAudio && audioEnabled) {
-        const source = tempoAudio('[0:a:0]', 'sourceaudio', .25);
-        graph.push(`${source}${voice}amix=inputs=2:duration=longest:dropout_transition=0,atrim=duration=${mainOutputDuration.toFixed(6)}[aout]`);
-      } else graph.push(`${voice}anull[aout]`);
-      audioOutput = '[aout]';
-    } else if (stepAudioFiles.length) {
-      const labels = [];
-      stepAudioFiles.forEach((item, index) => {
-        const input = stepAudioInputStart + index;
-        const start = mapTime(item.step.startSec), end = mapTime(item.step.endSec);
-        const sourceDuration = Math.max(.1, item.step.endSec - item.step.startSec);
-        const targetDuration = Math.max(.1, end - start);
-        const delay = Math.max(0, Math.round(start * 1000));
-        const label = `stepaudio${index}`;
-        graph.push(`[${input}:a:0]aformat=channel_layouts=stereo,atrim=duration=${sourceDuration.toFixed(6)},asetpts=PTS-STARTPTS,atempo=${Math.max(.5, Math.min(2, sourceDuration / targetDuration)).toFixed(6)},apad,atrim=duration=${targetDuration.toFixed(6)},adelay=${delay}|${delay},apad,atrim=duration=${mainOutputDuration.toFixed(6)}[${label}]`);
-        labels.push(`[${label}]`);
-      });
-      if (media.hasAudio && audioEnabled) labels.push(tempoAudio('[0:a:0]', 'sourceaudio', .25));
-      if (labels.length === 1) graph.push(`${labels[0]}anull[aout]`);
-      else graph.push(`${labels.join('')}amix=inputs=${labels.length}:duration=longest:dropout_transition=0,atrim=duration=${mainOutputDuration.toFixed(6)}[aout]`);
+    const narrationLabels = [];
+    if (globalVoice) narrationLabels.push(tempoAudio(`[${globalVoiceIndex}:a:0]`, 'voice'));
+    stepAudioFiles.forEach((item, index) => {
+      const input = stepAudioInputStart + index;
+      const start = mapTime(item.step.startSec), end = mapTime(item.step.endSec);
+      const sourceDuration = Math.max(.1, item.step.endSec - item.step.startSec);
+      const targetDuration = Math.max(.1, end - start);
+      const delay = Math.max(0, Math.round(start * 1000));
+      const label = `stepaudio${index}`;
+      graph.push(`[${input}:a:0]aformat=channel_layouts=stereo,atrim=duration=${sourceDuration.toFixed(6)},asetpts=PTS-STARTPTS,atempo=${Math.max(.5, Math.min(2, sourceDuration / targetDuration)).toFixed(6)},apad,atrim=duration=${targetDuration.toFixed(6)},adelay=${delay}|${delay},apad,atrim=duration=${mainOutputDuration.toFixed(6)}[${label}]`);
+      narrationLabels.push(`[${label}]`);
+    });
+    voiceSegmentFiles.forEach((item, index) => {
+      let sourceStart = Math.max(0, Math.min(fullDuration, Number(item.segment.audioStartSec) || 0));
+      if (!mergedRanges.some(range => sourceStart >= range.startSec && sourceStart < range.endSec)) {
+        sourceStart = mergedRanges.find(range => range.startSec >= sourceStart)?.startSec ?? fullDuration;
+      }
+      const start = Math.min(mainOutputDuration, mapTime(sourceStart));
+      const clipDuration = Math.max(.1, Math.min(600, Number(item.segment.audioDurationSec) || .1));
+      const delay = Math.max(0, Math.round(start * 1000));
+      const label = `voiceclip${index}`;
+      graph.push(`[${voiceSegmentInputStart + index}:a:0]aformat=channel_layouts=stereo,atrim=duration=${clipDuration.toFixed(6)},asetpts=PTS-STARTPTS,adelay=${delay}|${delay},apad,atrim=duration=${mainOutputDuration.toFixed(6)}[${label}]`);
+      narrationLabels.push(`[${label}]`);
+    });
+    if (narrationLabels.length) {
+      if (media.hasAudio && audioEnabled) narrationLabels.push(tempoAudio('[0:a:0]', 'sourceaudio', .25));
+      if (narrationLabels.length === 1) graph.push(`${narrationLabels[0]}anull[aout]`);
+      else graph.push(`${narrationLabels.join('')}amix=inputs=${narrationLabels.length}:duration=longest:dropout_transition=0,atrim=duration=${mainOutputDuration.toFixed(6)}[aout]`);
       audioOutput = '[aout]';
     } else if (media.hasAudio && audioEnabled && (requiresConcat || hasStillSegments)) {
       audioOutput = tempoAudio('[0:a:0]', 'sourceaudio');
@@ -1500,7 +1578,7 @@ async function executeRenderJob(job) {
 
     const ffmpegOutput = path.join(job.workDir, 'tutorial.mp4');
     const ffmpegArgs = [...args, '-filter_complex', graph.join(';'), '-map', '[vout]'];
-    if (globalVoice || stepAudioFiles.length || (media.hasAudio && audioEnabled && (requiresConcat || hasStillSegments))) {
+    if (globalVoice || stepAudioFiles.length || voiceSegmentFiles.length || (media.hasAudio && audioEnabled && (requiresConcat || hasStillSegments))) {
       if (audioOutput) ffmpegArgs.push('-map', audioOutput, '-c:a', 'aac', '-b:a', '256k');
       else ffmpegArgs.push('-an');
     } else if (media.hasAudio && audioEnabled && !hasCuts) {
@@ -1695,7 +1773,7 @@ async function handler(req, res) {
         model: config.model,
         workspaceId: config.workspaceId,
         ffmpegAvailable,
-        tts: 'jianying-manual',
+        tts: 'qwen-or-local-macos',
       });
     }
     if (req.method === 'POST' && url.pathname === '/api/session-key') {
@@ -1732,6 +1810,25 @@ async function handler(req, res) {
       })).filter(voice => voice.name);
       await saveVoiceLibrary(voices);
       return json(res, 200, { voices });
+    }
+    if (req.method === 'GET' && url.pathname === '/api/tts/voices') {
+      const config = getAIConfig(req.accessSession.id);
+      if (config.provider === 'qwen' && aiIsConfigured(config)) return json(res, 200, { engine: 'qwen', voices: QWEN_TTS_VOICES });
+      try { return json(res, 200, { engine: 'macos', voices: await getMacTtsVoices() }); }
+      catch (error) { return json(res, 503, { error: error.message || '当前环境没有可用的中文语音合成音色。' }); }
+    }
+    if (req.method === 'POST' && url.pathname === '/api/tts/generate') {
+      const body = await receiveJson(req, 100_000);
+      const text = String(body.text || '').trim();
+      if (!text) return json(res, 400, { error: '先输入要朗读的文字。' });
+      if (text.length > 1200) return json(res, 400, { error: '单段文字最多 1200 字，请拆成多段生成。' });
+      const engine = body.engine === 'qwen' ? 'qwen' : 'macos';
+      const config = getAIConfig(req.accessSession.id);
+      const audio = engine === 'qwen'
+        ? await synthesizeQwenSpeech(config, text, String(body.voiceId || ''))
+        : await synthesizeMacSpeech(text, String(body.voiceId || ''));
+      res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store' });
+      return res.end(audio);
     }
     if (req.method === 'POST' && url.pathname === '/api/analyze') return await analyzeUpload(req, res);
     if (req.method === 'POST' && url.pathname === '/api/parse-local') return await createLocalParseJob(req, res);

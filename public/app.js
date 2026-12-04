@@ -16,9 +16,11 @@ const MASK_OPACITY_DEFAULT_KEY = 'multikee-tutorial-studio-mask-opacity-default-
 const ACCESS_TOKEN_KEY = 'kaka-access-token-v1';
 const VIDEO_CACHE_DB_NAME = 'multikee-tutorial-video-cache-v1';
 const STILL_IMAGE_DB_NAME = 'multikee-tutorial-still-image-cache-v1';
+const VOICE_ASSET_DB_NAME = 'multikee-tutorial-voice-asset-cache-v1';
 const VIDEO_CACHE_STORE = 'clips';
 const STILL_IMAGE_CACHE_STORE = 'still-images';
 const STILL_IMAGE_STORE = 'images';
+const VOICE_ASSET_STORE = 'voice-assets';
 const PROJECT_STORE = 'projects';
 const PROJECT_ASSET_STORE = 'project-assets';
 const VIDEO_TEXT_STYLE_DEFAULT_KEY = 'multikee-tutorial-studio-video-text-style-default-v1';
@@ -116,6 +118,7 @@ const state = {
   speedSegments: [], freezeFrames: [], freezeTimer: null, activeFreezePlayback: null, previewFreezeSeek: null, playedFreezeIds: new Set(), lastPlaybackSourceTime: 0, markerReorderId: '', effectOne: { enabled: false, handScale: 1.5, rippleColor: '#87c7f0', rippleOpacity: 78 }, effectTwo: { enabled: false, handScale: 2.25 }, persistentHand: { enabled: false }, maskRadiusDefault: readMaskRadiusDefault(), maskOpacityDefault: readMaskOpacityDefault(), effectThree: { enabled: false, maskOpacity: readMaskOpacityDefault(), shape: 'rectangle', maskRadius: readMaskRadiusDefault() }, effectPointMode: false, clickEffectRenderTime: 0,
   keepSourceAudio: true, sessionApiKey: false, aiProvider: 'qwen', aiModel: 'qwen3-vl-plus', workspaceId: '',
   stepAudioFiles: new Map(), stepAudioNames: new Map(), globalAudioFile: null, globalAudioName: '', selectedAnnotationId: '', targetDrag: null,
+  voiceSegments: [], voiceSegmentFiles: new Map(), voiceVoices: [], voiceEngine: 'macos', voiceId: '', selectedVoiceSegmentId: '', voiceTimelineOpen: false, voiceTrackDrag: null, voicePreviewPlayers: new Map(), voiceGenerating: false, voiceGenerationRevision: 0,
 };
 
 const el = {
@@ -130,14 +133,14 @@ const el = {
   clickEffectPreview: $('#click-effect-preview'), clickMaskPreview: $('#click-mask-preview'),
   playToggle: $('#play-toggle'), timeReadout: $('#time-readout'), seekBar: $('#seek-bar'), timeline: $('#timeline'), timelineBlock: $('.timeline-block'),
   clipTimeline: $('#video-edit-timeline'), clipTimelineScroll: $('#video-edit-timeline-scroll'), clipTimelineContent: $('#video-edit-timeline-content'), clipTimelineRuler: $('#video-edit-ruler'), clipTimelineTrack: $('#video-edit-track'), clipTimelineSegments: $('#video-edit-segments'), clipTimelinePlayhead: $('#video-edit-playhead'),
+  voiceTimeline: $('#voice-timeline'), voiceTimelineScroll: $('#voice-timeline-scroll'), voiceTimelineContent: $('#voice-timeline-content'), voiceTimelineRuler: $('#voice-timeline-ruler'), voiceTextTrack: $('#voice-text-track'), voiceAudioTrack: $('#voice-audio-track'),
   fullscreenPlayToggle: $('#fullscreen-play-toggle'), fullscreenTime: $('#fullscreen-time'), fullscreenSeek: $('#fullscreen-seek'),
   timelineDuration: $('#timeline-duration'), timelineMid: $('#timeline-mid'), timelineEnd: $('#timeline-end'), frameStrip: $('#frame-strip'),
   stepList: $('#step-list'), stepCount: $('#step-count'), manualGuide: $('#manual-guide'), guideCount: $('#guide-count'),
-  stepTitle: $('#step-title'), stepSummary: $('#step-summary'), stepNarration: $('#step-narration'), stepStart: $('#step-start'), stepEnd: $('#step-end'),
+  stepTitle: $('#step-title'), stepSummary: $('#step-summary'), stepStart: $('#step-start'), stepEnd: $('#step-end'),
   stepFont: $('#step-font'), customFontWrap: $('#custom-font-wrap'), customFont: $('#step-custom-font'),
   titleSizeRange: $('#step-title-size-range'), titleSize: $('#step-title-size'), descriptionSizeRange: $('#step-description-size-range'), descriptionSize: $('#step-description-size'),
-  stepAudioFile: $('#step-audio-file'), stepAudioName: $('#step-audio-name'), stepEmpty: $('#step-empty'),
-  stepFields: $('#step-fields'), voiceStepEmpty: $('#voice-step-empty'), voiceStepFields: $('#voice-step-fields'), annotationCount: $('#annotation-count'), annotationList: $('#annotation-list'), annotationEditor: $('#annotation-editor'),
+  stepEmpty: $('#step-empty'), stepFields: $('#step-fields'), annotationCount: $('#annotation-count'), annotationList: $('#annotation-list'), annotationEditor: $('#annotation-editor'),
   annotationEditorTitle: $('#annotation-editor-title'), annotationLabel: $('#annotation-label'), annotationColor: $('#annotation-color'),
   annotationStroke: $('#annotation-stroke'), annotationX: $('#annotation-x'), annotationY: $('#annotation-y'), annotationW: $('#annotation-w'),
   annotationH: $('#annotation-h'), annotationEndX: $('#annotation-end-x'), annotationEndY: $('#annotation-end-y'),
@@ -148,7 +151,6 @@ const el = {
   effectTwoApply: $('#effect-two-apply'), persistentEffectApply: $('#persistent-effect-apply'), effectThreeApply: $('#effect-three-apply'), markClickPoint: $('#mark-click-point'), clearClickPoint: $('#clear-click-point'),
   effectOneCount: $('#persistent-effect-status'), clickPointCount: $('#click-point-count'), clickPointCoordinates: $('#click-point-coordinates'),
   effectPointFeedback: $('#effect-point-feedback'), clickPointList: $('#click-point-list'), speedSegmentList: $('#speed-segment-list'),
-  voiceAudioFile: $('#voice-audio-file'), voiceAudioName: $('#voice-audio-name'),
 };
 
 function uid() { return globalThis.crypto?.randomUUID?.() || `s-${Date.now()}-${Math.random().toString(16).slice(2)}`; }
@@ -296,6 +298,7 @@ function attachVideoClickPointsToSteps() {
 let saveTimer;
 let videoCacheDbPromise;
 let stillImageDbPromise;
+let voiceAssetDbPromise;
 let videoCacheRevision = 0;
 
 function openVideoCacheDb() {
@@ -345,6 +348,24 @@ function openStillImageDb() {
     pending.catch(() => { if (stillImageDbPromise === pending) stillImageDbPromise = null; });
   }
   return stillImageDbPromise;
+}
+
+function openVoiceAssetDb() {
+  if (!('indexedDB' in window)) return Promise.reject(new Error('浏览器不支持本机配音素材保存。'));
+  if (!voiceAssetDbPromise) {
+    const pending = new Promise((resolve, reject) => {
+      const request = indexedDB.open(VOICE_ASSET_DB_NAME, 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains(VOICE_ASSET_STORE)) request.result.createObjectStore(VOICE_ASSET_STORE, { keyPath: 'key' });
+      };
+      request.onsuccess = () => { request.result.onversionchange = () => request.result.close(); resolve(request.result); };
+      request.onerror = () => reject(request.error || new Error('无法打开本机配音素材库。'));
+      request.onblocked = () => reject(new Error('本机配音素材库正被其他页面占用。'));
+    });
+    voiceAssetDbPromise = pending;
+    pending.catch(() => { if (voiceAssetDbPromise === pending) voiceAssetDbPromise = null; });
+  }
+  return voiceAssetDbPromise;
 }
 
 function withTimeout(promise, milliseconds, message) {
@@ -495,6 +516,14 @@ function readProjectRecord(id) {
 
 async function readProjectAsset(projectId, kind, itemId = '') {
   const key = `${projectId}:${kind}:${itemId}`;
+  if (kind === 'voice-segment') {
+    const db = await openVoiceAssetDb();
+    return new Promise((resolve, reject) => {
+      const request = db.transaction(VOICE_ASSET_STORE, 'readonly').objectStore(VOICE_ASSET_STORE).get(key);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error || new Error('无法读取生成配音。'));
+    });
+  }
   const db = await openVideoCacheDb();
   return new Promise((resolve, reject) => {
     const request = db.transaction(PROJECT_ASSET_STORE, 'readonly').objectStore(PROJECT_ASSET_STORE).get(key);
@@ -505,6 +534,16 @@ async function readProjectAsset(projectId, kind, itemId = '') {
 
 async function writeProjectAsset(projectId, kind, itemId, file, name = file?.name || '') {
   if (!projectId || !file) return;
+  if (kind === 'voice-segment') {
+    const db = await openVoiceAssetDb();
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction(VOICE_ASSET_STORE, 'readwrite');
+      transaction.objectStore(VOICE_ASSET_STORE).put({ key: `${projectId}:${kind}:${itemId}`, projectId, kind, itemId, name, file });
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error || new Error('生成配音无法保存到本机。'));
+    });
+    return;
+  }
   const db = await openVideoCacheDb();
   await new Promise((resolve, reject) => {
     const transaction = db.transaction(PROJECT_ASSET_STORE, 'readwrite');
@@ -516,6 +555,16 @@ async function writeProjectAsset(projectId, kind, itemId, file, name = file?.nam
 
 async function deleteProjectAsset(projectId, kind, itemId = '') {
   if (!projectId) return;
+  if (kind === 'voice-segment') {
+    const db = await openVoiceAssetDb();
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction(VOICE_ASSET_STORE, 'readwrite');
+      transaction.objectStore(VOICE_ASSET_STORE).delete(`${projectId}:${kind}:${itemId}`);
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error || new Error('无法清理生成配音。'));
+    });
+    return;
+  }
   const db = await openVideoCacheDb();
   await new Promise((resolve, reject) => {
     const transaction = db.transaction(PROJECT_ASSET_STORE, 'readwrite');
@@ -532,6 +581,7 @@ async function persistProjectAssets(projectId = state.projectId) {
   if (state.outro.file) writes.push(writeProjectAsset(projectId, 'still', 'outro', state.outro.file, state.outro.name));
   if (state.globalAudioFile) writes.push(writeProjectAsset(projectId, 'global-audio', '', state.globalAudioFile));
   for (const [stepId, file] of state.stepAudioFiles) writes.push(writeProjectAsset(projectId, 'step-audio', stepId, file));
+  for (const [segmentId, file] of state.voiceSegmentFiles) writes.push(writeProjectAsset(projectId, 'voice-segment', segmentId, file));
   await Promise.all(writes);
 }
 
@@ -558,7 +608,24 @@ async function deleteProjectData(projectId, project) {
     transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error || new Error('无法删除本机项目数据。'));
   });
+  await deleteVoiceAssetsForProject(projectId).catch(() => {});
   try { localStorage.removeItem(`${PROJECT_SNAPSHOT_PREFIX}${projectId}`); } catch {}
+}
+
+async function deleteVoiceAssetsForProject(projectId) {
+  const db = await openVoiceAssetDb();
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction(VOICE_ASSET_STORE, 'readwrite');
+    const request = transaction.objectStore(VOICE_ASSET_STORE).openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      if (cursor.value?.projectId === projectId) cursor.delete();
+      cursor.continue();
+    };
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('无法清理本机配音素材。'));
+  });
 }
 
 async function deleteProjectAssetsAndClips(projectId, projectClips = []) {
@@ -584,6 +651,7 @@ async function deleteProjectAssetsAndClips(projectId, projectClips = []) {
     transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error || new Error('无法清理本机项目素材。'));
   });
+  await deleteVoiceAssetsForProject(projectId).catch(() => {});
 }
 
 let projectLibraryRenderRevision = 0;
@@ -727,9 +795,9 @@ async function restoreProjectAssets(projectId, project) {
   const revision = state.videoRestoreRevision;
   const isCurrentProject = () => state.projectId === projectId && state.videoRestoreRevision === revision;
   const [introAsset, outroAsset, voiceAsset] = await Promise.all([
-    readProjectAsset(projectId, 'still', 'intro'),
-    readProjectAsset(projectId, 'still', 'outro'),
-    readProjectAsset(projectId, 'global-audio', ''),
+    readProjectAsset(projectId, 'still', 'intro').catch(() => null),
+    readProjectAsset(projectId, 'still', 'outro').catch(() => null),
+    readProjectAsset(projectId, 'global-audio', '').catch(() => null),
   ]);
   if (!isCurrentProject()) return;
   for (const [mode, asset] of [['intro', introAsset], ['outro', outroAsset]]) {
@@ -743,16 +811,19 @@ async function restoreProjectAssets(projectId, project) {
   state.stepAudioFiles.clear();
   state.stepAudioNames = new Map(Object.entries(project.stepAudioNames || {}));
   for (const step of state.steps) {
-    const asset = await readProjectAsset(projectId, 'step-audio', step.id);
+    const asset = await readProjectAsset(projectId, 'step-audio', step.id).catch(() => null);
     if (!isCurrentProject()) return;
     if (asset?.file) { state.stepAudioFiles.set(step.id, asset.file); state.stepAudioNames.set(step.id, asset.name || asset.file.name); }
   }
+  state.voiceSegmentFiles.clear();
+  for (const segment of state.voiceSegments) {
+    const asset = await readProjectAsset(projectId, 'voice-segment', segment.id).catch(() => null);
+    if (!isCurrentProject()) return;
+    if (asset?.file) state.voiceSegmentFiles.set(segment.id, asset.file);
+  }
   state.globalAudioFile = voiceAsset?.file || null;
   state.globalAudioName = state.globalAudioFile?.name || voiceAsset?.name || project.globalAudioName || '';
-  el.voiceAudioName.textContent = state.globalAudioFile?.name || (state.globalAudioName ? `${state.globalAudioName}（请重新导入）` : '未导入完整音轨');
-  const selectedAudioName = state.stepAudioFiles.get(selectedStep()?.id)?.name || state.stepAudioNames.get(selectedStep()?.id) || '';
-  el.stepAudioName.textContent = state.stepAudioFiles.has(selectedStep()?.id) ? selectedAudioName : (selectedAudioName ? `${selectedAudioName}（请重新导入）` : '未导入音频');
-  $('#preview-full-audio').disabled = !state.globalAudioFile;
+  renderVoiceSegments(); renderVoiceTimeline();
   syncStillSettingsDialog(); renderStepInspector(); updateActions(); renderAll();
   if (state.previewMode === 'intro' && state.intro.name) renderStillPreview('intro', state.previewTime);
   else if (state.previewMode === 'outro' && state.outro.name) renderStillPreview('outro', state.previewTime);
@@ -902,7 +973,9 @@ function snapshot() {
     version: 3, projectId: state.projectId, title: state.title, titleManuallyEdited: state.titleManuallyEdited, videoName: state.videoName, videoClips: state.videoClips.map(({ id, name, size, durationSec, width, height, importOrder }) => ({ id, name, size, durationSec, width, height, importOrder })), duration: state.duration, currentTime: state.currentTime, previewTime: state.previewTime, previewMode: state.previewMode, trimStartSec: state.trimStartSec, trimEndSec: state.trimEndSec, trimRanges: state.trimRanges, trimUndoStack: state.trimUndoStack, width: state.width, height: state.height, stillImagesExplicitlyApplied: state.stillImagesExplicitlyApplied,
     intro: { name: state.intro.name, durationSec: state.intro.durationSec, text: state.intro.text, textSize: state.intro.textSize, textItalic: state.intro.textItalic, textBold: state.intro.textBold, textColor: state.intro.textColor, textFontFamily: state.intro.textFontFamily, textX: state.intro.textX, textY: state.intro.textY, pointsText: state.intro.pointsText, pointsTextSize: state.intro.pointsTextSize, pointsFontFamily: state.intro.pointsFontFamily, pointsColor: state.intro.pointsColor, pointsX: state.intro.pointsX, pointsY: state.intro.pointsY, defaultImageApplied: state.intro.defaultImageApplied }, outro: { name: state.outro.name, durationSec: state.outro.durationSec, defaultImageApplied: state.outro.defaultImageApplied },
     manualGuide: state.manualGuide, transcript: state.transcript, visualSteps: state.visualSteps, visualStepsSource: state.visualStepsSource, reviewNotes: state.reviewNotes,
-    steps: state.steps, stepAudioNames: Object.fromEntries([...new Map([...state.stepAudioNames, ...[...state.stepAudioFiles].map(([id, file]) => [id, file.name])])]), globalAudioName: state.globalAudioFile?.name || state.globalAudioName || '', videoClickPoints: state.videoClickPoints, videoTextNotes: state.videoTextNotes, cardStyle: state.cardStyle, cardPosition: state.cardPosition, cardWidth: state.cardWidth, cardOpacity: state.cardOpacity,
+    steps: state.steps, stepAudioNames: Object.fromEntries([...new Map([...state.stepAudioNames, ...[...state.stepAudioFiles].map(([id, file]) => [id, file.name])])]), globalAudioName: state.globalAudioFile?.name || state.globalAudioName || '',
+    voiceSegments: state.voiceSegments.map(({ id, text, textStartSec, audioStartSec, audioDurationSec, audioName, voiceId, audioVoiceId, audioVoiceName, audioText, audioEngine, engine }) => ({ id, text, textStartSec, audioStartSec, audioDurationSec, audioName, voiceId, audioVoiceId, audioVoiceName, audioText, audioEngine, engine })), voiceSettings: { voiceId: state.voiceId },
+    videoClickPoints: state.videoClickPoints, videoTextNotes: state.videoTextNotes, cardStyle: state.cardStyle, cardPosition: state.cardPosition, cardWidth: state.cardWidth, cardOpacity: state.cardOpacity,
     cardAccent: state.cardAccent, cardBackgroundColor: state.cardBackgroundColor, highlightsEnabled: state.highlightsEnabled, keepSourceAudio: state.keepSourceAudio,
     effectOne: state.effectOne, effectTwo: state.effectTwo, persistentHand: state.persistentHand, effectThree: state.effectThree, typographyDefaults: state.typographyDefaults, speedSegments: state.speedSegments, freezeFrames: state.freezeFrames,
   };
@@ -997,8 +1070,8 @@ function updateActions() {
   el.fullscreenSeek.disabled = !previewReady || (state.clickRecording && (!el.videoPlayer.paused || state.clickRecordingPausedForMask)) || state.maskDrawing != null;
   $('#record-clicks').disabled = !ready;
   $('#export-video').disabled = !ready;
-  $('#copy-all-narration').disabled = !state.steps.length;
-  $('#download-voice-sheet').disabled = !state.steps.length;
+  $('#voice-add-segment').disabled = !ready;
+  $('#voice-timeline-toggle').disabled = !ready;
   $('#merge-steps').disabled = !state.visualSteps.length && !state.manualGuide.trim();
   const completeGuide = parseGuide(state.manualGuide).length > 0 && parseGuide(state.manualGuide).every(step =>
     step.title && step.summary && Number.isFinite(step.startSec) && Number.isFinite(step.endSec) && step.endSec > step.startSec
@@ -1094,7 +1167,7 @@ function setVideo(file, options = {}) {
       if (parsed.length) state.steps = distributeTimes(parsed);
     }
     attachVideoClickPointsToSteps();
-    renderAll(); updateVideoPlaybackRate(); scheduleSave();
+    renderAll(); renderVoiceSegments(); updateVideoPlaybackRate(); scheduleSave();
   };
   updateActions(); scheduleSave();
 }
@@ -1392,6 +1465,30 @@ function nextRetainedFreezeTime(time) {
   if (trimRangeAt(next)) return next;
   const last = state.trimRanges.at(-1);
   return last ? Math.max(last.startSec, last.endSec - .02) : 0;
+}
+
+function normalizeVoiceSegments(raw, duration) {
+  return (Array.isArray(raw) ? raw : []).slice(0, 120).map((segment, index) => ({
+    id: String(segment.id || uid()),
+    text: String(segment.text || '').slice(0, 1200),
+    textStartSec: clamp(segment.textStartSec ?? segment.startSec ?? index, 0, Math.max(0, duration)),
+    audioStartSec: clamp(segment.audioStartSec ?? segment.startSec ?? index, 0, Math.max(0, duration)),
+    audioDurationSec: clamp(segment.audioDurationSec ?? 0, 0, 600),
+    audioName: String(segment.audioName || '').slice(0, 160),
+    voiceId: String(segment.voiceId || ''),
+    audioVoiceName: String(segment.audioVoiceName || '').slice(0, 80),
+    audioVoiceId: String(segment.audioVoiceId || ''),
+    audioText: String(segment.audioText || '').slice(0, 1200),
+    audioEngine: segment.audioEngine === 'qwen' ? 'qwen' : 'macos',
+    engine: segment.engine === 'qwen' ? 'qwen' : 'macos',
+  }));
+}
+
+function voiceSegmentIsCurrent(segment) {
+  return Boolean(state.voiceSegmentFiles.has(segment.id)
+    && segment.audioText === String(segment.text || '').trim()
+    && segment.audioVoiceId === segment.voiceId
+    && segment.audioEngine === segment.engine);
 }
 
 function renderVideoTrim() {
@@ -1764,6 +1861,7 @@ function startFreezePlayback(frame, elapsedSec = 0) {
   const frozenAt = freezeOutputStart(frame.id);
   const startedAt = performance.now() - elapsedSec * 1000;
   state.previewTime = introDuration() + frozenAt + elapsedSec;
+  syncVoiceTrackPlayback();
   renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility(); updateTransportReadout();
   state.freezeTimer = setInterval(() => {
     if (!state.outputPlaying || state.activeFreezePlayback !== frame.id) return;
@@ -1777,6 +1875,7 @@ function startFreezePlayback(frame, elapsedSec = 0) {
       return;
     }
     state.previewTime = introDuration() + frozenAt + elapsed;
+    syncVoiceTrackPlayback();
     updateTransportReadout();
   }, 40);
 }
@@ -3388,17 +3487,11 @@ function updateAnnotationDrag(event) {
   renderAnnotations(); renderAnnotationEditor(); scheduleSave();
 }
 
-function setFixedReadVoice() {
-  const step = selectedStep();
-  if (step) step.voiceId = 'jianying-xiaojiejie';
-}
-
 function renderStepInspector() {
   const step = selectedStep();
   el.stepEmpty.hidden = Boolean(step); el.stepFields.hidden = !step;
-  el.voiceStepEmpty.hidden = Boolean(step); el.voiceStepFields.hidden = !step;
-  if (!step) { $('#preview-step-audio').disabled = true; renderAnnotationList(); setFixedReadVoice(); renderClickPointList(); return; }
-  el.stepTitle.value = step.title; el.stepSummary.value = step.summary; el.stepNarration.value = step.narration;
+  if (!step) { renderAnnotationList(); renderClickPointList(); return; }
+  el.stepTitle.value = step.title; el.stepSummary.value = step.summary;
   el.stepStart.value = Number(step.startSec).toFixed(1); el.stepEnd.value = Number(step.endSec).toFixed(1);
   const knownFont = FONT_CHOICES.has(step.fontFamily);
   el.stepFont.value = knownFont ? step.fontFamily : 'custom';
@@ -3412,9 +3505,7 @@ function renderStepInspector() {
   $('#step-card-width-label').textContent = $('#step-card-width-label').value;
   $('#step-card-width-reset').disabled = step.cardWidth == null;
   $('#step-card-width-hint').textContent = step.cardWidth == null ? `跟随默认宽度 ${state.cardWidth}%` : `当前卡片独立设置；默认宽度 ${state.cardWidth}%`;
-  el.stepAudioName.textContent = state.stepAudioFiles.get(step.id)?.name || '未导入音频';
-  $('#preview-step-audio').disabled = !state.stepAudioFiles.has(step.id);
-  renderAnnotationList(); setFixedReadVoice(); renderTypographySummary(); renderClickPointList();
+  renderAnnotationList(); renderTypographySummary(); renderClickPointList();
 }
 
 function renderCardGallery() {
@@ -3654,6 +3745,279 @@ function previewAudioFile(file) {
   audio.play().catch(() => { URL.revokeObjectURL(url); toast('浏览器阻止了音频播放，请再点一次试听。', 'warn'); });
 }
 
+async function loadVoiceOptions() {
+  const list = $('#voice-choice-list');
+  if (!list) return;
+  try {
+    const result = await requestApi('/api/tts/voices');
+    state.voiceEngine = result.engine === 'qwen' ? 'qwen' : 'macos';
+    state.voiceVoices = Array.isArray(result.voices) ? result.voices : [];
+    if (!state.voiceVoices.length) throw new Error('没有可用的中文音色。');
+    if (!state.voiceVoices.some(voice => voice.id === state.voiceId)) {
+      const preferredId = state.voiceEngine === 'qwen' ? 'longanhuan_v3.1' : 'Tingting@@zh_CN';
+      state.voiceId = state.voiceVoices.find(voice => voice.id === preferredId)?.id || state.voiceVoices[0].id;
+    }
+    renderVoiceChoices();
+    $('#voice-engine-note').textContent = state.voiceEngine === 'qwen'
+      ? '百炼在线语音合成 · 使用当前百炼账号，生成时可能产生模型调用费用'
+      : '使用当前 Mac 的中文系统音色本地合成 · 不调用云端语音服务';
+    $('#voice-preview-sample').disabled = false;
+    $('#voice-apply-all').disabled = !state.voiceSegments.length;
+    $('#voice-generate-all').disabled = !state.voiceSegments.some(segment => segment.text.trim()) || state.voiceGenerating;
+    renderVoiceSegments(); scheduleSave();
+  } catch (error) {
+    list.innerHTML = `<div class="voice-segment-empty">${esc(error.message || '无法读取可用音色。')}</div>`;
+    $('#voice-engine-note').textContent = error.message || '无法读取可用音色。';
+    $('#voice-preview-sample').disabled = true;
+    $('#voice-generate-all').disabled = true;
+  }
+}
+
+function renderVoiceChoices() {
+  const list = $('#voice-choice-list');
+  if (!list) return;
+  list.innerHTML = state.voiceVoices.map(voice => `<button class="voice-choice-card${voice.id === state.voiceId ? ' is-selected' : ''}" type="button" role="radio" aria-checked="${voice.id === state.voiceId}" data-voice-choice="${esc(voice.id)}"><span class="voice-choice-avatar" aria-hidden="true">♫</span><span class="voice-choice-copy"><strong>${esc(voice.name)}</strong><small>${esc(voice.group || '')}</small><small>${esc(voice.description || '')}</small></span><span class="voice-choice-check" aria-hidden="true">${voice.id === state.voiceId ? '✓' : ''}</span></button>`).join('');
+}
+
+function setVoiceTimelineOpen(open) {
+  state.voiceTimelineOpen = Boolean(open);
+  el.voiceTimeline.hidden = !state.voiceTimelineOpen;
+  $('#voice-timeline-toggle').textContent = state.voiceTimelineOpen ? '隐藏文字/配音轨' : '显示文字/配音轨';
+  renderVoiceTimeline();
+}
+
+function addVoiceSegment() {
+  if (!state.videoFile || !state.duration) return toast('请先导入视频，再添加朗读文字。', 'warn');
+  const start = clamp(el.videoPlayer.currentTime || state.currentTime, 0, state.duration);
+  const segment = { id: uid(), text: '', textStartSec: start, audioStartSec: start, audioDurationSec: 0, audioName: '', voiceId: state.voiceId, engine: state.voiceEngine };
+  state.voiceSegments.push(segment);
+  setVoiceTimelineOpen(true);
+  renderVoiceSegments();
+  scheduleSave();
+  requestAnimationFrame(() => {
+    const field = $(`[data-voice-text="${CSS.escape(segment.id)}"]`);
+    field?.focus();
+  });
+}
+
+function getVoiceSegment(id) { return state.voiceSegments.find(segment => segment.id === id); }
+
+function renderVoiceSegments() {
+  const list = $('#voice-segment-list');
+  if (!list) return;
+  const selectedVoice = state.voiceVoices.find(voice => voice.id === state.voiceId);
+  if (!state.voiceSegments.length) {
+    list.innerHTML = '<div class="voice-segment-empty">还没有朗读文字。点击“添加朗读文字”，输入内容后即可生成配音。</div>';
+  } else {
+    list.innerHTML = state.voiceSegments.map((segment, index) => {
+      const file = state.voiceSegmentFiles.get(segment.id);
+      const voiceName = (file && segment.audioVoiceName) || state.voiceVoices.find(voice => voice.id === (file ? segment.audioVoiceId || segment.voiceId : segment.voiceId || state.voiceId))?.name || selectedVoice?.name || '未选择音色';
+      const fresh = voiceSegmentIsCurrent(segment);
+      const status = file ? `${voiceName} · ${timeText(segment.audioDurationSec)} · ${fresh ? '已生成' : '文字或音色已改动，请重新生成'}` : '尚未生成配音';
+      return `<article class="voice-segment-card${segment.id === state.selectedVoiceSegmentId ? ' is-selected' : ''}" data-voice-card="${esc(segment.id)}">
+        <div class="voice-segment-card-heading"><strong>朗读文字 ${index + 1}</strong><button class="danger-text-button voice-delete-segment" type="button" data-voice-delete="${esc(segment.id)}" aria-label="删除朗读文字">删除</button></div>
+        <textarea data-voice-text="${esc(segment.id)}" maxlength="1200" rows="3" placeholder="输入这一段要朗读的文字">${esc(segment.text)}</textarea>
+        <div class="voice-segment-fields"><label>文字位置（秒）<input data-voice-text-start="${esc(segment.id)}" type="number" min="0" max="${state.duration.toFixed(1)}" step="0.1" value="${Number(segment.textStartSec).toFixed(1)}"></label><label>配音位置（秒）<input data-voice-audio-start="${esc(segment.id)}" type="number" min="0" max="${state.duration.toFixed(1)}" step="0.1" value="${Number(segment.audioStartSec).toFixed(1)}"></label></div>
+        <div class="voice-segment-actions"><span class="voice-segment-status${fresh ? ' is-ready' : ''}" title="${esc(status)}">${esc(status)}</span><button class="secondary-button" type="button" data-voice-generate="${esc(segment.id)}" ${!segment.text.trim() || state.voiceGenerating || !state.voiceVoices.length ? 'disabled' : ''}>${file ? '重新生成' : '生成配音'}</button><button class="tiny-text-button" type="button" data-voice-preview="${esc(segment.id)}" ${!fresh ? 'disabled' : ''}>试听</button></div>
+      </article>`;
+    }).join('');
+  }
+  $('#voice-apply-all').disabled = !state.voiceSegments.length || !state.voiceVoices.length;
+  $('#voice-generate-all').disabled = !state.voiceSegments.some(segment => segment.text.trim()) || state.voiceGenerating || !state.voiceVoices.length;
+  renderVoiceTimeline();
+}
+
+function renderVoiceTimeline() {
+  if (!el.voiceTimeline) return;
+  el.voiceTimeline.hidden = !state.voiceTimelineOpen || !state.duration;
+  if (!state.voiceTimelineOpen || !state.duration) return;
+  const scrollWidth = el.voiceTimelineScroll.clientWidth || 700;
+  const seconds = Math.max(1, state.duration);
+  const canvasWidth = Math.max(640, seconds * 24, scrollWidth - 70);
+  el.voiceTimelineContent.style.width = `${canvasWidth + 72}px`;
+  const tickStep = seconds > 180 ? 30 : seconds > 90 ? 15 : 5;
+  const ticks = [];
+  for (let time = 0; time <= seconds; time += tickStep) ticks.push(`<i class="voice-timeline-tick" style="left:${time / seconds * 100}%"><span>${timeText(time)}</span></i>`);
+  el.voiceTimelineRuler.innerHTML = ticks.join('');
+  const playhead = clamp(state.currentTime / seconds * 100, 0, 100);
+  el.voiceTextTrack.innerHTML = `${state.voiceSegments.map(segment => {
+    const duration = segment.audioDurationSec || Math.max(1.8, Math.min(8, String(segment.text || '').length / 5));
+    const width = Math.max(1.2, duration / seconds * 100);
+    const left = clamp(segment.textStartSec / seconds * 100, 0, 100 - width);
+    return `<button class="voice-track-clip voice-text-clip${segment.id === state.selectedVoiceSegmentId ? ' is-selected' : ''}" type="button" data-voice-track-clip="${esc(segment.id)}" data-voice-track-kind="text" style="left:${left}%;width:${width}%" title="文字轨：${esc(segment.text || '未填写文字')} · 拖动调整文字位置">${esc(segment.text || '未填写文字')}</button>`;
+  }).join('')}<i class="voice-track-playhead" style="left:${playhead}%"></i>`;
+  el.voiceAudioTrack.innerHTML = `${state.voiceSegments.filter(segment => segment.audioDurationSec > 0 && state.voiceSegmentFiles.has(segment.id)).map(segment => {
+    const width = Math.max(1.5, segment.audioDurationSec / seconds * 100);
+    const left = clamp(segment.audioStartSec / seconds * 100, 0, 100 - width);
+    const fresh = voiceSegmentIsCurrent(segment);
+    return `<button class="voice-track-clip voice-audio-clip${fresh ? '' : ' is-stale'}${segment.id === state.selectedVoiceSegmentId ? ' is-selected' : ''}" type="button" data-voice-track-clip="${esc(segment.id)}" data-voice-track-kind="audio" style="left:${left}%;width:${width}%" title="配音：${esc(segment.audioName || '已生成')}, ${timeText(segment.audioDurationSec)}${fresh ? '' : ' · 文案或音色已更改，请重新生成'} · 拖动调整配音位置">♫ ${esc(segment.audioName || '配音')}</button>`;
+  }).join('')}<i class="voice-track-playhead" style="left:${playhead}%"></i>`;
+  $('#voice-timeline-hide').textContent = '收起';
+}
+
+function renderVoicePlayheads() {
+  if (!state.voiceTimelineOpen || !state.duration) return;
+  const left = `${clamp(state.currentTime / state.duration * 100, 0, 100)}%`;
+  el.voiceTextTrack?.querySelector('.voice-track-playhead')?.style.setProperty('left', left);
+  el.voiceAudioTrack?.querySelector('.voice-track-playhead')?.style.setProperty('left', left);
+}
+
+function beginVoiceTrackDrag(event) {
+  const clip = event.target.closest('[data-voice-track-clip]');
+  if (!clip || event.button !== 0 || !state.duration) return;
+  const segment = getVoiceSegment(clip.dataset.voiceTrackClip);
+  const canvas = clip.closest('.voice-track-canvas');
+  if (!segment || !canvas) return;
+  state.selectedVoiceSegmentId = segment.id;
+  state.voiceTrackDrag = { pointerId: event.pointerId, segmentId: segment.id, kind: clip.dataset.voiceTrackKind, startX: event.clientX, startTime: segment[clip.dataset.voiceTrackKind === 'audio' ? 'audioStartSec' : 'textStartSec'], width: canvas.getBoundingClientRect().width };
+  el.voiceTimeline.setPointerCapture(event.pointerId);
+  clip.classList.add('is-selected');
+  event.preventDefault();
+}
+
+function moveVoiceTrackDrag(event) {
+  const drag = state.voiceTrackDrag;
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  const segment = getVoiceSegment(drag.segmentId);
+  if (!segment) return;
+  const key = drag.kind === 'audio' ? 'audioStartSec' : 'textStartSec';
+  const delta = (event.clientX - drag.startX) / Math.max(1, drag.width) * state.duration;
+  segment[key] = clamp(drag.startTime + delta, 0, Math.max(0, state.duration - (drag.kind === 'audio' ? segment.audioDurationSec : 0)));
+  const input = $(`[data-voice-${drag.kind === 'audio' ? 'audio' : 'text'}-start="${CSS.escape(segment.id)}"]`);
+  if (input) input.value = segment[key].toFixed(1);
+  renderVoiceTimeline(); scheduleSave();
+  event.preventDefault();
+}
+
+function finishVoiceTrackDrag(event) {
+  if (!state.voiceTrackDrag || (event?.pointerId != null && event.pointerId !== state.voiceTrackDrag.pointerId)) return;
+  state.voiceTrackDrag = null;
+  renderVoiceSegments(); saveProjectImmediately();
+}
+
+function clearVoicePreviewPlayers() {
+  for (const player of state.voicePreviewPlayers.values()) {
+    player.audio.pause(); player.audio.removeAttribute('src'); player.audio.load(); URL.revokeObjectURL(player.url);
+  }
+  state.voicePreviewPlayers.clear();
+}
+
+function syncVoiceTrackPlayback() {
+  const canPlay = state.outputPlaying && state.previewMode === 'main' && (!el.videoPlayer.paused || Boolean(state.activeFreezePlayback));
+  const time = Number(el.videoPlayer.currentTime || state.currentTime || 0);
+  const outputTime = state.activeFreezePlayback ? Math.max(0, state.previewTime - introDuration()) : mainOutputAtSource(time);
+  for (const segment of state.voiceSegments) {
+    const file = state.voiceSegmentFiles.get(segment.id);
+    let player = state.voicePreviewPlayers.get(segment.id);
+    if (!file || !voiceSegmentIsCurrent(segment) || !(segment.audioDurationSec > 0)) { if (player && !player.audio.paused) player.audio.pause(); continue; }
+    if (!player) {
+      const url = URL.createObjectURL(file), audio = new Audio();
+      audio.preload = 'auto'; audio.src = url;
+      player = { audio, url }; state.voicePreviewPlayers.set(segment.id, player);
+      audio.addEventListener('loadedmetadata', syncVoiceTrackPlayback, { once: true });
+    }
+    let audioStartSource = segment.audioStartSec;
+    if (!trimRangeAt(audioStartSource)) audioStartSource = nextRetainedTime(audioStartSource);
+    const offset = outputTime - mainOutputAtSource(audioStartSource);
+    const active = canPlay && offset >= 0 && offset < segment.audioDurationSec;
+    if (!active) { if (!player.audio.paused) player.audio.pause(); continue; }
+    player.audio.playbackRate = 1;
+    if (player.audio.paused) {
+      if (player.audio.readyState === 0) continue;
+      player.audio.currentTime = offset;
+      player.audio.play().catch(() => {});
+    } else if (Math.abs(player.audio.currentTime - offset) > .35) player.audio.currentTime = offset;
+  }
+}
+
+async function getAudioDuration(file) {
+  const url = URL.createObjectURL(file), audio = new Audio();
+  audio.preload = 'metadata'; audio.src = url;
+  try {
+    return await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('读取生成音频时长超时。')), 12000);
+      audio.addEventListener('loadedmetadata', () => { clearTimeout(timer); resolve(Number(audio.duration) || 0); }, { once: true });
+      audio.addEventListener('error', () => { clearTimeout(timer); reject(new Error('无法读取生成音频。')); }, { once: true });
+      audio.load();
+    });
+  } finally { audio.removeAttribute('src'); audio.load(); URL.revokeObjectURL(url); }
+}
+
+async function synthesizeVoiceSegment(segment, voice = null) {
+  const projectId = state.projectId;
+  const generationRevision = state.voiceGenerationRevision;
+  const text = String(segment.text || '').trim();
+  if (!text) throw new Error('先填写这一段要朗读的文字。');
+  const selected = voice || state.voiceVoices.find(item => item.id === state.voiceId);
+  if (!selected) throw new Error('先选择一个配音音色。');
+  const response = await requestApi('/api/tts/generate', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, voiceId: selected.id, engine: state.voiceEngine }),
+  });
+  const audioBlob = await response.blob();
+  const audioFile = new File([audioBlob], `${safeName(state.title)}-${segment.id.slice(0, 8)}.mp3`, { type: 'audio/mpeg' });
+  const duration = await getAudioDuration(audioFile);
+  if (!duration) throw new Error('生成的配音时长为 0，无法使用。');
+  if (state.projectId !== projectId || state.voiceGenerationRevision !== generationRevision || getVoiceSegment(segment.id) !== segment) throw new Error('项目已切换；这段配音没有应用到新项目。');
+  const oldPlayer = state.voicePreviewPlayers.get(segment.id);
+  if (oldPlayer) { oldPlayer.audio.pause(); oldPlayer.audio.removeAttribute('src'); oldPlayer.audio.load(); URL.revokeObjectURL(oldPlayer.url); state.voicePreviewPlayers.delete(segment.id); }
+  segment.voiceId = selected.id; segment.audioVoiceId = selected.id; segment.audioVoiceName = selected.name; segment.engine = state.voiceEngine;
+  segment.audioEngine = state.voiceEngine; segment.audioText = text;
+  segment.audioDurationSec = duration; segment.audioName = audioFile.name;
+  state.voiceSegmentFiles.set(segment.id, audioFile);
+  void writeProjectAsset(state.projectId, 'voice-segment', segment.id, audioFile, audioFile.name)
+    .catch(() => toast('配音已生成，但本机素材暂存失败；请先保存或导出项目。', 'warn'));
+  scheduleSave(); renderVoiceSegments();
+  return audioFile;
+}
+
+async function generateVoiceSegmentById(id) {
+  const segment = getVoiceSegment(id);
+  if (!segment || state.voiceGenerating) return;
+  const generationRevision = state.voiceGenerationRevision;
+  state.voiceGenerating = true; renderVoiceSegments();
+  $('#voice-generation-status').textContent = `正在生成朗读文字 ${state.voiceSegments.indexOf(segment) + 1}…`;
+  try {
+    await synthesizeVoiceSegment(segment);
+    $('#voice-generation-status').textContent = '配音已生成，可试听或拖动配音轨调整起始位置。';
+    renderVoiceTimeline();
+  } catch (error) { $('#voice-generation-status').textContent = error.message || '配音生成失败。'; }
+  finally { if (generationRevision === state.voiceGenerationRevision) { state.voiceGenerating = false; renderVoiceSegments(); } }
+}
+
+async function generateAllVoiceSegments() {
+  if (state.voiceGenerating) return;
+  const projectId = state.projectId;
+  const segments = state.voiceSegments.filter(segment => segment.text.trim());
+  if (!segments.length) return toast('先添加并填写朗读文字。', 'warn');
+  const generationRevision = state.voiceGenerationRevision;
+  state.voiceGenerating = true; renderVoiceSegments();
+  let completed = 0, failed = 0;
+  for (const segment of segments) {
+    if (state.projectId !== projectId || generationRevision !== state.voiceGenerationRevision) break;
+    $('#voice-generation-status').textContent = `正在生成配音 ${completed + failed + 1}/${segments.length}…`;
+    try { await synthesizeVoiceSegment(segment); completed += 1; }
+    catch (error) { failed += 1; $('#voice-generation-status').textContent = `第 ${state.voiceSegments.indexOf(segment) + 1} 段失败：${error.message}`; }
+  }
+  if (generationRevision !== state.voiceGenerationRevision) return;
+  state.voiceGenerating = false; renderVoiceSegments(); renderVoiceTimeline();
+  $('#voice-generation-status').textContent = failed ? `完成 ${completed} 段，失败 ${failed} 段；可单独重新生成。` : `已生成 ${completed} 段配音。`;
+}
+
+function previewVoiceSegment(id) {
+  const file = state.voiceSegmentFiles.get(id);
+  if (!file) return;
+  const segment = getVoiceSegment(id);
+  if (!segment || !voiceSegmentIsCurrent(segment)) return toast('这段文字或音色已修改，请先重新生成配音。', 'warn');
+  el.videoPlayer.pause();
+  previewAudioFile(file);
+}
+
+function renderVoiceTrackEditors() {
+  renderVoiceSegments();
+  renderVoiceTimeline();
+}
+
 function resetProject({ silent = false } = {}) {
   clearTimeout(saveTimer);
   const removedProjectMedia = !silent ? { projectId: state.projectId, clips: [...state.videoClips] } : null;
@@ -3711,12 +4075,14 @@ function resetProject({ silent = false } = {}) {
   state.keepSourceAudio = true;
   state.stepAudioFiles.clear();
   state.stepAudioNames.clear();
+  clearVoicePreviewPlayers();
+  state.voiceSegments = []; state.voiceSegmentFiles.clear(); state.selectedVoiceSegmentId = ''; state.voiceTimelineOpen = false; state.voiceTrackDrag = null;
+  state.voiceGenerationRevision += 1; state.voiceGenerating = false;
   state.globalAudioFile = null;
   state.globalAudioName = '';
-  el.stepAudioFile.value = '';
-  el.voiceAudioFile.value = '';
-  el.voiceAudioName.textContent = '未导入完整音轨';
-  $('#preview-full-audio').disabled = true;
+  if (el.voiceTimeline) el.voiceTimeline.hidden = true;
+  $('#voice-timeline-toggle').textContent = '显示文字/配音轨';
+  renderVoiceSegments();
   if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
   state.videoFile = null; state.videoUrl = ''; state.videoName = ''; state.videoClips = []; state.clipReorderId = '';
   state.duration = 0; state.width = 0; state.height = 0;
@@ -3943,6 +4309,10 @@ async function exportVideo(outputName = defaultExportName()) {
     const audio = state.stepAudioFiles.get(step.id);
     if (audio) form.append(`stepAudio-${step.id}`, audio, audio.name);
   }
+  for (const segment of state.voiceSegments) {
+    const audio = state.voiceSegmentFiles.get(segment.id);
+    if (audio && voiceSegmentIsCurrent(segment)) form.append(`voiceSegment-${segment.id}`, audio, audio.name);
+  }
   try {
     state.exportJobId = await uploadRenderWithProgress(form);
     const job = await pollRenderProgress(state.exportJobId);
@@ -4063,13 +4433,22 @@ function loadProject(project, { showRestore = false } = {}) {
   const restoreRevision = ++state.videoRestoreRevision;
   document.documentElement.classList.toggle('restoring-video', showRestore && Boolean(project.videoName || project.videoClips?.length));
   clearStillTimer(); state.playedFreezeIds.clear();
+  clearVoicePreviewPlayers();
   el.videoPlayer.pause();
   if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
   state.videoUrl = ''; state.videoFile = null;
   el.videoPlayer.removeAttribute('src'); el.videoPlayer.load(); el.videoPlayer.hidden = true;
   state.stepAudioFiles.clear(); state.stepAudioNames = new Map(Object.entries(project.stepAudioNames || {})); state.globalAudioFile = null; state.globalAudioName = String(project.globalAudioName || '');
-  el.voiceAudioName.textContent = state.globalAudioName ? `${state.globalAudioName}（正在恢复）` : '未导入完整音轨';
-  $('#preview-full-audio').disabled = true;
+  state.voiceSegments = normalizeVoiceSegments(project.voiceSegments, Number(project.duration || 0));
+  state.voiceSegmentFiles.clear(); state.selectedVoiceSegmentId = state.voiceSegments[0]?.id || '';
+  state.voiceTimelineOpen = false; state.voiceTrackDrag = null;
+  state.voiceGenerationRevision += 1; state.voiceGenerating = false;
+  const voiceSettings = project.voiceSettings || {};
+  state.voiceId = String(voiceSettings.voiceId || '');
+  if (state.voiceVoices.length && !state.voiceVoices.some(voice => voice.id === state.voiceId)) state.voiceId = state.voiceVoices[0].id;
+  renderVoiceChoices();
+  if (el.voiceTimeline) el.voiceTimeline.hidden = true;
+  $('#voice-timeline-toggle').textContent = '显示文字/配音轨';
   state.clickRecording = false; state.clickRecordingPausedForMask = false; state.maskDrawMode = false; state.maskDrawTargetId = ''; state.effectThreePendingAddId = ''; state.maskDrawing = null; state.suppressStageClick = false;
   state.title = String(project.title || '未命名教程');
   state.videoName = String(project.videoName || '');
@@ -4164,8 +4543,7 @@ function loadProject(project, { showRestore = false } = {}) {
   if (project.previewMode === 'intro' && state.intro.name) state.previewMode = 'intro';
   else if (project.previewMode === 'outro' && state.outro.name) state.previewMode = 'outro';
   else state.previewMode = 'main';
-  el.voiceAudioName.textContent = project.globalAudioName || '未导入完整音轨';
-  renderAll(); renderVideoTrim(); updateVideoPlaybackRate(); scheduleSave();
+  renderAll(); renderVideoTrim(); updateVideoPlaybackRate(); renderVoiceSegments(); scheduleSave();
   void restoreCachedVideoClips(state.videoClips.map(clip => clip.id), restoreRevision);
   void restoreDefaultImagesForProject();
 }
@@ -4521,7 +4899,6 @@ function registerEvents() {
   });
   el.stepTitle.addEventListener('input', () => updateStep('title', el.stepTitle.value));
   el.stepSummary.addEventListener('input', () => updateStep('summary', el.stepSummary.value));
-  el.stepNarration.addEventListener('input', () => updateStep('narration', el.stepNarration.value));
   el.stepStart.addEventListener('change', () => updateStep('startSec', el.stepStart.value));
   el.stepEnd.addEventListener('change', () => updateStep('endSec', el.stepEnd.value));
   el.stepFont.addEventListener('change', () => {
@@ -4537,16 +4914,90 @@ function registerEvents() {
   $('#reset-typography').addEventListener('click', resetTypography);
   $('#apply-default-font').addEventListener('click', applyDefaultFontToAllSteps);
   $('#reset-position').addEventListener('click', resetCardPosition);
-  el.stepAudioFile.addEventListener('change', () => { const file = el.stepAudioFile.files?.[0], step = selectedStep(); if (file && step) { state.stepAudioFiles.set(step.id, file); state.stepAudioNames.set(step.id, file.name); el.stepAudioName.textContent = file.name; $('#preview-step-audio').disabled = false; void writeProjectAsset(state.projectId, 'step-audio', step.id, file).catch(() => toast('步骤配音暂存失败，切换项目后可能需要重新选择。', 'warn')); scheduleSave(); } });
-  el.voiceAudioFile.addEventListener('change', () => { state.globalAudioFile = el.voiceAudioFile.files?.[0] || null; state.globalAudioName = state.globalAudioFile?.name || ''; el.voiceAudioName.textContent = state.globalAudioName || '未导入完整音轨'; $('#preview-full-audio').disabled = !state.globalAudioFile; if (state.globalAudioFile) void writeProjectAsset(state.projectId, 'global-audio', '', state.globalAudioFile).catch(() => toast('完整音轨暂存失败，切换项目后可能需要重新选择。', 'warn')); else void deleteProjectAsset(state.projectId, 'global-audio', '').catch(() => {}); scheduleSave(); });
-  $('#preview-step-audio').addEventListener('click', () => { const file = state.stepAudioFiles.get(selectedStep()?.id); if (file) previewAudioFile(file); });
-  $('#preview-full-audio').addEventListener('click', () => { if (state.globalAudioFile) previewAudioFile(state.globalAudioFile); });
   $('#keep-source-audio').addEventListener('change', () => { state.keepSourceAudio = $('#keep-source-audio').checked; scheduleSave(); });
   $('#step-delete').addEventListener('click', () => { const index = state.steps.findIndex(step => step.id === state.activeStepId); if (index < 0) return; state.stepAudioFiles.delete(state.activeStepId); state.stepAudioNames.delete(state.activeStepId); void deleteProjectAsset(state.projectId, 'step-audio', state.activeStepId).catch(() => {}); state.steps.splice(index, 1); state.activeStepId = state.steps[Math.min(index, state.steps.length - 1)]?.id || ''; renderAll(); scheduleSave(); });
   $('#step-up').addEventListener('click', () => moveStep(-1)); $('#step-down').addEventListener('click', () => moveStep(1));
-  $('#copy-narration').addEventListener('click', async () => { if (selectedStep()) { await navigator.clipboard?.writeText(stepReadAloudText(selectedStep())); toast('已复制当前朗读稿。'); } });
-  $('#copy-all-narration').addEventListener('click', async () => { await navigator.clipboard?.writeText(state.steps.map(stepReadAloudText).join('\n')); toast('已复制全部朗读稿。'); });
-  $('#download-voice-sheet').addEventListener('click', () => exportGuide('csv'));
+  $('#voice-choice-list').addEventListener('click', event => {
+    const choice = event.target.closest('[data-voice-choice]');
+    if (!choice) return;
+    state.voiceId = choice.dataset.voiceChoice;
+    renderVoiceChoices(); renderVoiceSegments(); scheduleSave();
+  });
+  $('#voice-preview-sample').addEventListener('click', async () => {
+    const voice = state.voiceVoices.find(item => item.id === state.voiceId);
+    if (!voice || state.voiceGenerating) return;
+    const button = $('#voice-preview-sample'); button.disabled = true; state.voiceGenerating = true; renderVoiceSegments();
+    try {
+      el.videoPlayer.pause();
+      const response = await requestApi('/api/tts/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '你好，这是一段音色试听。', voiceId: voice.id, engine: state.voiceEngine }) });
+      previewAudioFile(new File([await response.blob()], '音色试听.mp3', { type: 'audio/mpeg' }));
+    } catch (error) { $('#voice-generation-status').textContent = error.message || '音色试听失败。'; }
+    finally { state.voiceGenerating = false; button.disabled = !state.voiceVoices.length; renderVoiceSegments(); }
+  });
+  $('#voice-apply-all').addEventListener('click', () => {
+    state.voiceSegments = state.voiceSegments.map(segment => ({ ...segment, voiceId: state.voiceId, engine: state.voiceEngine }));
+    renderVoiceSegments(); scheduleSave();
+    $('#voice-generation-status').textContent = '已将所选音色应用到全部文字；重新生成后音频会使用新音色。';
+  });
+  $('#voice-add-segment').addEventListener('click', addVoiceSegment);
+  $('#voice-timeline-toggle').addEventListener('click', () => setVoiceTimelineOpen(!state.voiceTimelineOpen));
+  $('#voice-timeline-hide').addEventListener('click', () => setVoiceTimelineOpen(false));
+  $('#voice-generate-all').addEventListener('click', () => { void generateAllVoiceSegments(); });
+  $('#voice-segment-list').addEventListener('input', event => {
+    const field = event.target.closest('[data-voice-text]');
+    if (!field) return;
+    const segment = getVoiceSegment(field.dataset.voiceText);
+    if (!segment) return;
+    state.selectedVoiceSegmentId = segment.id; segment.text = field.value.slice(0, 1200);
+    const generate = field.closest('[data-voice-card]')?.querySelector('[data-voice-generate]');
+    if (generate) generate.disabled = !segment.text.trim() || state.voiceGenerating || !state.voiceVoices.length;
+    const fresh = voiceSegmentIsCurrent(segment);
+    const status = field.closest('[data-voice-card]')?.querySelector('.voice-segment-status');
+    const preview = field.closest('[data-voice-card]')?.querySelector('[data-voice-preview]');
+    if (status && state.voiceSegmentFiles.has(segment.id)) {
+      status.textContent = fresh ? `${state.voiceVoices.find(voice => voice.id === segment.audioVoiceId)?.name || '已生成'} · ${timeText(segment.audioDurationSec)} · 已生成` : '文字已改动，请重新生成';
+      status.title = status.textContent; status.classList.toggle('is-ready', fresh);
+    }
+    if (preview) preview.disabled = !fresh;
+    renderVoiceTimeline(); scheduleSave();
+  });
+  $('#voice-segment-list').addEventListener('change', event => {
+    const textStart = event.target.closest('[data-voice-text-start]');
+    const audioStart = event.target.closest('[data-voice-audio-start]');
+    const field = textStart || audioStart;
+    if (!field) return;
+    const segment = getVoiceSegment(field.dataset.voiceTextStart || field.dataset.voiceAudioStart);
+    if (!segment) return;
+    const key = textStart ? 'textStartSec' : 'audioStartSec';
+    segment[key] = clamp(field.value, 0, Math.max(0, state.duration - (key === 'audioStartSec' ? segment.audioDurationSec : 0)));
+    field.value = segment[key].toFixed(1); renderVoiceTimeline(); scheduleSave();
+  });
+  $('#voice-segment-list').addEventListener('click', event => {
+    const generate = event.target.closest('[data-voice-generate]');
+    if (generate) { void generateVoiceSegmentById(generate.dataset.voiceGenerate); return; }
+    const preview = event.target.closest('[data-voice-preview]');
+    if (preview) { previewVoiceSegment(preview.dataset.voicePreview); return; }
+    const remove = event.target.closest('[data-voice-delete]');
+    if (remove) {
+      const id = remove.dataset.voiceDelete;
+      const player = state.voicePreviewPlayers.get(id);
+      if (player) { player.audio.pause(); player.audio.removeAttribute('src'); player.audio.load(); URL.revokeObjectURL(player.url); state.voicePreviewPlayers.delete(id); }
+      state.voiceSegmentFiles.delete(id); state.voiceSegments = state.voiceSegments.filter(segment => segment.id !== id);
+      void deleteProjectAsset(state.projectId, 'voice-segment', id).catch(() => {});
+      state.selectedVoiceSegmentId = state.voiceSegments[0]?.id || '';
+      renderVoiceSegments(); scheduleSave(); return;
+    }
+    const card = event.target.closest('[data-voice-card]');
+    if (card) { state.selectedVoiceSegmentId = card.dataset.voiceCard; renderVoiceSegments(); }
+  });
+  el.voiceTimeline.addEventListener('pointerdown', beginVoiceTrackDrag);
+  el.voiceTimeline.addEventListener('click', event => {
+    const clip = event.target.closest('[data-voice-track-clip]');
+    if (clip) { state.selectedVoiceSegmentId = clip.dataset.voiceTrackClip; renderVoiceSegments(); }
+  });
+  window.addEventListener('pointermove', moveVoiceTrackDrag);
+  window.addEventListener('pointerup', finishVoiceTrackDrag);
+  window.addEventListener('pointercancel', finishVoiceTrackDrag);
   $('#project-reset').addEventListener('click', () => $('#reset-project-dialog').showModal());
   $('#reset-project-confirm').addEventListener('click', () => {
     $('#reset-project-dialog').close();
@@ -4608,9 +5059,11 @@ function registerEvents() {
   $('#play-from-start').addEventListener('click', playFromBeginning);
   el.videoPlayer.addEventListener('play', () => {
     state.outputPlaying = true; setOutputPlaying(true);
+    syncVoiceTrackPlayback();
     if (state.clickRecording) { renderClickEffect(); updateActions(); }
   });
   el.videoPlayer.addEventListener('pause', () => {
+    syncVoiceTrackPlayback();
     if (state.previewMode === 'main' && !state.activeFreezePlayback) state.outputPlaying = false;
     if (!state.outputPlaying) setOutputPlaying(false);
     if (state.clickRecording) { renderClickEffect(); updateActions(); }
@@ -4671,12 +5124,14 @@ function registerEvents() {
     updateClipTimelinePlayhead();
     $('#trim-split').disabled = !state.trimRanges.some(range => state.currentTime > range.startSec + .1 && state.currentTime < range.endSec - .1);
     renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility(); const active = activeStepAt(); $$('.timeline-segment').forEach(segment => segment.classList.toggle('active', segment.dataset.stepId === active?.id));
+    renderVoicePlayheads(); syncVoiceTrackPlayback();
   });
   el.videoPlayer.addEventListener('seeked', () => {
     state.currentTime = el.videoPlayer.currentTime || 0;
     if (!state.activeFreezePlayback && state.previewMode === 'main' && !isPreviewFreezeSeek(state.currentTime)) state.previewTime = introDuration() + mainOutputAtSource(state.currentTime);
     updateTransportReadout();
     renderVideoTrim(); updateClipTimelinePlayhead(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility();
+    renderVoicePlayheads(); syncVoiceTrackPlayback();
   });
   el.stage.addEventListener('click', captureClickPoint, true);
   el.effectTwoApply.addEventListener('click', applyEffectTwo);
@@ -4901,12 +5356,13 @@ function registerEvents() {
       const result = await requestApi('/api/session-key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(config) });
       $('#api-key-input').value = '';
       applyAIStatus({ aiConfigured: result.configured, ...result });
-      $('#api-feedback').textContent = '配置已保存在本机服务内存中；首次解析时验证模型连通性。';
+      $('#api-feedback').textContent = '配置已保存在本机服务内存中；可用于视频解析和百炼在线配音。';
+      void loadVoiceOptions();
       setTimeout(() => $('#api-dialog').close(), 700);
     } catch (error) { $('#api-feedback').textContent = error.message; }
   });
   $('#api-close').addEventListener('click', () => $('#api-dialog').close());
-  $('#api-clear').addEventListener('click', async () => { try { const result = await requestApi('/api/session-key', { method: 'DELETE' }); $('#api-key-input').value = ''; applyAIStatus({ aiConfigured: result.configured, ...result }); $('#api-feedback').textContent = '已清除本次会话设置。'; } catch (error) { $('#api-feedback').textContent = error.message; } });
+  $('#api-clear').addEventListener('click', async () => { try { const result = await requestApi('/api/session-key', { method: 'DELETE' }); $('#api-key-input').value = ''; applyAIStatus({ aiConfigured: result.configured, ...result }); $('#api-feedback').textContent = '已清除本次会话设置。'; void loadVoiceOptions(); } catch (error) { $('#api-feedback').textContent = error.message; } });
 }
 
 function setAccent(color) { state.cardAccent = color; $('#card-accent').value = color; renderCardGallery(); renderOverlay(); renderAnnotations(); scheduleSave(); }
@@ -4931,9 +5387,11 @@ async function initStudio() {
   registerEvents();
   if (savedProject) {
     loadProject(savedProject);
+    void loadVoiceOptions();
     await restoreProjectAssets(state.projectId, savedProject).catch(() => toast('项目进度已恢复，但部分配音或图片素材未能恢复。', 'warn'));
   } else {
     void loadDefaultStillImages();
+    void loadVoiceOptions();
     scheduleSave();
   }
   renderProjectLibrary();
