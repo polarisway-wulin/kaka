@@ -407,13 +407,14 @@ function queueProjectSnapshotSave(project = snapshot(), projectId = state.projec
   if (!projectId) return Promise.resolve();
   updateProjectIndexEntry(projectId, project);
   try { localStorage.setItem(ACTIVE_PROJECT_KEY, projectId); } catch {}
+  let localPersisted = false;
+  try { localStorage.setItem(`${PROJECT_SNAPSHOT_PREFIX}${projectId}`, JSON.stringify(project)); localPersisted = true; }
+  catch { /* IndexedDB can hold snapshots larger than localStorage. */ }
   const record = { id: projectId, title: String(project.title || '未命名教程'), updatedAt: Date.now(), project };
   state.projectSaveQueue = state.projectSaveQueue.catch(() => {}).then(async () => {
-    let persisted = false;
-    try { await putProjectRecord(record); persisted = true; } catch {}
-    try { localStorage.setItem(`${PROJECT_SNAPSHOT_PREFIX}${projectId}`, JSON.stringify(project)); persisted = true; }
-    catch { /* IndexedDB can hold snapshots larger than localStorage. */ }
-    if (!persisted) throw new Error('项目进度无法写入本机存储。');
+    let databasePersisted = false;
+    try { await putProjectRecord(record); databasePersisted = true; } catch {}
+    if (!databasePersisted && !localPersisted) throw new Error('项目进度无法写入本机存储。');
     return true;
   }).catch(() => { toast('项目进度保存失败，请检查本机浏览器存储空间。', 'error'); return false; });
   return state.projectSaveQueue;
@@ -571,7 +572,7 @@ function renderProjectLibrary() {
   $('#project-library-list').innerHTML = projects.map(project => `
     <div class="project-library-row" data-library-project="${esc(project.id)}">
       <div class="project-library-copy"><strong>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
-      <button class="tiny-text-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开'}</button>
+      <button class="secondary-button project-open-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button>
       <button class="danger-text-button" type="button" data-project-delete="${esc(project.id)}" title="删除前先切换到其他项目" ${projects.length <= 1 || project.id === state.projectId ? 'disabled' : ''}>删除</button>
     </div>`).join('');
 }
@@ -581,24 +582,21 @@ async function switchProject(projectId) {
   const project = await getProjectSnapshot(projectId);
   if (!project) return toast('这个项目的本机保存数据无法读取。', 'error');
   clearTimeout(saveTimer);
-  if (!await queueProjectSnapshotSave(snapshot(), state.projectId)) return;
-  await state.projectSaveQueue.catch(() => {});
-  await persistProjectAssets(state.projectId).catch(() => toast('项目进度已保存，但部分素材无法写入本机缓存。', 'warn'));
+  void queueProjectSnapshotSave(snapshot(), state.projectId);
+  void persistProjectAssets(state.projectId).catch(() => toast('项目进度已保存，但部分素材无法写入本机缓存。', 'warn'));
   state.projectId = projectId;
   try { localStorage.setItem(ACTIVE_PROJECT_KEY, projectId); } catch {}
   $('#project-manager-dialog').close();
   loadProject(project, { showRestore: true });
-  await restoreProjectAssets(projectId, project).catch(() => toast('项目设置已恢复，但部分配音或图片素材恢复失败。', 'warn'));
-  await state.projectSaveQueue.catch(() => {});
+  void restoreProjectAssets(projectId, project).catch(() => toast('项目设置已恢复，但部分配音或图片素材恢复失败。', 'warn'));
   renderProjectLibrary();
   toast(`已切换到项目“${project.title || '未命名教程'}”。`);
 }
 
 async function createProject() {
   clearTimeout(saveTimer);
-  if (!await queueProjectSnapshotSave(snapshot(), state.projectId)) return;
-  await state.projectSaveQueue.catch(() => {});
-  await persistProjectAssets(state.projectId).catch(() => toast('原项目进度已保存，但部分素材无法写入本机缓存。', 'warn'));
+  void queueProjectSnapshotSave(snapshot(), state.projectId);
+  void persistProjectAssets(state.projectId).catch(() => toast('原项目进度已保存，但部分素材无法写入本机缓存。', 'warn'));
   const id = uid();
   const title = `新项目 ${new Date().toLocaleString()}`;
   const projects = readProjectIndex();
@@ -609,7 +607,7 @@ async function createProject() {
   $('#project-manager-dialog').close();
   resetProject({ silent: true });
   state.title = title; state.titleManuallyEdited = true; el.projectTitle.value = title;
-  renderAll(); await queueProjectSnapshotSave(snapshot(), id); renderProjectLibrary();
+  renderAll(); void queueProjectSnapshotSave(snapshot(), id); renderProjectLibrary();
   toast('已新建本机项目；导入视频后即可开始剪辑。');
 }
 
@@ -627,11 +625,14 @@ async function deleteProject(projectId) {
 
 async function restoreProjectAssets(projectId, project) {
   if (!projectId) return;
+  const revision = state.videoRestoreRevision;
+  const isCurrentProject = () => state.projectId === projectId && state.videoRestoreRevision === revision;
   const [introAsset, outroAsset, voiceAsset] = await Promise.all([
     readProjectAsset(projectId, 'still', 'intro'),
     readProjectAsset(projectId, 'still', 'outro'),
     readProjectAsset(projectId, 'global-audio', ''),
   ]);
+  if (!isCurrentProject()) return;
   for (const [mode, asset] of [['intro', introAsset], ['outro', outroAsset]]) {
     const still = mode === 'intro' ? state.intro : state.outro;
     if (asset?.file && still.name) {
@@ -644,6 +645,7 @@ async function restoreProjectAssets(projectId, project) {
   state.stepAudioNames = new Map(Object.entries(project.stepAudioNames || {}));
   for (const step of state.steps) {
     const asset = await readProjectAsset(projectId, 'step-audio', step.id);
+    if (!isCurrentProject()) return;
     if (asset?.file) { state.stepAudioFiles.set(step.id, asset.file); state.stepAudioNames.set(step.id, asset.name || asset.file.name); }
   }
   state.globalAudioFile = voiceAsset?.file || null;
