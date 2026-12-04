@@ -358,7 +358,11 @@ function withTimeout(promise, milliseconds, message) {
 function readProjectIndex() {
   try {
     const value = JSON.parse(localStorage.getItem(PROJECT_INDEX_KEY) || '[]');
-    return Array.isArray(value) ? value.filter(item => item?.id).map(item => ({ id: String(item.id), title: String(item.title || '未命名教程'), updatedAt: Number(item.updatedAt) || 0 })) : [];
+    return Array.isArray(value) ? value.filter(item => item?.id).map(item => ({
+      id: String(item.id), title: String(item.title || '未命名教程'), updatedAt: Number(item.updatedAt) || 0,
+      videoName: String(item.videoName || ''), duration: Number(item.duration) || 0, size: Number(item.size) || 0,
+      cover: typeof item.cover === 'string' ? item.cover : '', coverClipId: String(item.coverClipId || ''),
+    })) : [];
   } catch { return []; }
 }
 
@@ -397,9 +401,24 @@ async function initializeProjectLibrary() {
 function updateProjectIndexEntry(projectId, project = snapshot()) {
   const projects = readProjectIndex();
   const index = projects.findIndex(item => item.id === projectId);
-  const entry = { id: projectId, title: String(project.title || '未命名教程'), updatedAt: Date.now() };
+  const firstClipId = String(project.videoClips?.[0]?.id || '');
+  const previous = projects[index];
+  const entry = {
+    id: projectId, title: String(project.title || '未命名教程'), updatedAt: Date.now(),
+    videoName: String(project.videoName || ''), duration: Number(project.duration) || 0,
+    size: (project.videoClips || []).reduce((sum, clip) => sum + (Number(clip.size) || 0), 0),
+    cover: previous?.coverClipId === firstClipId ? previous.cover : '', coverClipId: firstClipId,
+  };
   if (index >= 0) projects[index] = entry;
   else projects.push(entry);
+  writeProjectIndex(projects);
+}
+
+function saveProjectCover(projectId, clipId, cover) {
+  const projects = readProjectIndex();
+  const project = projects.find(item => item.id === projectId);
+  if (!project || project.coverClipId !== clipId) return;
+  project.cover = cover;
   writeProjectIndex(projects);
 }
 
@@ -567,14 +586,94 @@ async function deleteProjectAssetsAndClips(projectId, projectClips = []) {
   });
 }
 
+let projectLibraryRenderRevision = 0;
+
+async function captureProjectVideoCover(file) {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.muted = true; video.playsInline = true; video.preload = 'auto'; video.src = url;
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('读取视频首帧超时。')), 8000);
+      const finish = error => { clearTimeout(timer); video.removeEventListener('loadeddata', onReady); video.removeEventListener('error', onError); error ? reject(error) : resolve(); };
+      const onReady = () => finish();
+      const onError = () => finish(new Error('无法读取视频首帧。'));
+      video.addEventListener('loadeddata', onReady, { once: true });
+      video.addEventListener('error', onError, { once: true });
+      video.load();
+    });
+    if (!video.videoWidth || !video.videoHeight) return '';
+    const canvas = document.createElement('canvas');
+    canvas.width = 480; canvas.height = 270;
+    const context = canvas.getContext('2d');
+    if (!context) return '';
+    context.fillStyle = '#1e2028'; context.fillRect(0, 0, canvas.width, canvas.height);
+    const scale = Math.min(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
+    const width = video.videoWidth * scale, height = video.videoHeight * scale;
+    context.drawImage(video, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+    return canvas.toDataURL('image/jpeg', .76);
+  } finally {
+    video.removeAttribute('src'); video.load(); URL.revokeObjectURL(url);
+  }
+}
+
+async function hydrateProjectCard(card, project, revision) {
+  const saved = await getProjectSnapshot(project.id);
+  if (revision !== projectLibraryRenderRevision || !card.isConnected) return;
+  if (saved) {
+    card.querySelector('[data-project-title]').textContent = `${saved.title || project.title || '未命名教程'}${project.id === state.projectId ? ' · 当前' : ''}`;
+    const clips = Array.isArray(saved.videoClips) ? saved.videoClips : [];
+    const size = clips.reduce((sum, clip) => sum + (Number(clip.size) || 0), 0) || project.size;
+    const duration = Number(saved.duration) || project.duration;
+    card.querySelector('[data-project-meta]').textContent = clips.length
+      ? `${(size / 1048576).toFixed(1)} MB  ·  ${timeText(duration)}  ·  ${clips.length} 段视频`
+      : '尚未导入视频';
+    const firstClip = clips[0];
+    if (firstClip?.id && !project.cover) {
+      try {
+        const [cached] = await readCachedVideoClips([firstClip]);
+        if (!cached?.file || revision !== projectLibraryRenderRevision || !card.isConnected) return;
+        const cover = await captureProjectVideoCover(cached.file);
+        if (!cover || revision !== projectLibraryRenderRevision || !card.isConnected) return;
+        card.querySelector('[data-project-cover]').src = cover;
+        card.querySelector('[data-project-cover]').hidden = false;
+        card.querySelector('.project-cover-placeholder').hidden = true;
+        saveProjectCover(project.id, firstClip.id, cover);
+      } catch { /* If the local video cache is unavailable, keep the card placeholder visible. */ }
+    }
+  }
+}
+
 function renderProjectLibrary() {
+  const revision = ++projectLibraryRenderRevision;
   const projects = readProjectIndex().sort((a, b) => b.updatedAt - a.updatedAt);
-  $('#project-library-list').innerHTML = projects.map(project => `
-    <div class="project-library-row" data-library-project="${esc(project.id)}">
-      <div class="project-library-copy"><strong>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
-      <button class="secondary-button project-open-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button>
-      <button class="danger-text-button" type="button" data-project-delete="${esc(project.id)}" title="删除前先切换到其他项目" ${projects.length <= 1 || project.id === state.projectId ? 'disabled' : ''}>删除</button>
-    </div>`).join('');
+  const list = $('#project-library-list');
+  list.innerHTML = projects.map(project => `
+    <article class="project-library-card" data-library-project="${esc(project.id)}">
+      <div class="project-cover-wrap">
+        <img data-project-cover alt="" ${project.cover ? `src="${esc(project.cover)}"` : 'hidden'}>
+        <div class="project-cover-placeholder" ${project.cover ? 'hidden' : ''}><span class="project-cover-play" aria-hidden="true">▶</span><small>${project.videoName ? '正在读取封面' : '尚未导入视频'}</small></div>
+        ${project.duration ? `<span class="project-cover-duration">${timeText(project.duration)}</span>` : ''}
+      </div>
+      <div class="project-library-copy"><strong data-project-title>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><small data-project-meta>${project.size && project.duration ? `${(project.size / 1048576).toFixed(1)} MB  ·  ${timeText(project.duration)}` : project.videoName ? '正在读取视频信息' : '尚未导入视频'}</small><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
+      <div class="project-card-actions"><button class="secondary-button project-open-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button><button class="danger-text-button project-delete-button" type="button" data-project-delete="${esc(project.id)}" title="删除前先切换到其他项目" ${projects.length <= 1 || project.id === state.projectId ? 'disabled' : ''}>删除</button></div>
+    </article>`).join('');
+
+  const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      observer.unobserve(entry.target);
+      const project = projects.find(item => item.id === entry.target.dataset.libraryProject);
+      if (project) void hydrateProjectCard(entry.target, project, revision);
+    }
+  }, { root: list, rootMargin: '120px' }) : null;
+  for (const card of list.querySelectorAll('[data-library-project]')) {
+    if (observer) observer.observe(card);
+    else {
+      const project = projects.find(item => item.id === card.dataset.libraryProject);
+      if (project) void hydrateProjectCard(card, project, revision);
+    }
+  }
 }
 
 async function switchProject(projectId) {
