@@ -2886,7 +2886,7 @@ function applyEffectThree() {
   if (!state.effectThree.enabled && !state.effectTwo.enabled && !state.persistentHand.enabled) state.effectPointMode = false;
   renderClickPointList(); renderClickEffect(); updateActions(); scheduleSave();
   const count = allClickPoints().filter(point => point.maskRegion).length;
-  toast(state.effectThree.enabled ? `效果三已开启${count ? `，${count} 个点击点已有清晰区域` : ''}。` : '效果三已关闭；点击标记保留。');
+  toast(state.effectThree.enabled ? `遮罩手势已开启${count ? `，${count} 个点击点已有清晰区域` : ''}。` : '遮罩手势已关闭；点击标记保留。');
 }
 
 function captureClickPoint(event) {
