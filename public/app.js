@@ -297,18 +297,41 @@ let videoCacheRevision = 0;
 
 function openVideoCacheDb() {
   if (!('indexedDB' in window)) return Promise.reject(new Error('浏览器不支持本地视频缓存。'));
-  if (!videoCacheDbPromise) videoCacheDbPromise = new Promise((resolve, reject) => {
+  if (!videoCacheDbPromise) {
+    const pending = new Promise((resolve, reject) => {
     const request = indexedDB.open(VIDEO_CACHE_DB_NAME, 3);
+    let wasBlocked = false;
+    const openWatchdog = setTimeout(() => {
+      wasBlocked = true;
+      reject(new Error('打开本机素材库超时；可以关闭其他制作台页面后重试。'));
+    }, 4000);
     request.onupgradeneeded = () => {
       if (!request.result.objectStoreNames.contains(VIDEO_CACHE_STORE)) request.result.createObjectStore(VIDEO_CACHE_STORE, { keyPath: 'id' });
       if (!request.result.objectStoreNames.contains(STILL_IMAGE_CACHE_STORE)) request.result.createObjectStore(STILL_IMAGE_CACHE_STORE, { keyPath: 'mode' });
       if (!request.result.objectStoreNames.contains(PROJECT_STORE)) request.result.createObjectStore(PROJECT_STORE, { keyPath: 'id' });
       if (!request.result.objectStoreNames.contains(PROJECT_ASSET_STORE)) request.result.createObjectStore(PROJECT_ASSET_STORE, { keyPath: 'key' });
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error('无法打开本地视频缓存。'));
-  });
+    request.onblocked = () => { clearTimeout(openWatchdog); wasBlocked = true; reject(new Error('本机素材库正被另一个制作台页面占用，请关闭其他制作台标签页后重试。')); };
+    request.onsuccess = () => {
+      clearTimeout(openWatchdog);
+      if (wasBlocked) { request.result.close(); return; }
+      request.result.onversionchange = () => request.result.close();
+      resolve(request.result);
+    };
+    request.onerror = () => { clearTimeout(openWatchdog); reject(request.error || new Error('无法打开本地视频缓存。')); };
+    });
+    videoCacheDbPromise = pending;
+    pending.catch(() => { if (videoCacheDbPromise === pending) videoCacheDbPromise = null; });
+  }
   return videoCacheDbPromise;
+}
+
+function withTimeout(promise, milliseconds, message) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), milliseconds); }),
+  ]).finally(() => clearTimeout(timer));
 }
 
 function readProjectIndex() {
@@ -326,6 +349,7 @@ function writeProjectIndex(projects) {
 async function initializeProjectLibrary() {
   let projects = readProjectIndex();
   let activeId = '';
+  let migrationRecord = null;
   try { activeId = localStorage.getItem(ACTIVE_PROJECT_KEY) || ''; } catch {}
   if (!projects.length) {
     let legacy = null;
@@ -334,13 +358,14 @@ async function initializeProjectLibrary() {
     projects = [{ id: activeId, title: String(legacy?.title || '未命名教程'), updatedAt: Date.now() }];
     if (legacy) {
       try { localStorage.setItem(`${PROJECT_SNAPSHOT_PREFIX}${activeId}`, JSON.stringify(legacy)); } catch {}
-      await putProjectRecord({ id: activeId, title: projects[0].title, updatedAt: projects[0].updatedAt, project: legacy }).catch(() => {});
+      migrationRecord = { id: activeId, title: projects[0].title, updatedAt: projects[0].updatedAt, project: legacy };
     }
     writeProjectIndex(projects);
   }
   if (!projects.some(item => item.id === activeId)) activeId = projects[0].id;
   state.projectId = activeId;
   try { localStorage.setItem(ACTIVE_PROJECT_KEY, activeId); } catch {}
+  if (migrationRecord) void withTimeout(putProjectRecord(migrationRecord), 5000, '迁移本机项目超时。').catch(() => {});
   let project = await getProjectSnapshot(activeId);
   if (!project && projects.length === 1) {
     try { project = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch {}
@@ -374,12 +399,12 @@ function queueProjectSnapshotSave(project = snapshot(), projectId = state.projec
 }
 
 async function getProjectSnapshot(projectId) {
-  const record = await readProjectRecord(projectId).catch(() => null);
-  if (record?.project) return record.project;
   try {
     const local = JSON.parse(localStorage.getItem(`${PROJECT_SNAPSHOT_PREFIX}${projectId}`) || 'null');
     if (local) return local;
   } catch {}
+  const record = await withTimeout(readProjectRecord(projectId), 5000, '读取本机项目超时。').catch(() => null);
+  if (record?.project) return record.project;
   return null;
 }
 
@@ -715,16 +740,16 @@ async function restoreDefaultImagesForProject() {
 }
 
 async function restoreCachedVideoClips(expectedIds, revision) {
-  if (!expectedIds.length) return;
+  if (!expectedIds.length) { document.documentElement.classList.remove('restoring-video'); return; }
   try {
-    const cachedClips = await readCachedVideoClips(state.videoClips);
+    const cachedClips = await withTimeout(readCachedVideoClips(state.videoClips), 20000, '读取本机视频缓存超时。');
     if (revision !== state.videoRestoreRevision || expectedIds.join('|') !== state.videoClips.map(clip => clip.id).join('|')) return;
     if (cachedClips.some(clip => !clip.file)) {
       document.documentElement.classList.remove('restoring-video');
       toast('此视频尚无本机恢复副本，请点击“重新选择片段”选择一次源视频。', 'warn');
       return;
     }
-    await writeVideoCache(cachedClips, state.projectId).catch(() => {});
+    await withTimeout(writeVideoCache(cachedClips, state.projectId), 20000, '整理本机视频缓存超时。').catch(() => {});
     if (revision !== state.videoRestoreRevision || expectedIds.join('|') !== state.videoClips.map(clip => clip.id).join('|')) return;
     el.stageLoading.hidden = false;
     $('#processing-detail').textContent = '正在从本机恢复导入的视频';
@@ -867,10 +892,26 @@ function setVideo(file, options = {}) {
   const totalSize = clips.reduce((sum, clip) => sum + Number(clip.size || 0), 0);
   el.videoMeta.innerHTML = `<span>${clips.length > 1 ? `${clips.length} 段视频` : esc(clips[0].name)}</span><span>${(totalSize / 1048576).toFixed(1)} MB</span>`;
   renderVideoClipList();
+  let restoreWatchdog;
+  if (document.documentElement.classList.contains('restoring-video')) {
+    const restoreUrl = state.videoUrl;
+    restoreWatchdog = setTimeout(() => {
+      if (state.videoUrl !== restoreUrl || !document.documentElement.classList.contains('restoring-video')) return;
+      document.documentElement.classList.remove('restoring-video');
+      el.stageLoading.hidden = true;
+      toast('本机视频载入时间过长，请在左侧重新选择视频。', 'warn');
+    }, 15000);
+  }
   el.videoPlayer.onerror = () => {
-    if (el.videoPlayer.src === state.videoUrl) toast(`无法读取视频信息：${clips[0]?.name || file.name}`, 'error');
+    if (el.videoPlayer.src === state.videoUrl) {
+      clearTimeout(restoreWatchdog);
+      document.documentElement.classList.remove('restoring-video');
+      el.stageLoading.hidden = true;
+      toast(`无法读取视频信息：${clips[0]?.name || file.name}`, 'error');
+    }
   };
   el.videoPlayer.onloadedmetadata = () => {
+    clearTimeout(restoreWatchdog);
     state.duration = el.videoPlayer.duration || 0;
     let clipOffset = 0;
     state.videoClips = state.videoClips.map((clip, index) => {
@@ -4804,7 +4845,10 @@ function showStudio() {
   }
   if (!studioInitialized) {
     studioInitialized = true;
-    void initStudio().catch(error => toast(error.message || '本机项目初始化失败。', 'error'));
+    void initStudio().catch(error => {
+      document.documentElement.classList.remove('restoring-video');
+      toast(error.message || '本机项目初始化失败。', 'error');
+    });
   }
 }
 

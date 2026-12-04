@@ -11,13 +11,6 @@
     <script src="./runtime-config.js"></script>
     <script>
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
-      try {
-        const activeId = localStorage.getItem('multikee-tutorial-studio-active-project-v1');
-        const project = activeId
-          ? JSON.parse(localStorage.getItem(`multikee-tutorial-studio-project-v1:${activeId}`) || 'null')
-          : JSON.parse(localStorage.getItem('multikee-tutorial-studio-project-v1') || 'null');
-        if (!window.APP_CONFIG?.requireAccessCode && (project?.videoName || project?.videoClips?.length)) document.documentElement.classList.add('restoring-video');
-      } catch {}
     </script>
     <title>多客视频制作台</title>
     <link rel="stylesheet" href="./app.css?v=78">
@@ -611,6 +604,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=140"></script>
+    <script type="module" src="./app.js?v=141"></script>
   </body>
 </html>
