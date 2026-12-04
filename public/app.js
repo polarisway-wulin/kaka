@@ -3,6 +3,9 @@ import { stepOverlayMarkup, clickEffectMarkup } from './overlay-template.js';
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const STORAGE_KEY = 'multikee-tutorial-studio-project-v1';
+const PROJECT_INDEX_KEY = 'multikee-tutorial-studio-project-index-v1';
+const ACTIVE_PROJECT_KEY = 'multikee-tutorial-studio-active-project-v1';
+const PROJECT_SNAPSHOT_PREFIX = 'multikee-tutorial-studio-project-v1:';
 const TYPOGRAPHY_KEY = 'multikee-tutorial-studio-typography-v1';
 const MASK_RADIUS_DEFAULT_KEY = 'multikee-tutorial-studio-mask-radius-default-v1';
 const CARD_WIDTH_DEFAULT_KEY = 'multikee-tutorial-studio-card-width-default-v1';
@@ -14,6 +17,8 @@ const ACCESS_TOKEN_KEY = 'kaka-access-token-v1';
 const VIDEO_CACHE_DB_NAME = 'multikee-tutorial-video-cache-v1';
 const VIDEO_CACHE_STORE = 'clips';
 const STILL_IMAGE_CACHE_STORE = 'still-images';
+const PROJECT_STORE = 'projects';
+const PROJECT_ASSET_STORE = 'project-assets';
 const VIDEO_TEXT_STYLE_DEFAULT_KEY = 'multikee-tutorial-studio-video-text-style-default-v1';
 const STILL_IMAGE_DEFAULTS_KEY = 'multikee-tutorial-still-image-defaults-v1';
 const API_BASE_URL = String(window.APP_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
@@ -96,6 +101,7 @@ function readStillImageApplyDefaults() {
 }
 
 const state = {
+  projectId: '', projectSwitchRevision: 0, projectSaveQueue: Promise.resolve(),
   title: '未命名教程', titleManuallyEdited: false, videoFile: null, videoUrl: '', videoName: '', duration: 0, trimStartSec: 0, trimEndSec: 0, trimRanges: [], selectedTrimRangeId: '', width: 0, height: 0,
   videoClips: [], clipReorderId: '', videoRestoreRevision: 0, clipTimelineThumbnails: [], clipThumbnailRevision: 0, clipTimelineDrag: null,
   introTextStyleDefault: { ...DEFAULT_INTRO_TEXT_STYLE },
@@ -107,7 +113,7 @@ const state = {
   typographyDefaults: readTypographyDefaults(), timelineDrag: null, cardDrag: null, clickPointDrag: null, maskDrawing: null, maskDrawMode: false, maskDrawTargetId: '', effectThreePendingAddId: '', suppressStageClick: false, clickRecordingPausedForMask: false, selectedClickPointId: '', clickPointPreviewId: '', clickRecording: false, exportDirectoryHandle: null, exportXhr: null, exportJobId: '', exportCancelRequested: false,
   speedSegments: [], freezeFrames: [], freezeTimer: null, activeFreezePlayback: null, previewFreezeSeek: null, playedFreezeIds: new Set(), lastPlaybackSourceTime: 0, markerReorderId: '', effectOne: { enabled: false, handScale: 1.5, rippleColor: '#87c7f0', rippleOpacity: 78 }, effectTwo: { enabled: false, handScale: 2.25 }, persistentHand: { enabled: false }, maskRadiusDefault: readMaskRadiusDefault(), maskOpacityDefault: readMaskOpacityDefault(), effectThree: { enabled: false, maskOpacity: readMaskOpacityDefault(), shape: 'rectangle', maskRadius: readMaskRadiusDefault() }, effectPointMode: false, clickEffectRenderTime: 0,
   keepSourceAudio: true, sessionApiKey: false, aiProvider: 'qwen', aiModel: 'qwen3-vl-plus', workspaceId: '',
-  stepAudioFiles: new Map(), globalAudioFile: null, selectedAnnotationId: '', targetDrag: null,
+  stepAudioFiles: new Map(), stepAudioNames: new Map(), globalAudioFile: null, globalAudioName: '', selectedAnnotationId: '', targetDrag: null,
 };
 
 const el = {
@@ -292,10 +298,12 @@ let videoCacheRevision = 0;
 function openVideoCacheDb() {
   if (!('indexedDB' in window)) return Promise.reject(new Error('浏览器不支持本地视频缓存。'));
   if (!videoCacheDbPromise) videoCacheDbPromise = new Promise((resolve, reject) => {
-    const request = indexedDB.open(VIDEO_CACHE_DB_NAME, 2);
+    const request = indexedDB.open(VIDEO_CACHE_DB_NAME, 3);
     request.onupgradeneeded = () => {
       if (!request.result.objectStoreNames.contains(VIDEO_CACHE_STORE)) request.result.createObjectStore(VIDEO_CACHE_STORE, { keyPath: 'id' });
       if (!request.result.objectStoreNames.contains(STILL_IMAGE_CACHE_STORE)) request.result.createObjectStore(STILL_IMAGE_CACHE_STORE, { keyPath: 'mode' });
+      if (!request.result.objectStoreNames.contains(PROJECT_STORE)) request.result.createObjectStore(PROJECT_STORE, { keyPath: 'id' });
+      if (!request.result.objectStoreNames.contains(PROJECT_ASSET_STORE)) request.result.createObjectStore(PROJECT_ASSET_STORE, { keyPath: 'key' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error('无法打开本地视频缓存。'));
@@ -303,13 +311,85 @@ function openVideoCacheDb() {
   return videoCacheDbPromise;
 }
 
-async function writeVideoCache(clips) {
+function readProjectIndex() {
+  try {
+    const value = JSON.parse(localStorage.getItem(PROJECT_INDEX_KEY) || '[]');
+    return Array.isArray(value) ? value.filter(item => item?.id).map(item => ({ id: String(item.id), title: String(item.title || '未命名教程'), updatedAt: Number(item.updatedAt) || 0 })) : [];
+  } catch { return []; }
+}
+
+function writeProjectIndex(projects) {
+  try { localStorage.setItem(PROJECT_INDEX_KEY, JSON.stringify(projects)); return true; }
+  catch { toast('本机项目列表无法保存，请检查浏览器可用空间。', 'error'); return false; }
+}
+
+async function initializeProjectLibrary() {
+  let projects = readProjectIndex();
+  let activeId = '';
+  try { activeId = localStorage.getItem(ACTIVE_PROJECT_KEY) || ''; } catch {}
+  if (!projects.length) {
+    let legacy = null;
+    try { legacy = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch {}
+    activeId = uid();
+    projects = [{ id: activeId, title: String(legacy?.title || '未命名教程'), updatedAt: Date.now() }];
+    if (legacy) {
+      try { localStorage.setItem(`${PROJECT_SNAPSHOT_PREFIX}${activeId}`, JSON.stringify(legacy)); } catch {}
+      await putProjectRecord({ id: activeId, title: projects[0].title, updatedAt: projects[0].updatedAt, project: legacy }).catch(() => {});
+    }
+    writeProjectIndex(projects);
+  }
+  if (!projects.some(item => item.id === activeId)) activeId = projects[0].id;
+  state.projectId = activeId;
+  try { localStorage.setItem(ACTIVE_PROJECT_KEY, activeId); } catch {}
+  let project = await getProjectSnapshot(activeId);
+  if (!project && projects.length === 1) {
+    try { project = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch {}
+  }
+  return project;
+}
+
+function updateProjectIndexEntry(projectId, project = snapshot()) {
+  const projects = readProjectIndex();
+  const index = projects.findIndex(item => item.id === projectId);
+  const entry = { id: projectId, title: String(project.title || '未命名教程'), updatedAt: Date.now() };
+  if (index >= 0) projects[index] = entry;
+  else projects.push(entry);
+  writeProjectIndex(projects);
+}
+
+function queueProjectSnapshotSave(project = snapshot(), projectId = state.projectId) {
+  if (!projectId) return Promise.resolve();
+  updateProjectIndexEntry(projectId, project);
+  try { localStorage.setItem(ACTIVE_PROJECT_KEY, projectId); } catch {}
+  const record = { id: projectId, title: String(project.title || '未命名教程'), updatedAt: Date.now(), project };
+  state.projectSaveQueue = state.projectSaveQueue.catch(() => {}).then(async () => {
+    let persisted = false;
+    try { await putProjectRecord(record); persisted = true; } catch {}
+    try { localStorage.setItem(`${PROJECT_SNAPSHOT_PREFIX}${projectId}`, JSON.stringify(project)); persisted = true; }
+    catch { /* IndexedDB can hold snapshots larger than localStorage. */ }
+    if (!persisted) throw new Error('项目进度无法写入本机存储。');
+    return true;
+  }).catch(() => { toast('项目进度保存失败，请检查本机浏览器存储空间。', 'error'); return false; });
+  return state.projectSaveQueue;
+}
+
+async function getProjectSnapshot(projectId) {
+  const record = await readProjectRecord(projectId).catch(() => null);
+  if (record?.project) return record.project;
+  try {
+    const local = JSON.parse(localStorage.getItem(`${PROJECT_SNAPSHOT_PREFIX}${projectId}`) || 'null');
+    if (local) return local;
+  } catch {}
+  return null;
+}
+
+async function writeVideoCache(clips, projectId = state.projectId) {
   const revision = ++videoCacheRevision;
   const db = await openVideoCacheDb();
   await new Promise((resolve, reject) => {
     const transaction = db.transaction(VIDEO_CACHE_STORE, 'readwrite');
     const store = transaction.objectStore(VIDEO_CACHE_STORE);
-    for (const clip of clips) if (clip.file) store.put({ id: clip.id, file: clip.file });
+    for (const clip of clips) if (clip.file) store.put({ id: clip.id, projectId, file: clip.file });
     transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error || new Error('无法暂存本地视频。'));
     transaction.onabort = () => reject(transaction.error || new Error('本地视频暂存已中断。'));
@@ -318,17 +398,218 @@ async function writeVideoCache(clips) {
   const keep = new Set(clips.map(clip => clip.id));
   await new Promise((resolve, reject) => {
     const transaction = db.transaction(VIDEO_CACHE_STORE, 'readwrite');
-    const store = transaction.objectStore(VIDEO_CACHE_STORE);
-    const request = store.openCursor();
-    request.onsuccess = () => {
-      const cursor = request.result;
+    const cursorRequest = transaction.objectStore(VIDEO_CACHE_STORE).openCursor();
+    cursorRequest.onsuccess = () => {
+      const cursor = cursorRequest.result;
       if (!cursor) return;
-      if (!keep.has(cursor.key)) cursor.delete();
+      if (cursor.value?.projectId === projectId && !keep.has(cursor.key)) cursor.delete();
       cursor.continue();
     };
     transaction.oncomplete = resolve;
-    transaction.onerror = () => reject(transaction.error || new Error('无法整理本地视频缓存。'));
+    transaction.onerror = () => reject(transaction.error || new Error('无法整理本机项目视频缓存。'));
   });
+}
+
+function putProjectRecord(record) {
+  return openVideoCacheDb().then(db => new Promise((resolve, reject) => {
+    const transaction = db.transaction(PROJECT_STORE, 'readwrite');
+    transaction.objectStore(PROJECT_STORE).put(record);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('无法保存本机项目。'));
+  }));
+}
+
+function readProjectRecord(id) {
+  return openVideoCacheDb().then(db => new Promise((resolve, reject) => {
+    const request = db.transaction(PROJECT_STORE, 'readonly').objectStore(PROJECT_STORE).get(id);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error || new Error('无法读取本机项目。'));
+  }));
+}
+
+async function readProjectAsset(projectId, kind, itemId = '') {
+  const key = `${projectId}:${kind}:${itemId}`;
+  const db = await openVideoCacheDb();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction(PROJECT_ASSET_STORE, 'readonly').objectStore(PROJECT_ASSET_STORE).get(key);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error || new Error('无法读取项目素材。'));
+  });
+}
+
+async function writeProjectAsset(projectId, kind, itemId, file, name = file?.name || '') {
+  if (!projectId || !file) return;
+  const db = await openVideoCacheDb();
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction(PROJECT_ASSET_STORE, 'readwrite');
+    transaction.objectStore(PROJECT_ASSET_STORE).put({ key: `${projectId}:${kind}:${itemId}`, projectId, kind, itemId, name, file });
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('项目素材无法保存到本机。'));
+  });
+}
+
+async function deleteProjectAsset(projectId, kind, itemId = '') {
+  if (!projectId) return;
+  const db = await openVideoCacheDb();
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction(PROJECT_ASSET_STORE, 'readwrite');
+    transaction.objectStore(PROJECT_ASSET_STORE).delete(`${projectId}:${kind}:${itemId}`);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('无法清理已移除的项目素材。'));
+  });
+}
+
+async function persistProjectAssets(projectId = state.projectId) {
+  if (!projectId) return;
+  const writes = [];
+  if (state.intro.file) writes.push(writeProjectAsset(projectId, 'still', 'intro', state.intro.file, state.intro.name));
+  if (state.outro.file) writes.push(writeProjectAsset(projectId, 'still', 'outro', state.outro.file, state.outro.name));
+  if (state.globalAudioFile) writes.push(writeProjectAsset(projectId, 'global-audio', '', state.globalAudioFile));
+  for (const [stepId, file] of state.stepAudioFiles) writes.push(writeProjectAsset(projectId, 'step-audio', stepId, file));
+  await Promise.all(writes);
+}
+
+async function deleteProjectData(projectId, project) {
+  const db = await openVideoCacheDb();
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction([PROJECT_STORE, PROJECT_ASSET_STORE, VIDEO_CACHE_STORE], 'readwrite');
+    transaction.objectStore(PROJECT_STORE).delete(projectId);
+    const assets = transaction.objectStore(PROJECT_ASSET_STORE), cursorRequest = assets.openCursor();
+    cursorRequest.onsuccess = () => {
+      const cursor = cursorRequest.result;
+      if (!cursor) return;
+      if (cursor.value?.projectId === projectId) cursor.delete();
+      cursor.continue();
+    };
+    const clips = transaction.objectStore(VIDEO_CACHE_STORE), clipCursor = clips.openCursor();
+    clipCursor.onsuccess = () => {
+      const cursor = clipCursor.result;
+      if (!cursor) return;
+      if (cursor.value?.projectId === projectId) cursor.delete();
+      cursor.continue();
+    };
+    for (const clip of project?.videoClips || []) if (clip.id) clips.delete(clip.id);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('无法删除本机项目数据。'));
+  });
+  try { localStorage.removeItem(`${PROJECT_SNAPSHOT_PREFIX}${projectId}`); } catch {}
+}
+
+async function deleteProjectAssetsAndClips(projectId, projectClips = []) {
+  if (!projectId) return;
+  const db = await openVideoCacheDb();
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction([PROJECT_ASSET_STORE, VIDEO_CACHE_STORE], 'readwrite');
+    const assets = transaction.objectStore(PROJECT_ASSET_STORE), assetCursor = assets.openCursor();
+    assetCursor.onsuccess = () => {
+      const cursor = assetCursor.result;
+      if (!cursor) return;
+      if (cursor.value?.projectId === projectId) cursor.delete();
+      cursor.continue();
+    };
+    const videos = transaction.objectStore(VIDEO_CACHE_STORE), videoCursor = videos.openCursor();
+    videoCursor.onsuccess = () => {
+      const cursor = videoCursor.result;
+      if (!cursor) return;
+      if (cursor.value?.projectId === projectId) cursor.delete();
+      cursor.continue();
+    };
+    for (const clip of projectClips) if (clip.id) videos.delete(clip.id);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('无法清理本机项目素材。'));
+  });
+}
+
+function renderProjectLibrary() {
+  const projects = readProjectIndex().sort((a, b) => b.updatedAt - a.updatedAt);
+  $('#project-library-list').innerHTML = projects.map(project => `
+    <div class="project-library-row" data-library-project="${esc(project.id)}">
+      <div class="project-library-copy"><strong>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
+      <button class="tiny-text-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开'}</button>
+      <button class="danger-text-button" type="button" data-project-delete="${esc(project.id)}" title="删除前先切换到其他项目" ${projects.length <= 1 || project.id === state.projectId ? 'disabled' : ''}>删除</button>
+    </div>`).join('');
+}
+
+async function switchProject(projectId) {
+  if (!projectId || projectId === state.projectId) return;
+  const project = await getProjectSnapshot(projectId);
+  if (!project) return toast('这个项目的本机保存数据无法读取。', 'error');
+  clearTimeout(saveTimer);
+  if (!await queueProjectSnapshotSave(snapshot(), state.projectId)) return;
+  await state.projectSaveQueue.catch(() => {});
+  await persistProjectAssets(state.projectId).catch(() => toast('项目进度已保存，但部分素材无法写入本机缓存。', 'warn'));
+  state.projectId = projectId;
+  try { localStorage.setItem(ACTIVE_PROJECT_KEY, projectId); } catch {}
+  $('#project-manager-dialog').close();
+  if (project.videoClips?.length) document.documentElement.classList.add('restoring-video');
+  loadProject(project);
+  await restoreProjectAssets(projectId, project).catch(() => toast('项目设置已恢复，但部分配音或图片素材恢复失败。', 'warn'));
+  await state.projectSaveQueue.catch(() => {});
+  renderProjectLibrary();
+  toast(`已切换到项目“${project.title || '未命名教程'}”。`);
+}
+
+async function createProject() {
+  clearTimeout(saveTimer);
+  if (!await queueProjectSnapshotSave(snapshot(), state.projectId)) return;
+  await state.projectSaveQueue.catch(() => {});
+  await persistProjectAssets(state.projectId).catch(() => toast('原项目进度已保存，但部分素材无法写入本机缓存。', 'warn'));
+  const id = uid();
+  const title = `新项目 ${new Date().toLocaleString()}`;
+  const projects = readProjectIndex();
+  projects.unshift({ id, title, updatedAt: Date.now() });
+  writeProjectIndex(projects);
+  state.projectId = id;
+  try { localStorage.setItem(ACTIVE_PROJECT_KEY, id); } catch {}
+  $('#project-manager-dialog').close();
+  resetProject({ silent: true });
+  state.title = title; state.titleManuallyEdited = true; el.projectTitle.value = title;
+  renderAll(); await queueProjectSnapshotSave(snapshot(), id); renderProjectLibrary();
+  toast('已新建本机项目；导入视频后即可开始剪辑。');
+}
+
+async function deleteProject(projectId) {
+  const projects = readProjectIndex();
+  if (projects.length <= 1) return toast('至少保留一个本机项目。', 'warn');
+  if (projectId === state.projectId) return toast('请先切换到其他项目，再删除当前项目。', 'warn');
+  const project = await getProjectSnapshot(projectId);
+  const label = projects.find(item => item.id === projectId)?.title || '未命名教程';
+  if (!window.confirm(`确定删除项目“${label}”及它缓存的视频和素材吗？此操作无法撤销。`)) return;
+  await deleteProjectData(projectId, project).catch(() => toast('项目已从列表移除，但部分缓存素材未能清理。', 'warn'));
+  writeProjectIndex(projects.filter(item => item.id !== projectId));
+  renderProjectLibrary();
+}
+
+async function restoreProjectAssets(projectId, project) {
+  if (!projectId) return;
+  const [introAsset, outroAsset, voiceAsset] = await Promise.all([
+    readProjectAsset(projectId, 'still', 'intro'),
+    readProjectAsset(projectId, 'still', 'outro'),
+    readProjectAsset(projectId, 'global-audio', ''),
+  ]);
+  for (const [mode, asset] of [['intro', introAsset], ['outro', outroAsset]]) {
+    const still = mode === 'intro' ? state.intro : state.outro;
+    if (asset?.file && still.name) {
+      still.file = asset.file;
+      still.url = URL.createObjectURL(asset.file);
+      still.name = asset.name || still.name;
+    }
+  }
+  state.stepAudioFiles.clear();
+  state.stepAudioNames = new Map(Object.entries(project.stepAudioNames || {}));
+  for (const step of state.steps) {
+    const asset = await readProjectAsset(projectId, 'step-audio', step.id);
+    if (asset?.file) { state.stepAudioFiles.set(step.id, asset.file); state.stepAudioNames.set(step.id, asset.name || asset.file.name); }
+  }
+  state.globalAudioFile = voiceAsset?.file || null;
+  state.globalAudioName = state.globalAudioFile?.name || voiceAsset?.name || project.globalAudioName || '';
+  el.voiceAudioName.textContent = state.globalAudioFile?.name || (state.globalAudioName ? `${state.globalAudioName}（请重新导入）` : '未导入完整音轨');
+  const selectedAudioName = state.stepAudioFiles.get(selectedStep()?.id)?.name || state.stepAudioNames.get(selectedStep()?.id) || '';
+  el.stepAudioName.textContent = state.stepAudioFiles.has(selectedStep()?.id) ? selectedAudioName : (selectedAudioName ? `${selectedAudioName}（请重新导入）` : '未导入音频');
+  $('#preview-full-audio').disabled = !state.globalAudioFile;
+  syncStillSettingsDialog(); renderStepInspector(); updateActions(); renderAll();
+  if (state.previewMode === 'intro' && state.intro.name) renderStillPreview('intro', state.previewTime);
+  else if (state.previewMode === 'outro' && state.outro.name) renderStillPreview('outro', state.previewTime);
 }
 
 async function readCachedVideoClips(clips) {
@@ -417,10 +698,15 @@ async function applySelectedDefaultStillImages() {
 }
 
 async function restoreDefaultImagesForProject() {
+  const projectId = state.projectId;
+  const revision = state.videoRestoreRevision;
   try {
-    state.defaultStillImages = await readDefaultStillImages();
+    const defaults = await readDefaultStillImages();
+    if (projectId !== state.projectId || revision !== state.videoRestoreRevision) return;
+    state.defaultStillImages = defaults;
     syncStillSettingsDialog();
     for (const mode of ['intro', 'outro']) {
+      if (projectId !== state.projectId || revision !== state.videoRestoreRevision) return;
       const still = mode === 'intro' ? state.intro : state.outro;
       if (still.defaultImageApplied && state.defaultStillImages[mode]?.file) await applyDefaultStillImage(mode);
     }
@@ -438,6 +724,8 @@ async function restoreCachedVideoClips(expectedIds, revision) {
       toast('此视频尚无本机恢复副本，请点击“重新选择片段”选择一次源视频。', 'warn');
       return;
     }
+    await writeVideoCache(cachedClips, state.projectId).catch(() => {});
+    if (revision !== state.videoRestoreRevision || expectedIds.join('|') !== state.videoClips.map(clip => clip.id).join('|')) return;
     el.stageLoading.hidden = false;
     $('#processing-detail').textContent = '正在从本机恢复导入的视频';
     const videoFile = cachedClips.length === 1 ? cachedClips[0].file : await concatenateVideoClips(cachedClips);
@@ -453,10 +741,10 @@ async function restoreCachedVideoClips(expectedIds, revision) {
 
 function snapshot() {
   return {
-    version: 3, title: state.title, titleManuallyEdited: state.titleManuallyEdited, videoName: state.videoName, videoClips: state.videoClips.map(({ id, name, size, durationSec, width, height, importOrder }) => ({ id, name, size, durationSec, width, height, importOrder })), duration: state.duration, trimStartSec: state.trimStartSec, trimEndSec: state.trimEndSec, trimRanges: state.trimRanges, width: state.width, height: state.height, stillImagesExplicitlyApplied: state.stillImagesExplicitlyApplied,
+    version: 3, projectId: state.projectId, title: state.title, titleManuallyEdited: state.titleManuallyEdited, videoName: state.videoName, videoClips: state.videoClips.map(({ id, name, size, durationSec, width, height, importOrder }) => ({ id, name, size, durationSec, width, height, importOrder })), duration: state.duration, currentTime: state.currentTime, previewTime: state.previewTime, previewMode: state.previewMode, trimStartSec: state.trimStartSec, trimEndSec: state.trimEndSec, trimRanges: state.trimRanges, width: state.width, height: state.height, stillImagesExplicitlyApplied: state.stillImagesExplicitlyApplied,
     intro: { name: state.intro.name, durationSec: state.intro.durationSec, text: state.intro.text, textSize: state.intro.textSize, textItalic: state.intro.textItalic, textBold: state.intro.textBold, textColor: state.intro.textColor, textFontFamily: state.intro.textFontFamily, textX: state.intro.textX, textY: state.intro.textY, pointsText: state.intro.pointsText, pointsTextSize: state.intro.pointsTextSize, pointsFontFamily: state.intro.pointsFontFamily, pointsColor: state.intro.pointsColor, pointsX: state.intro.pointsX, pointsY: state.intro.pointsY, defaultImageApplied: state.intro.defaultImageApplied }, outro: { name: state.outro.name, durationSec: state.outro.durationSec, defaultImageApplied: state.outro.defaultImageApplied },
     manualGuide: state.manualGuide, transcript: state.transcript, visualSteps: state.visualSteps, visualStepsSource: state.visualStepsSource, reviewNotes: state.reviewNotes,
-    steps: state.steps, videoClickPoints: state.videoClickPoints, videoTextNotes: state.videoTextNotes, cardStyle: state.cardStyle, cardPosition: state.cardPosition, cardWidth: state.cardWidth, cardOpacity: state.cardOpacity,
+    steps: state.steps, stepAudioNames: Object.fromEntries([...new Map([...state.stepAudioNames, ...[...state.stepAudioFiles].map(([id, file]) => [id, file.name])])]), globalAudioName: state.globalAudioFile?.name || state.globalAudioName || '', videoClickPoints: state.videoClickPoints, videoTextNotes: state.videoTextNotes, cardStyle: state.cardStyle, cardPosition: state.cardPosition, cardWidth: state.cardWidth, cardOpacity: state.cardOpacity,
     cardAccent: state.cardAccent, cardBackgroundColor: state.cardBackgroundColor, highlightsEnabled: state.highlightsEnabled, keepSourceAudio: state.keepSourceAudio,
     effectOne: state.effectOne, effectTwo: state.effectTwo, persistentHand: state.persistentHand, effectThree: state.effectThree, typographyDefaults: state.typographyDefaults, speedSegments: state.speedSegments, freezeFrames: state.freezeFrames,
   };
@@ -464,18 +752,13 @@ function snapshot() {
 function scheduleSave() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot())); }
-    catch {}
+    void queueProjectSnapshotSave(snapshot(), state.projectId);
   }, 300);
 }
 function saveProjectImmediately() {
   clearTimeout(saveTimer);
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot()));
-    return true;
-  } catch {
-    return false;
-  }
+  void queueProjectSnapshotSave(snapshot(), state.projectId);
+  return true;
 }
 function statusText(node, message, kind = '') {
   node.textContent = message;
@@ -740,7 +1023,8 @@ function remapVideoTimeline(oldClips, newClips, { appended = [] } = {}) {
   state.steps = nextSteps.sort((a, b) => a.startSec - b.startSec);
   if (!state.steps.some(step => step.id === state.activeStepId)) state.activeStepId = state.steps[0]?.id || '';
   const retainedStepIds = new Set(state.steps.map(step => step.id));
-  for (const id of state.stepAudioFiles.keys()) if (!retainedStepIds.has(id)) state.stepAudioFiles.delete(id);
+  for (const id of state.stepAudioFiles.keys()) if (!retainedStepIds.has(id)) { state.stepAudioFiles.delete(id); void deleteProjectAsset(state.projectId, 'step-audio', id).catch(() => {}); }
+  for (const id of state.stepAudioNames.keys()) if (!retainedStepIds.has(id)) state.stepAudioNames.delete(id);
 
   state.videoClickPoints = state.videoClickPoints.map(point => {
     const time = mapClipTime(point.time, oldClips, newClips, oldOffsets, newOffsets);
@@ -793,6 +1077,7 @@ async function importVideoFiles(fileList, { append = false } = {}) {
   const canAppend = append && state.videoClips.length && state.videoClips.every(clip => clip.file);
   const oldClips = canAppend ? state.videoClips : [];
   const clips = [...oldClips];
+  const projectId = state.projectId;
   const importRevision = ++state.videoRestoreRevision;
   const immediateSingleImport = !canAppend && files.length === 1;
   if (!immediateSingleImport) {
@@ -805,7 +1090,7 @@ async function importVideoFiles(fileList, { append = false } = {}) {
       const clip = { id: uid(), importOrder: 0, file, name: file.name, size: file.size, durationSec: 0, width: 0, height: 0 };
       if (importRevision !== state.videoRestoreRevision) return;
       setVideo(file, { clips: [clip] });
-      void writeVideoCache([clip]).catch(() => toast('视频已导入，但无法保存本机恢复副本；切换页面后可能需要重新选择。', 'warn'));
+      void writeVideoCache([clip], projectId).catch(() => toast('视频已导入，但无法保存本机恢复副本；切换页面后可能需要重新选择。', 'warn'));
       return;
     }
     const metadata = await Promise.all(files.map(readVideoMetadata));
@@ -827,7 +1112,7 @@ async function importVideoFiles(fileList, { append = false } = {}) {
     }
     if (canAppend) remapVideoTimeline(oldClips, clips, { appended: clips.slice(oldClips.length) });
     setVideo(videoFile, { clips, preserveTimeline: canAppend });
-    void writeVideoCache(clips).catch(() => toast('视频已导入，但无法保存本机恢复副本；切换页面后可能需要重新选择。', 'warn'));
+    void writeVideoCache(clips, projectId).catch(() => toast('视频已导入，但无法保存本机恢复副本；切换页面后可能需要重新选择。', 'warn'));
     if (clips.length > 1) toast(`已按当前顺序拼接 ${clips.length} 段视频。`, 'success');
   } catch (error) {
     toast(error.message || '无法导入视频片段。', 'error');
@@ -844,6 +1129,7 @@ async function updateVideoClipSequence(nextClips, message) {
   }
   if (!state.videoClips.every(clip => clip.file)) return toast('请先重新选择全部片段文件，再调整顺序。', 'warn');
   const revision = ++state.videoRestoreRevision;
+  const projectId = state.projectId;
   const oldClips = state.videoClips;
   try {
     state.outputPlaying = false; clearStillTimer(); el.videoPlayer.pause(); setOutputPlaying(false);
@@ -852,7 +1138,7 @@ async function updateVideoClipSequence(nextClips, message) {
     setProcessingProgress(30, '重新拼接视频片段');
     const videoFile = nextClips.length === 1 ? nextClips[0].file : await concatenateVideoClips(nextClips);
     if (revision !== state.videoRestoreRevision) return;
-    try { await writeVideoCache(nextClips); }
+    try { await writeVideoCache(nextClips, projectId); }
     catch { toast('片段已调整，但本机恢复副本更新失败；切换页面后可能需要重新选择。', 'warn'); }
     if (revision !== state.videoRestoreRevision) return;
     remapVideoTimeline(oldClips, nextClips);
@@ -1520,6 +1806,7 @@ function setStillImage(mode, file, { fromDefault = false } = {}) {
   if (still.url) URL.revokeObjectURL(still.url);
   still.file = file; still.name = file.name; still.url = URL.createObjectURL(file); still.defaultImageApplied = fromDefault;
   syncStillSettingsDialog();
+  void writeProjectAsset(state.projectId, 'still', mode, file, file.name).catch(() => toast('片头片尾图片暂存失败，切换项目后可能需要重新选择。', 'warn'));
   if (state.videoFile && ((mode === 'intro' && state.previewTime < .05) || state.previewMode === mode)) {
     state.outputPlaying = false; clearStillTimer(); el.videoPlayer.pause(); setOutputPlaying(false);
     if (mode === 'intro') renderStillPreview(mode, 0);
@@ -1537,6 +1824,7 @@ function clearStillImage(mode) {
   const still = mode === 'intro' ? state.intro : state.outro;
   if (still.url) URL.revokeObjectURL(still.url);
   still.file = null; still.url = ''; still.name = ''; still.defaultImageApplied = false;
+  void deleteProjectAsset(state.projectId, 'still', mode).catch(() => {});
   if (state.previewMode === mode) {
     clearStillTimer(); state.outputPlaying = false; el.videoPlayer.pause(); setOutputPlaying(false);
     el.stillPreview.hidden = true;
@@ -1665,6 +1953,7 @@ function renderStepList() {
     const index = state.steps.findIndex(step => step.id === button.dataset.stepDelete);
     if (index < 0) return;
     state.stepAudioFiles.delete(state.steps[index].id);
+    void deleteProjectAsset(state.projectId, 'step-audio', state.steps[index].id).catch(() => {});
     state.steps.splice(index, 1);
     state.activeStepId = state.steps[Math.min(index, state.steps.length - 1)]?.id || '';
     renderAll(); scheduleSave();
@@ -3164,10 +3453,12 @@ function previewAudioFile(file) {
   audio.play().catch(() => { URL.revokeObjectURL(url); toast('浏览器阻止了音频播放，请再点一次试听。', 'warn'); });
 }
 
-function resetProject() {
+function resetProject({ silent = false } = {}) {
   clearTimeout(saveTimer);
+  const removedProjectMedia = !silent ? { projectId: state.projectId, clips: [...state.videoClips] } : null;
   state.videoRestoreRevision += 1;
   void writeVideoCache([]).catch(() => {});
+  if (removedProjectMedia) void deleteProjectAssetsAndClips(removedProjectMedia.projectId, removedProjectMedia.clips).catch(() => {});
   document.documentElement.classList.remove('restoring-video');
   clearStillTimer();
   for (const still of [state.intro, state.outro]) if (still.url) URL.revokeObjectURL(still.url);
@@ -3218,7 +3509,9 @@ function resetProject() {
   state.highlightsEnabled = true;
   state.keepSourceAudio = true;
   state.stepAudioFiles.clear();
+  state.stepAudioNames.clear();
   state.globalAudioFile = null;
+  state.globalAudioName = '';
   el.stepAudioFile.value = '';
   el.voiceAudioFile.value = '';
   el.voiceAudioName.textContent = '未导入完整音轨';
@@ -3240,7 +3533,7 @@ function resetProject() {
   renderAll();
   scheduleSave();
   void loadDefaultStillImages();
-  toast('项目和视频已清空，可以重新开始。');
+  if (!silent) toast('项目和视频已清空，可以重新开始。');
 }
 
 function exportVoiceSheet(format = 'txt') {
@@ -3566,7 +3859,15 @@ function exportGuide(format = 'txt') {
 
 function loadProject(project) {
   const restoreRevision = ++state.videoRestoreRevision;
+  document.documentElement.classList.toggle('restoring-video', Boolean(project.videoName || project.videoClips?.length));
   clearStillTimer(); state.playedFreezeIds.clear();
+  el.videoPlayer.pause();
+  if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
+  state.videoUrl = ''; state.videoFile = null;
+  el.videoPlayer.removeAttribute('src'); el.videoPlayer.load(); el.videoPlayer.hidden = true;
+  state.stepAudioFiles.clear(); state.stepAudioNames = new Map(Object.entries(project.stepAudioNames || {})); state.globalAudioFile = null; state.globalAudioName = String(project.globalAudioName || '');
+  el.voiceAudioName.textContent = state.globalAudioName ? `${state.globalAudioName}（正在恢复）` : '未导入完整音轨';
+  $('#preview-full-audio').disabled = true;
   state.clickRecording = false; state.clickRecordingPausedForMask = false; state.maskDrawMode = false; state.maskDrawTargetId = ''; state.effectThreePendingAddId = ''; state.maskDrawing = null; state.suppressStageClick = false;
   state.title = String(project.title || '未命名教程');
   state.videoName = String(project.videoName || '');
@@ -3596,7 +3897,10 @@ function loadProject(project) {
   };
   state.outro = { file: null, url: '', name: String(project.outro?.name || ''), durationSec: clamp(project.outro?.durationSec ?? 3, .1, 60), defaultImageApplied: project.outro?.defaultImageApplied === true };
   state.stillImagesExplicitlyApplied = project.stillImagesExplicitlyApplied === true;
-  state.previewMode = state.intro.name ? 'intro' : 'main'; state.previewTime = 0; state.outputPlaying = false; clearStillTimer();
+  state.currentTime = clamp(project.currentTime ?? project.trimRanges?.[0]?.startSec ?? 0, 0, Math.max(0, state.duration - .02));
+  state.previewMode = project.previewMode === 'intro' && state.intro.name ? 'intro' : project.previewMode === 'outro' && state.outro.name ? 'outro' : 'main';
+  state.previewTime = clamp(project.previewTime ?? (introDuration() + mainOutputAtSource(state.currentTime)), 0, totalOutputDuration());
+  state.outputPlaying = false; clearStillTimer();
   syncStillSettingsDialog();
   state.trimStartSec = clamp(project.trimStartSec ?? 0, 0, Math.max(0, state.duration - .1));
   state.trimEndSec = state.duration ? clamp(project.trimEndSec ?? state.duration, state.trimStartSec + .1, state.duration) : 0;
@@ -3650,6 +3954,12 @@ function loadProject(project) {
   state.effectOne.enabled = false;
   state.effectPointMode = false;
   state.keepSourceAudio = project.keepSourceAudio !== false;
+  state.currentTime = clamp(project.currentTime ?? state.trimRanges[0]?.startSec ?? 0, 0, Math.max(0, state.duration - .02));
+  state.previewTime = clamp(project.previewTime ?? (introDuration() + mainOutputAtSource(state.currentTime)), 0, totalOutputDuration());
+  if (project.previewMode === 'intro' && state.intro.name) state.previewMode = 'intro';
+  else if (project.previewMode === 'outro' && state.outro.name) state.previewMode = 'outro';
+  else state.previewMode = 'main';
+  el.voiceAudioName.textContent = project.globalAudioName || '未导入完整音轨';
   renderAll(); renderVideoTrim(); updateVideoPlaybackRate(); scheduleSave();
   void restoreCachedVideoClips(state.videoClips.map(clip => clip.id), restoreRevision);
   void restoreDefaultImagesForProject();
@@ -3700,6 +4010,16 @@ function moveInspectorTab(tab, direction) {
 
 function registerEvents() {
   restoreInspectorTabOrder();
+  const projectDialog = $('#project-manager-dialog');
+  $('#project-manager-open').addEventListener('click', () => { renderProjectLibrary(); projectDialog.showModal(); });
+  $('#project-manager-close').addEventListener('click', () => projectDialog.close());
+  $('#project-create').addEventListener('click', () => { void createProject(); });
+  $('#project-library-list').addEventListener('click', event => {
+    const open = event.target.closest('[data-project-open]');
+    if (open) { void switchProject(open.dataset.projectOpen); return; }
+    const remove = event.target.closest('[data-project-delete]');
+    if (remove && !remove.disabled) void deleteProject(remove.dataset.projectDelete);
+  });
   let videoPickerMode = 'append';
   $('#left-tab-video').addEventListener('click', () => setLeftWorkflowTab('video'));
   $('#left-tab-steps').addEventListener('click', () => setLeftWorkflowTab('steps'));
@@ -4011,12 +4331,12 @@ function registerEvents() {
   $('#reset-typography').addEventListener('click', resetTypography);
   $('#apply-default-font').addEventListener('click', applyDefaultFontToAllSteps);
   $('#reset-position').addEventListener('click', resetCardPosition);
-  el.stepAudioFile.addEventListener('change', () => { const file = el.stepAudioFile.files?.[0], step = selectedStep(); if (file && step) { state.stepAudioFiles.set(step.id, file); el.stepAudioName.textContent = file.name; $('#preview-step-audio').disabled = false; scheduleSave(); } });
-  el.voiceAudioFile.addEventListener('change', () => { state.globalAudioFile = el.voiceAudioFile.files?.[0] || null; el.voiceAudioName.textContent = state.globalAudioFile?.name || '未导入完整音轨'; $('#preview-full-audio').disabled = !state.globalAudioFile; });
+  el.stepAudioFile.addEventListener('change', () => { const file = el.stepAudioFile.files?.[0], step = selectedStep(); if (file && step) { state.stepAudioFiles.set(step.id, file); state.stepAudioNames.set(step.id, file.name); el.stepAudioName.textContent = file.name; $('#preview-step-audio').disabled = false; void writeProjectAsset(state.projectId, 'step-audio', step.id, file).catch(() => toast('步骤配音暂存失败，切换项目后可能需要重新选择。', 'warn')); scheduleSave(); } });
+  el.voiceAudioFile.addEventListener('change', () => { state.globalAudioFile = el.voiceAudioFile.files?.[0] || null; state.globalAudioName = state.globalAudioFile?.name || ''; el.voiceAudioName.textContent = state.globalAudioName || '未导入完整音轨'; $('#preview-full-audio').disabled = !state.globalAudioFile; if (state.globalAudioFile) void writeProjectAsset(state.projectId, 'global-audio', '', state.globalAudioFile).catch(() => toast('完整音轨暂存失败，切换项目后可能需要重新选择。', 'warn')); else void deleteProjectAsset(state.projectId, 'global-audio', '').catch(() => {}); scheduleSave(); });
   $('#preview-step-audio').addEventListener('click', () => { const file = state.stepAudioFiles.get(selectedStep()?.id); if (file) previewAudioFile(file); });
   $('#preview-full-audio').addEventListener('click', () => { if (state.globalAudioFile) previewAudioFile(state.globalAudioFile); });
   $('#keep-source-audio').addEventListener('change', () => { state.keepSourceAudio = $('#keep-source-audio').checked; scheduleSave(); });
-  $('#step-delete').addEventListener('click', () => { const index = state.steps.findIndex(step => step.id === state.activeStepId); if (index < 0) return; state.stepAudioFiles.delete(state.activeStepId); state.steps.splice(index, 1); state.activeStepId = state.steps[Math.min(index, state.steps.length - 1)]?.id || ''; renderAll(); scheduleSave(); });
+  $('#step-delete').addEventListener('click', () => { const index = state.steps.findIndex(step => step.id === state.activeStepId); if (index < 0) return; state.stepAudioFiles.delete(state.activeStepId); state.stepAudioNames.delete(state.activeStepId); void deleteProjectAsset(state.projectId, 'step-audio', state.activeStepId).catch(() => {}); state.steps.splice(index, 1); state.activeStepId = state.steps[Math.min(index, state.steps.length - 1)]?.id || ''; renderAll(); scheduleSave(); });
   $('#step-up').addEventListener('click', () => moveStep(-1)); $('#step-down').addEventListener('click', () => moveStep(1));
   $('#copy-narration').addEventListener('click', async () => { if (selectedStep()) { await navigator.clipboard?.writeText(stepReadAloudText(selectedStep())); toast('已复制当前朗读稿。'); } });
   $('#copy-all-narration').addEventListener('click', async () => { await navigator.clipboard?.writeText(state.steps.map(stepReadAloudText).join('\n')); toast('已复制全部朗读稿。'); });
@@ -4026,7 +4346,14 @@ function registerEvents() {
     $('#reset-project-dialog').close();
     resetProject();
   });
-  $('#project-save').addEventListener('click', () => { scheduleSave(); toast('项目已保存到本机浏览器。'); });
+  $('#project-save').addEventListener('click', async () => {
+    clearTimeout(saveTimer);
+    if (!await queueProjectSnapshotSave(snapshot(), state.projectId)) return;
+    try {
+      await persistProjectAssets(state.projectId);
+      toast('项目进度和素材已保存到本机浏览器。');
+    } catch (error) { toast(error.message || '部分素材保存失败，请检查浏览器存储空间。', 'error'); }
+  });
   $('#export-video').addEventListener('click', openExportNameDialog);
   $('#export-name-form').addEventListener('submit', event => {
     event.preventDefault();
@@ -4391,19 +4718,20 @@ function colorWithAlpha(hex, alpha) {
   return `rgba(${red},${green},${blue},${Math.max(0, Math.min(1, alpha))})`;
 }
 
-function initStudio() {
+async function initStudio() {
   el.stepOverlay.innerHTML = stepOverlayMarkup();
   el.clickEffectPreview.innerHTML = clickEffectMarkup();
+  const savedProject = await initializeProjectLibrary();
   registerEvents();
-  let savedProject = null;
-  try { savedProject = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); }
-  catch {}
-  if (savedProject && savedProject.stillImagesExplicitlyApplied !== true) {
-    const removeLegacyAutoImage = still => still?.defaultImageApplied ? { ...still, name: '', defaultImageApplied: false } : still;
-    savedProject = { ...savedProject, intro: removeLegacyAutoImage(savedProject.intro), outro: removeLegacyAutoImage(savedProject.outro) };
+  if (savedProject) {
+    if (savedProject.videoName || savedProject.videoClips?.length) document.documentElement.classList.add('restoring-video');
+    loadProject(savedProject);
+    await restoreProjectAssets(state.projectId, savedProject).catch(() => toast('项目进度已恢复，但部分配音或图片素材未能恢复。', 'warn'));
+  } else {
+    void loadDefaultStillImages();
+    scheduleSave();
   }
-  if (savedProject) loadProject(savedProject);
-  else void loadDefaultStillImages();
+  renderProjectLibrary();
   refreshStatus();
 }
 
@@ -4442,7 +4770,10 @@ function showStudio() {
     $('#analyze-video').hidden = true;
     $('#analysis-status').textContent = '云端试用版不包含本机 OCR；可手动添加步骤并继续添加效果。';
   }
-  if (!studioInitialized) { studioInitialized = true; initStudio(); }
+  if (!studioInitialized) {
+    studioInitialized = true;
+    void initStudio().catch(error => toast(error.message || '本机项目初始化失败。', 'error'));
+  }
 }
 
 let studioInitialized = false;

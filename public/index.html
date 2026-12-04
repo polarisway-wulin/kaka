@@ -12,12 +12,15 @@
     <script>
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
       try {
-        const project = JSON.parse(localStorage.getItem('multikee-tutorial-studio-project-v1') || 'null');
+        const activeId = localStorage.getItem('multikee-tutorial-studio-active-project-v1');
+        const project = activeId
+          ? JSON.parse(localStorage.getItem(`multikee-tutorial-studio-project-v1:${activeId}`) || 'null')
+          : JSON.parse(localStorage.getItem('multikee-tutorial-studio-project-v1') || 'null');
         if (!window.APP_CONFIG?.requireAccessCode && (project?.videoName || project?.videoClips?.length)) document.documentElement.classList.add('restoring-video');
       } catch {}
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=75">
+    <link rel="stylesheet" href="./app.css?v=76">
   </head>
   <body>
     <template id="access-gate-template">
@@ -44,6 +47,7 @@
           <input id="project-title" class="project-title" value="未命名教程" aria-label="项目标题，点击修改" title="点击修改项目标题">
         </div>
         <div class="top-actions">
+          <button id="project-manager-open" class="icon-text-button" type="button">项目管理</button>
           <button id="project-save" class="icon-text-button" type="button">保存</button>
           <button id="choose-export-directory" class="icon-text-button" type="button" title="选择视频保存位置">导出位置</button>
           <button id="access-logout" class="icon-text-button" type="button" hidden>退出</button>
@@ -491,6 +495,15 @@
       </form>
     </dialog>
 
+    <dialog id="project-manager-dialog" class="modal-dialog project-manager-dialog">
+      <div class="modal-content">
+        <div class="modal-header"><h2>本机项目</h2><button id="project-manager-close" class="close-button" type="button" aria-label="关闭">×</button></div>
+        <p>项目进度和素材保存在这台 Mac 的当前浏览器中，可随时切换继续剪辑。</p>
+        <button id="project-create" class="primary-button project-create-button" type="button">+ 新建项目</button>
+        <div id="project-library-list" class="project-library-list"></div>
+      </div>
+    </dialog>
+
     <dialog id="reset-project-dialog" class="modal-dialog">
       <form method="dialog" class="modal-content">
         <div class="modal-header"><h2>重置当前项目？</h2><button class="close-button" value="cancel" aria-label="关闭">×</button></div>
@@ -598,6 +611,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=136"></script>
+    <script type="module" src="./app.js?v=138"></script>
   </body>
 </html>

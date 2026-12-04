@@ -620,6 +620,15 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .export-name-field > div { display: flex; align-items: center; gap: 8px; }
 .export-name-field input { flex: 1; min-width: 0; }
 .export-name-field > div > span { color: var(--muted); font-size: 12px; }
+.project-manager-dialog { width: min(620px, calc(100vw - 32px)); }
+.project-manager-dialog > .modal-content { display: grid; gap: 12px; }
+.project-create-button { justify-self: start; }
+.project-library-list { display: grid; max-height: min(55vh, 480px); overflow: auto; }
+.project-library-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 8px; min-height: 52px; border-top: 1px solid var(--line); padding: 7px 2px; }
+.project-library-copy { display: grid; gap: 3px; min-width: 0; }
+.project-library-copy strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.project-library-copy small { color: var(--muted); font-size: 9px; }
+.project-library-row button:disabled { opacity: .45; cursor: not-allowed; }
 .toast { position: fixed; z-index: 100; left: 50%; bottom: 20px; max-width: min(560px, calc(100vw - 24px)); transform: translate(-50%, 12px); opacity: 0; pointer-events: none; border-radius: 6px; padding: 10px 14px; background: #272a36; color: white; box-shadow: 0 8px 28px rgba(10,14,28,.18); font-size: 12px; transition: opacity .18s ease, transform .18s ease; }
 .toast.visible { opacity: 1; transform: translate(-50%, 0); }
 .toast.warn { background: #75551f; }
