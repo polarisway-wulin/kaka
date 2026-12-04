@@ -15,8 +15,10 @@ const INSPECTOR_TAB_ORDER_KEY = 'multikee-tutorial-studio-inspector-tab-order-v1
 const MASK_OPACITY_DEFAULT_KEY = 'multikee-tutorial-studio-mask-opacity-default-v1';
 const ACCESS_TOKEN_KEY = 'kaka-access-token-v1';
 const VIDEO_CACHE_DB_NAME = 'multikee-tutorial-video-cache-v1';
+const STILL_IMAGE_DB_NAME = 'multikee-tutorial-still-image-cache-v1';
 const VIDEO_CACHE_STORE = 'clips';
 const STILL_IMAGE_CACHE_STORE = 'still-images';
+const STILL_IMAGE_STORE = 'images';
 const PROJECT_STORE = 'projects';
 const PROJECT_ASSET_STORE = 'project-assets';
 const VIDEO_TEXT_STYLE_DEFAULT_KEY = 'multikee-tutorial-studio-video-text-style-default-v1';
@@ -293,6 +295,7 @@ function attachVideoClickPointsToSteps() {
 
 let saveTimer;
 let videoCacheDbPromise;
+let stillImageDbPromise;
 let videoCacheRevision = 0;
 
 function openVideoCacheDb() {
@@ -324,6 +327,24 @@ function openVideoCacheDb() {
     pending.catch(() => { if (videoCacheDbPromise === pending) videoCacheDbPromise = null; });
   }
   return videoCacheDbPromise;
+}
+
+function openStillImageDb() {
+  if (!('indexedDB' in window)) return Promise.reject(new Error('浏览器不支持本机图片保存。'));
+  if (!stillImageDbPromise) {
+    const pending = new Promise((resolve, reject) => {
+    const request = indexedDB.open(STILL_IMAGE_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(STILL_IMAGE_STORE)) request.result.createObjectStore(STILL_IMAGE_STORE, { keyPath: 'mode' });
+    };
+    request.onsuccess = () => { request.result.onversionchange = () => request.result.close(); resolve(request.result); };
+    request.onerror = () => reject(request.error || new Error('无法打开固定图片库。'));
+    request.onblocked = () => reject(new Error('固定图片库正被其他页面占用，请关闭其他制作台页面后重试。'));
+    });
+    stillImageDbPromise = pending;
+    pending.catch(() => { if (stillImageDbPromise === pending) stillImageDbPromise = null; });
+  }
+  return stillImageDbPromise;
 }
 
 function withTimeout(promise, milliseconds, message) {
@@ -651,20 +672,32 @@ async function readCachedVideoClips(clips) {
   })));
 }
 
-async function readDefaultStillImages() {
-  const db = await openVideoCacheDb();
+async function readDefaultStillImagesFromStore(db, storeName) {
   return Object.fromEntries(await Promise.all(['intro', 'outro'].map(mode => new Promise((resolve, reject) => {
-    const request = db.transaction(STILL_IMAGE_CACHE_STORE, 'readonly').objectStore(STILL_IMAGE_CACHE_STORE).get(mode);
+    const request = db.transaction(storeName, 'readonly').objectStore(storeName).get(mode);
     request.onsuccess = () => resolve([mode, request.result ? { file: request.result.file, name: request.result.name } : null]);
     request.onerror = () => reject(request.error || new Error('无法读取固定片头片尾图片。'));
   }))));
 }
 
+async function readDefaultStillImages() {
+  const db = await openStillImageDb();
+  const saved = await readDefaultStillImagesFromStore(db, STILL_IMAGE_STORE);
+  if (saved.intro?.file && saved.outro?.file) return saved;
+  try {
+    const legacyDb = await openVideoCacheDb();
+    const legacy = await readDefaultStillImagesFromStore(legacyDb, STILL_IMAGE_CACHE_STORE);
+    const merged = { intro: saved.intro || legacy.intro, outro: saved.outro || legacy.outro };
+    for (const mode of ['intro', 'outro']) if (!saved[mode]?.file && legacy[mode]?.file) await cacheDefaultStillImage(mode, legacy[mode].file);
+    return merged;
+  } catch { return saved; }
+}
+
 async function cacheDefaultStillImage(mode, file) {
-  const db = await openVideoCacheDb();
+  const db = await openStillImageDb();
   await new Promise((resolve, reject) => {
-    const transaction = db.transaction(STILL_IMAGE_CACHE_STORE, 'readwrite');
-    transaction.objectStore(STILL_IMAGE_CACHE_STORE).put({ mode, name: file.name, file });
+    const transaction = db.transaction(STILL_IMAGE_STORE, 'readwrite');
+    transaction.objectStore(STILL_IMAGE_STORE).put({ mode, name: file.name, file });
     transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error || new Error('固定图片无法保存到本机。'));
   });
