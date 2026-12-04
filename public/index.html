@@ -20,7 +20,7 @@
       } catch {}
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=76">
+    <link rel="stylesheet" href="./app.css?v=77">
   </head>
   <body>
     <template id="access-gate-template">
@@ -76,7 +76,7 @@
               <div class="video-trim-summary">拖动排序或用箭头调整；删除后会重新拼接视频。</div>
             </section>
             <section id="video-trim" class="video-trim" hidden aria-label="视频裁切">
-              <div class="video-trim-heading"><strong>保留片段</strong><button id="trim-reset" class="tiny-text-button" type="button">恢复完整视频</button></div>
+              <div class="video-trim-heading"><strong>保留片段</strong><div><button id="trim-undo" class="tiny-text-button" type="button" disabled>撤销上一步</button><button id="trim-reset" class="tiny-text-button" type="button">恢复完整视频</button></div></div>
               <div id="trim-track" class="trim-track" role="group" aria-label="视频裁切时间线"></div>
               <div class="trim-actions"><button id="trim-split" class="tiny-text-button" type="button">在播放头分割</button><button id="trim-delete" class="tiny-text-button" type="button">删除选中片段</button></div>
               <div id="trim-range-list" class="trim-range-list"></div>
@@ -611,6 +611,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=138"></script>
+    <script type="module" src="./app.js?v=139"></script>
   </body>
 </html>

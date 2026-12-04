@@ -103,7 +103,7 @@ function readStillImageApplyDefaults() {
 const state = {
   projectId: '', projectSwitchRevision: 0, projectSaveQueue: Promise.resolve(),
   title: '未命名教程', titleManuallyEdited: false, videoFile: null, videoUrl: '', videoName: '', duration: 0, trimStartSec: 0, trimEndSec: 0, trimRanges: [], selectedTrimRangeId: '', width: 0, height: 0,
-  videoClips: [], clipReorderId: '', videoRestoreRevision: 0, clipTimelineThumbnails: [], clipThumbnailRevision: 0, clipTimelineDrag: null,
+  videoClips: [], clipReorderId: '', videoRestoreRevision: 0, trimUndoStack: [], clipTimelineThumbnails: [], clipThumbnailRevision: 0, clipTimelineDrag: null,
   introTextStyleDefault: { ...DEFAULT_INTRO_TEXT_STYLE },
   intro: { file: null, url: '', name: '', durationSec: 5, text: '', pointsText: '', ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
   stillImageDefaults: readStillImageApplyDefaults(), defaultStillImages: { intro: null, outro: null }, stillImagesExplicitlyApplied: false, previewTime: 0, previewMode: 'main', outputPlaying: false, stillTimer: null,
@@ -741,7 +741,7 @@ async function restoreCachedVideoClips(expectedIds, revision) {
 
 function snapshot() {
   return {
-    version: 3, projectId: state.projectId, title: state.title, titleManuallyEdited: state.titleManuallyEdited, videoName: state.videoName, videoClips: state.videoClips.map(({ id, name, size, durationSec, width, height, importOrder }) => ({ id, name, size, durationSec, width, height, importOrder })), duration: state.duration, currentTime: state.currentTime, previewTime: state.previewTime, previewMode: state.previewMode, trimStartSec: state.trimStartSec, trimEndSec: state.trimEndSec, trimRanges: state.trimRanges, width: state.width, height: state.height, stillImagesExplicitlyApplied: state.stillImagesExplicitlyApplied,
+    version: 3, projectId: state.projectId, title: state.title, titleManuallyEdited: state.titleManuallyEdited, videoName: state.videoName, videoClips: state.videoClips.map(({ id, name, size, durationSec, width, height, importOrder }) => ({ id, name, size, durationSec, width, height, importOrder })), duration: state.duration, currentTime: state.currentTime, previewTime: state.previewTime, previewMode: state.previewMode, trimStartSec: state.trimStartSec, trimEndSec: state.trimEndSec, trimRanges: state.trimRanges, trimUndoStack: state.trimUndoStack, width: state.width, height: state.height, stillImagesExplicitlyApplied: state.stillImagesExplicitlyApplied,
     intro: { name: state.intro.name, durationSec: state.intro.durationSec, text: state.intro.text, textSize: state.intro.textSize, textItalic: state.intro.textItalic, textBold: state.intro.textBold, textColor: state.intro.textColor, textFontFamily: state.intro.textFontFamily, textX: state.intro.textX, textY: state.intro.textY, pointsText: state.intro.pointsText, pointsTextSize: state.intro.pointsTextSize, pointsFontFamily: state.intro.pointsFontFamily, pointsColor: state.intro.pointsColor, pointsX: state.intro.pointsX, pointsY: state.intro.pointsY, defaultImageApplied: state.intro.defaultImageApplied }, outro: { name: state.outro.name, durationSec: state.outro.durationSec, defaultImageApplied: state.outro.defaultImageApplied },
     manualGuide: state.manualGuide, transcript: state.transcript, visualSteps: state.visualSteps, visualStepsSource: state.visualStepsSource, reviewNotes: state.reviewNotes,
     steps: state.steps, stepAudioNames: Object.fromEntries([...new Map([...state.stepAudioNames, ...[...state.stepAudioFiles].map(([id, file]) => [id, file.name])])]), globalAudioName: state.globalAudioFile?.name || state.globalAudioName || '', videoClickPoints: state.videoClickPoints, videoTextNotes: state.videoTextNotes, cardStyle: state.cardStyle, cardPosition: state.cardPosition, cardWidth: state.cardWidth, cardOpacity: state.cardOpacity,
@@ -859,8 +859,7 @@ function setVideo(file, options = {}) {
     el.projectTitle.value = state.title;
   }
   const displayName = clips.map(clip => clip.name).join(' + ');
-  const reopeningProjectVideo = Boolean(state.videoName && state.videoName === displayName && state.duration);
-  if (!options.preserveTimeline && !reopeningProjectVideo) { state.trimStartSec = 0; state.trimEndSec = 0; state.trimRanges = []; state.selectedTrimRangeId = ''; }
+  if (!options.preserveTimeline) { state.trimStartSec = 0; state.trimEndSec = 0; state.trimRanges = []; state.selectedTrimRangeId = ''; state.trimUndoStack = []; }
   if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
   state.videoClips = clips;
   state.videoFile = file; state.videoName = displayName; state.videoUrl = URL.createObjectURL(file);
@@ -1002,6 +1001,7 @@ function mapClipTime(timeValue, oldClips, newClips, oldOffsets, newOffsets) {
 
 function remapVideoTimeline(oldClips, newClips, { appended = [] } = {}) {
   if (!oldClips.length || !newClips.length) return;
+  state.trimUndoStack = [];
   const oldOffsets = videoClipOffsets(oldClips), newOffsets = videoClipOffsets(newClips);
   const remapIntervalList = (items, startKey = 'startSec', endKey = 'endSec') => items.flatMap(item => {
     const parts = clipIntervalParts(item[startKey], item[endKey], oldClips, newClips, oldOffsets, newOffsets);
@@ -1167,7 +1167,7 @@ function clearImportedVideo() {
   if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
   state.videoUrl = ''; state.videoFile = null; state.videoName = ''; state.videoClips = []; state.clipReorderId = '';
   state.duration = 0; state.width = 0; state.height = 0; state.currentTime = 0;
-  state.trimStartSec = 0; state.trimEndSec = 0; state.trimRanges = []; state.selectedTrimRangeId = '';
+  state.trimStartSec = 0; state.trimEndSec = 0; state.trimRanges = []; state.selectedTrimRangeId = ''; state.trimUndoStack = [];
   state.speedSegments = []; state.freezeFrames = []; state.playedFreezeIds.clear(); state.videoClickPoints = [];
   state.videoTextNotes = []; state.selectedVideoTextId = ''; state.videoTextDrag = null;
   state.previewTime = 0; state.previewMode = 'main';
@@ -1221,6 +1221,7 @@ function nextRetainedFreezeTime(time) {
 }
 
 function renderVideoTrim() {
+  $('#trim-undo').disabled = !state.trimUndoStack.length;
   if (!state.videoFile || !state.duration) { el.videoTrim.hidden = true; renderClipTimeline(); return; }
   el.videoTrim.hidden = false;
   syncTrimBounds();
@@ -1404,11 +1405,29 @@ function trimChanged(seekTime = null) {
   renderVideoTrim(); renderClipTimeline(); renderOverlay(); renderClickEffect(); renderAnnotations(); scheduleSave();
 }
 
+function recordTrimUndo() {
+  state.trimUndoStack.push({
+    ranges: state.trimRanges.map(range => ({ ...range })),
+    selectedRangeId: state.selectedTrimRangeId,
+  });
+}
+
+function undoTrimEdit() {
+  const previous = state.trimUndoStack.pop();
+  if (!previous) return;
+  state.trimRanges = normalizeTrimRanges(previous.ranges, state.duration);
+  state.selectedTrimRangeId = state.trimRanges.some(range => range.id === previous.selectedRangeId)
+    ? previous.selectedRangeId
+    : state.trimRanges[0]?.id || '';
+  trimChanged();
+}
+
 function splitTrimAtPlayhead() {
   const time = el.videoPlayer.currentTime || 0;
   const index = state.trimRanges.findIndex(range => time > range.startSec + .1 && time < range.endSec - .1);
   if (index < 0) return toast('请先把播放头移到保留片段中间。', 'warn');
   const range = state.trimRanges[index];
+  recordTrimUndo();
   state.trimRanges.splice(index, 1, { id: uid(), startSec: range.startSec, endSec: time }, { id: uid(), startSec: time, endSec: range.endSec });
   state.selectedTrimRangeId = state.trimRanges[index + 1].id;
   trimChanged();
@@ -1418,6 +1437,7 @@ function deleteSelectedTrimRange() {
   if (state.trimRanges.length <= 1) return toast('至少保留一个视频片段。', 'warn');
   const index = state.trimRanges.findIndex(range => range.id === state.selectedTrimRangeId);
   if (index < 0) return;
+  recordTrimUndo();
   const [removed] = state.trimRanges.splice(index, 1);
   const next = state.trimRanges[Math.min(index, state.trimRanges.length - 1)];
   state.selectedTrimRangeId = next.id;
@@ -1431,13 +1451,20 @@ function updateTrimBound(id, bound, value) {
   const range = state.trimRanges[index], previous = state.trimRanges[index - 1], next = state.trimRanges[index + 1];
   const number = Number(value);
   if (!Number.isFinite(number)) return;
-  if (bound === 'start') range.startSec = clamp(number, previous ? previous.endSec : 0, range.endSec - .1);
-  else range.endSec = clamp(number, range.startSec + .1, next ? next.startSec : state.duration);
+  const nextValue = bound === 'start'
+    ? clamp(number, previous ? previous.endSec : 0, range.endSec - .1)
+    : clamp(number, range.startSec + .1, next ? next.startSec : state.duration);
+  if (Math.abs(nextValue - range[bound === 'start' ? 'startSec' : 'endSec']) < .001) return;
+  recordTrimUndo();
+  if (bound === 'start') range.startSec = nextValue;
+  else range.endSec = nextValue;
   state.selectedTrimRangeId = id;
   trimChanged();
 }
 
 function resetVideoTrim() {
+  if (state.trimRanges.length === 1 && state.trimRanges[0].startSec <= .001 && state.trimRanges[0].endSec >= state.duration - .001) return;
+  recordTrimUndo();
   state.trimRanges = [{ id: uid(), startSec: 0, endSec: state.duration }];
   state.selectedTrimRangeId = state.trimRanges[0].id;
   trimChanged(0);
@@ -3520,6 +3547,7 @@ function resetProject({ silent = false } = {}) {
   state.videoFile = null; state.videoUrl = ''; state.videoName = ''; state.videoClips = []; state.clipReorderId = '';
   state.duration = 0; state.width = 0; state.height = 0;
   state.trimStartSec = 0; state.trimEndSec = 0; state.trimRanges = []; state.selectedTrimRangeId = '';
+  state.trimUndoStack = [];
   $('#video-file').value = '';
   el.videoPlayer.pause(); el.videoPlayer.removeAttribute('src'); el.videoPlayer.load();
   el.videoPlayer.hidden = true; el.videoEmpty.hidden = false; el.videoMeta.hidden = true;
@@ -3905,6 +3933,9 @@ function loadProject(project) {
   state.trimStartSec = clamp(project.trimStartSec ?? 0, 0, Math.max(0, state.duration - .1));
   state.trimEndSec = state.duration ? clamp(project.trimEndSec ?? state.duration, state.trimStartSec + .1, state.duration) : 0;
   state.trimRanges = state.duration ? normalizeTrimRanges(project.trimRanges, state.duration, state.trimStartSec, state.trimEndSec) : [];
+  state.trimUndoStack = state.duration && Array.isArray(project.trimUndoStack)
+    ? project.trimUndoStack.map(entry => ({ ranges: normalizeTrimRanges(entry?.ranges, state.duration), selectedRangeId: String(entry?.selectedRangeId || '') }))
+    : [];
   state.selectedTrimRangeId = state.trimRanges[0]?.id || '';
   state.cardPosition = project.cardPosition === 'top' ? 'top' : 'bottom';
   const defaults = project.typographyDefaults || state.typographyDefaults;
@@ -4249,6 +4280,7 @@ function registerEvents() {
   });
   $('#trim-split').addEventListener('click', splitTrimAtPlayhead);
   $('#trim-delete').addEventListener('click', deleteSelectedTrimRange);
+  $('#trim-undo').addEventListener('click', undoTrimEdit);
   $('#trim-reset').addEventListener('click', resetVideoTrim);
   $('#clip-timeline-split').addEventListener('click', splitTrimAtPlayhead);
   $('#clip-timeline-delete').addEventListener('click', deleteSelectedTrimRange);
