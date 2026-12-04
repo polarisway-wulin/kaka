@@ -587,8 +587,7 @@ async function switchProject(projectId) {
   state.projectId = projectId;
   try { localStorage.setItem(ACTIVE_PROJECT_KEY, projectId); } catch {}
   $('#project-manager-dialog').close();
-  if (project.videoClips?.length) document.documentElement.classList.add('restoring-video');
-  loadProject(project);
+  loadProject(project, { showRestore: true });
   await restoreProjectAssets(projectId, project).catch(() => toast('项目设置已恢复，但部分配音或图片素材恢复失败。', 'warn'));
   await state.projectSaveQueue.catch(() => {});
   renderProjectLibrary();
@@ -3959,9 +3958,9 @@ function exportGuide(format = 'txt') {
   }
 }
 
-function loadProject(project) {
+function loadProject(project, { showRestore = false } = {}) {
   const restoreRevision = ++state.videoRestoreRevision;
-  document.documentElement.classList.toggle('restoring-video', Boolean(project.videoName || project.videoClips?.length));
+  document.documentElement.classList.toggle('restoring-video', showRestore && Boolean(project.videoName || project.videoClips?.length));
   clearStillTimer(); state.playedFreezeIds.clear();
   el.videoPlayer.pause();
   if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
@@ -4830,7 +4829,6 @@ async function initStudio() {
   const savedProject = await initializeProjectLibrary();
   registerEvents();
   if (savedProject) {
-    if (savedProject.videoName || savedProject.videoClips?.length) document.documentElement.classList.add('restoring-video');
     loadProject(savedProject);
     await restoreProjectAssets(state.projectId, savedProject).catch(() => toast('项目进度已恢复，但部分配音或图片素材未能恢复。', 'warn'));
   } else {
