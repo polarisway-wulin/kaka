@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=87">
+    <link rel="stylesheet" href="./app.css?v=88">
   </head>
   <body>
     <template id="access-gate-template">
@@ -437,7 +437,6 @@
           <div id="panel-voice" class="inspector-panel" role="tabpanel" aria-labelledby="tab-voice" hidden>
             <div class="panel-heading"><h2>文字配音工作台</h2><p>自己添加朗读文字，生成后可在下方配音轨拖动位置</p></div>
             <div class="voice-engine-note" id="voice-engine-note">正在读取可用音色…</div>
-            <button id="voice-doubao-settings" class="tiny-text-button voice-doubao-settings" type="button">设置豆包音色</button>
             <div class="voice-picker-heading"><strong>选择音色</strong><button id="voice-preview-sample" class="tiny-text-button" type="button" disabled>试听所选音色</button></div>
             <audio id="voice-sample-audio" class="voice-sample-audio" controls preload="none" hidden aria-label="音色试听播放器"></audio>
             <div id="voice-choice-list" class="voice-choice-list" role="radiogroup" aria-label="配音音色"></div>
@@ -484,13 +483,6 @@
         </div>
         <div class="field-group"><label for="ai-model-input">视觉与文本模型</label><input id="ai-model-input" type="text" autocomplete="off" spellcheck="false" value="qwen3-vl-plus" placeholder="qwen3-vl-plus"></div>
         <p class="field-hint">百炼语音识别使用 qwen3-asr-flash；模型可在百炼控制台开通和查看。</p>
-        <section class="doubao-tts-settings">
-          <h3>豆包语音音色（可选）</h3>
-          <p class="field-hint">输入火山引擎语音 API Key，可解锁豆包女声音色。密钥仅保存在本机服务内存中；豆包语音按文本字符计费。</p>
-          <div class="field-group"><label for="doubao-tts-key">火山引擎语音 API Key</label><input id="doubao-tts-key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴火山引擎 API Key"></div>
-          <div class="voice-provider-actions"><button id="doubao-tts-save" class="secondary-button" type="button">保存豆包 Key</button><button id="doubao-tts-clear" class="danger-text-button" type="button">清除豆包 Key</button><a href="https://docs.volcengine.com/docs/doubao-voice/voice-list-3-0-1?lang=zh" target="_blank" rel="noreferrer">音色列表</a><a href="https://docs.volcengine.com/docs/doubao-voice/seed-tts-3-0-http-streaming?lang=zh" target="_blank" rel="noreferrer">API Key/接口说明</a></div>
-          <div id="doubao-tts-feedback" class="field-hint" aria-live="polite"></div>
-        </section>
         <div class="modal-actions"><button id="api-clear" class="danger-text-button" type="button">清除本次设置</button><button id="api-save" class="primary-button" type="submit">保存在本次会话</button></div>
         <div id="api-feedback" class="field-hint" aria-live="polite"></div>
       </form>
@@ -612,6 +604,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=156"></script>
+    <script type="module" src="./app.js?v=157"></script>
   </body>
 </html>

@@ -13,8 +13,6 @@ import { stepOverlayMarkup, annotationMarkup } from './public/overlay-template.j
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const DATA_DIR = path.join(ROOT, 'data');
-const VOICE_LIBRARY = path.join(DATA_DIR, 'voice-library.json');
 const LOCAL_OCR_SOURCE = path.join(ROOT, 'tools', 'local-ocr.m');
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
@@ -29,33 +27,9 @@ const INTRO_FONT_FAMILIES = new Set([
   'FangSong, STFangsong, serif',
   'Arial, sans-serif',
 ]);
-const DEFAULT_VOICES = [
-  { id: 'capcut-narrator-m', name: '解说小帅', group: '解说', access: 'verify', note: '请在当前剪映账号内核验可用状态' },
-  { id: 'capcut-magnetic-m', name: '磁性男声', group: '男声', access: 'verify', note: '请在当前剪映账号内核验可用状态' },
-  { id: 'capcut-gentle-f', name: '温柔女声', group: '女声', access: 'verify', note: '请在当前剪映账号内核验可用状态' },
-  { id: 'capcut-knowledge-m', name: '知识男声', group: '知识讲解', access: 'verify', note: '请在当前剪映账号内核验可用状态' },
-  { id: 'capcut-knowledge-f', name: '知性女声', group: '知识讲解', access: 'verify', note: '请在当前剪映账号内核验可用状态' },
-  { id: 'capcut-warm-f', name: '亲切女声', group: '女声', access: 'verify', note: '请在当前剪映账号内核验可用状态' },
-];
-const QWEN_TTS_VOICES = [
-  { id: 'longanhuan_v3.1', name: '龙安欢', group: '温柔女声', description: '自然、温和，适合教程讲解' },
-  { id: 'longanlingxin_v3.1', name: '龙安灵心', group: '知性女声', description: '清晰、自然，适合知识讲解' },
-  { id: 'longanfengyue_v3.1', name: '龙安风月', group: '亲切女声', description: '温暖、柔和，适合日常讲解' },
-  { id: 'yuxiaoyun_v3.1', name: '俞晓云', group: '活力女声', description: '明亮、亲切，适合产品介绍' },
-];
-const DOUBAO_FEMALE_TTS_VOICES = [
-  { id: 'multi_female_wenroushunv_v3_uranus_bigtts', name: '温柔淑女 3.0', group: '女声 · 剪映同款', description: '自然温柔，适合讲解旁白' },
-  { id: 'multi_female_chunribu_v3_uranus_bigtts', name: '春日部姐姐 3.0', group: '女声 · 剪映同款', description: '亲切活泼，适合教程旁白' },
-  { id: 'multi_female_zhixingnv_v3_uranus_bigtts', name: '知性女声 3.0', group: '知性女声', description: '清楚、沉稳，适合知识讲解' },
-  { id: 'multi_female_wenrouxiaoya_v3_uranus_bigtts', name: '温柔小雅 3.0', group: '温柔女声', description: '温和自然，适合视频讲解' },
-  { id: 'multi_female_qiaopinv_v3_uranus_bigtts', name: '俏皮女声 3.0', group: '活力女声', description: '轻快有活力' },
-  { id: 'multi_female_tvbnv_v3_uranus_bigtts', name: 'TVB 女声 3.0', group: '粤语女声 · 剪映同款', description: '粤语口音' },
-];
 
 const sessionAIConfigs = new Map();
-const sessionDoubaoTtsKeys = new Map();
 const accessSessions = new Map();
-let voiceCache = null;
 const renderJobs = new Map();
 const localParseJobs = new Map();
 
@@ -87,10 +61,6 @@ function getAIConfig(sessionId = '') {
         workspaceId: '',
         model: process.env.OPENAI_VISION_MODEL || 'gpt-6.1-terra',
       };
-}
-
-function getDoubaoTtsApiKey(sessionId = '') {
-  return sessionDoubaoTtsKeys.get(sessionId) || process.env.VOLCENGINE_TTS_API_KEY || '';
 }
 
 function getAccessSession(req) {
@@ -515,79 +485,30 @@ function parseOutput(response) {
   return JSON.parse(response.output_text);
 }
 
-async function getVoiceLibrary() {
-  if (voiceCache) return voiceCache;
-  try {
-    voiceCache = JSON.parse(await readFile(VOICE_LIBRARY, 'utf8'));
-  } catch {
-    voiceCache = DEFAULT_VOICES;
-  }
-  return voiceCache;
-}
-
 let macTtsVoiceCache = null;
 async function getMacTtsVoices() {
   if (macTtsVoiceCache) return macTtsVoiceCache;
   const say = await which('say');
   const result = await run(say, ['-v', '?'], 10000);
   const rows = `${result.stdout}\n${result.stderr}`.split(/\r?\n/).map(line => line.match(/^(.+?)\s{2,}(zh_CN|zh_TW|zh_HK)\s+#\s*(.*)$/)).filter(Boolean);
+  const femaleVoiceLabels = new Map([
+    ['Tingting@@zh_CN', { name: 'Tingting（婷婷）', group: '普通话女声' }],
+    ['Meijia@@zh_TW', { name: 'Meijia（美佳）', group: '台湾普通话女声' }],
+    ['Sinji@@zh_HK', { name: 'Sinji（善怡）', group: '粤语女声' }],
+    ['Flo (中文（中国大陆）)@@zh_CN', { name: 'Flo', group: '普通话女声' }],
+    ['Grandma (中文（中国大陆）)@@zh_CN', { name: 'Grandma', group: '年长普通话女声' }],
+    ['Sandy (中文（中国大陆）)@@zh_CN', { name: 'Sandy', group: '普通话女声' }],
+    ['Shelley (中文（中国大陆）)@@zh_CN', { name: 'Shelley', group: '普通话女声' }],
+  ]);
   const unique = new Map();
   for (const [, fullName, locale, sample] of rows) {
     const id = `${fullName}@@${locale}`;
-    if (!unique.has(id)) unique.set(id, { id, name: fullName.split(/\s/)[0], group: locale === 'zh_CN' ? '普通话' : locale === 'zh_TW' ? '台湾口音' : '粤语', description: sample.slice(0, 42), engine: 'macos' });
+    const label = femaleVoiceLabels.get(id);
+    if (label && !unique.has(id)) unique.set(id, { id, ...label, description: sample.slice(0, 42), engine: 'macos' });
   }
-  macTtsVoiceCache = [...unique.values()].filter(voice => voice.id.startsWith('Tingting@@zh_CN'));
+  macTtsVoiceCache = [...unique.values()];
   if (!macTtsVoiceCache.length) throw new Error('本机没有可用的中文系统音色。');
   return macTtsVoiceCache;
-}
-
-async function synthesizeQwenSpeech(config, text, voiceId) {
-  if (config.provider !== 'qwen' || !aiIsConfigured(config)) throw new Error('请先在“AI 设置”中配置百炼 API Key 和 Workspace ID。');
-  if (!QWEN_TTS_VOICES.some(voice => voice.id === voiceId)) throw new Error('所选音色不可用，请重新选择。');
-  const endpoint = `https://${config.workspaceId}.cn-beijing.maas.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer`;
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: 'qwen-audio-3.1-tts-flash', input: { text, voice: voiceId, format: 'mp3', sample_rate: 24000 } }),
-    signal: AbortSignal.timeout(90000),
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.message || payload.error?.message || `百炼语音合成失败 (${response.status})`);
-  const audio = payload.output?.audio;
-  if (audio?.data) return Buffer.from(audio.data, 'base64');
-  if (audio?.url) {
-    const audioResponse = await fetch(audio.url, { signal: AbortSignal.timeout(60000) });
-    if (!audioResponse.ok) throw new Error('无法下载合成后的语音文件。');
-    return Buffer.from(await audioResponse.arrayBuffer());
-  }
-  throw new Error('百炼没有返回语音文件。');
-}
-
-async function synthesizeDoubaoSpeech(sessionId, text, voiceId) {
-  const apiKey = getDoubaoTtsApiKey(sessionId);
-  if (!apiKey) throw new Error('请在“AI 服务设置”中配置豆包语音 API Key 后再使用豆包音色。');
-  if (!DOUBAO_FEMALE_TTS_VOICES.some(voice => voice.id === voiceId)) throw new Error('所选豆包音色不可用，请重新选择。');
-  const endpoint = `https://voice.cn-beijing.volces.com/api/v3/text-to-speech/${encodeURIComponent(voiceId)}/streaming`;
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'X-Api-Key': apiKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, model_id: 'doubao-seed-tts-3.0', language_code: 'zh', output_format: { format: 'mp3', sample_rate: 24000 }, enable_subtitle: false }),
-    signal: AbortSignal.timeout(90000),
-  });
-  const body = await response.text();
-  const chunks = [];
-  let errorMessage = '';
-  for (const line of body.split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    let event;
-    try { event = JSON.parse(line); } catch { continue; }
-    if (event.event === 'audio' && event.audio) chunks.push(Buffer.from(event.audio, 'base64'));
-    if (event.event === 'error') errorMessage = event.error?.message || '豆包语音合成失败。';
-  }
-  if (!response.ok) throw new Error(errorMessage || `豆包语音合成失败 (${response.status})`);
-  if (errorMessage) throw new Error(errorMessage);
-  if (!chunks.length) throw new Error('豆包没有返回语音文件。');
-  return Buffer.concat(chunks);
 }
 
 async function synthesizeMacSpeech(text, voiceId) {
@@ -605,12 +526,6 @@ async function synthesizeMacSpeech(text, voiceId) {
     await run(await which('ffmpeg'), ['-hide_banner', '-loglevel', 'error', '-y', '-i', aiffPath, '-ac', '1', '-ar', '24000', '-codec:a', 'libmp3lame', '-b:a', '96k', mp3Path], 120000);
     return await readFile(mp3Path);
   } finally { await rm(workDir, { recursive: true, force: true }).catch(() => {}); }
-}
-
-async function saveVoiceLibrary(voices) {
-  await mkdir(DATA_DIR, { recursive: true });
-  voiceCache = voices;
-  await writeFile(VOICE_LIBRARY, JSON.stringify(voices, null, 2), 'utf8');
 }
 
 const AI_SCHEMA = videoStepSchema();
@@ -1811,7 +1726,7 @@ async function handler(req, res) {
         model: config.model,
         workspaceId: config.workspaceId,
         ffmpegAvailable,
-        tts: 'qwen-or-local-macos',
+        tts: 'macos-free',
       });
     }
     if (req.method === 'POST' && url.pathname === '/api/session-key') {
@@ -1835,53 +1750,15 @@ async function handler(req, res) {
       const config = getAIConfig(req.accessSession.id);
       return json(res, 200, { configured: aiIsConfigured(config), provider: config.provider, model: config.model, workspaceId: config.workspaceId });
     }
-    if (req.method === 'POST' && url.pathname === '/api/session-doubao-tts-key') {
-      const body = await receiveJson(req, 10000);
-      const key = String(body.key || '').trim();
-      if (!key && !getDoubaoTtsApiKey(req.accessSession.id)) return json(res, 400, { error: '请填写火山引擎豆包语音 API Key。' });
-      if (key.length > 512) return json(res, 400, { error: '豆包语音 API Key 格式不正确。' });
-      if (key) sessionDoubaoTtsKeys.set(req.accessSession.id, key);
-      return json(res, 200, { configured: Boolean(getDoubaoTtsApiKey(req.accessSession.id)), stored: key ? 'memory-only' : 'environment' });
-    }
-    if (req.method === 'DELETE' && url.pathname === '/api/session-doubao-tts-key') {
-      sessionDoubaoTtsKeys.delete(req.accessSession.id);
-      return json(res, 200, { configured: Boolean(getDoubaoTtsApiKey(req.accessSession.id)) });
-    }
-    if (req.method === 'GET' && url.pathname === '/api/voices') return json(res, 200, { voices: await getVoiceLibrary() });
-    if (req.method === 'PUT' && url.pathname === '/api/voices') {
-      const body = await receiveJson(req, 200_000);
-      if (!Array.isArray(body.voices) || body.voices.length > 500) return json(res, 400, { error: '音色列表格式不正确。' });
-      const voices = body.voices.map((voice, index) => ({
-        id: String(voice.id || `voice-${index}-${Date.now()}`).slice(0, 120),
-        name: String(voice.name || '').trim().slice(0, 100),
-        group: String(voice.group || '未分类').slice(0, 60),
-        access: ['free', 'vip', 'verify'].includes(voice.access) ? voice.access : 'verify',
-        favorite: Boolean(voice.favorite),
-      })).filter(voice => voice.name);
-      await saveVoiceLibrary(voices);
-      return json(res, 200, { voices });
-    }
     if (req.method === 'GET' && url.pathname === '/api/tts/voices') {
-      const config = getAIConfig(req.accessSession.id);
-      const voices = [];
-      try { voices.push(...(await getMacTtsVoices()).map(voice => ({ ...voice, available: true }))); } catch {}
-      if (config.provider === 'qwen' && aiIsConfigured(config)) voices.push(...QWEN_TTS_VOICES.map(voice => ({ ...voice, engine: 'qwen', available: true })));
-      const doubaoConfigured = Boolean(getDoubaoTtsApiKey(req.accessSession.id));
-      voices.push(...DOUBAO_FEMALE_TTS_VOICES.map(voice => ({ ...voice, engine: 'doubao', available: doubaoConfigured })));
-      return json(res, 200, { engine: 'macos', doubaoConfigured, qwenConfigured: config.provider === 'qwen' && aiIsConfigured(config), voices });
+      return json(res, 200, { engine: 'macos', voices: await getMacTtsVoices() });
     }
     if (req.method === 'POST' && url.pathname === '/api/tts/generate') {
       const body = await receiveJson(req, 100_000);
       const text = String(body.text || '').trim();
       if (!text) return json(res, 400, { error: '先输入要朗读的文字。' });
       if (text.length > 1200) return json(res, 400, { error: '单段文字最多 1200 字，请拆成多段生成。' });
-      const engine = ['qwen', 'doubao'].includes(body.engine) ? body.engine : 'macos';
-      const config = getAIConfig(req.accessSession.id);
-      const audio = engine === 'qwen'
-        ? await synthesizeQwenSpeech(config, text, String(body.voiceId || ''))
-        : engine === 'doubao'
-          ? await synthesizeDoubaoSpeech(req.accessSession.id, text, String(body.voiceId || ''))
-          : await synthesizeMacSpeech(text, String(body.voiceId || ''));
+      const audio = await synthesizeMacSpeech(text, String(body.voiceId || ''));
       res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store' });
       return res.end(audio);
     }
@@ -1916,7 +1793,6 @@ async function handler(req, res) {
   }
 }
 
-await mkdir(DATA_DIR, { recursive: true });
 const server = createServer(handler);
 server.requestTimeout = 0;
 server.headersTimeout = 120000;

@@ -118,7 +118,7 @@ const state = {
   speedSegments: [], freezeFrames: [], freezeTimer: null, activeFreezePlayback: null, previewFreezeSeek: null, playedFreezeIds: new Set(), lastPlaybackSourceTime: 0, markerReorderId: '', effectOne: { enabled: false, handScale: 1.5, rippleColor: '#87c7f0', rippleOpacity: 78 }, effectTwo: { enabled: false, handScale: 2.25 }, persistentHand: { enabled: false }, maskRadiusDefault: readMaskRadiusDefault(), maskOpacityDefault: readMaskOpacityDefault(), effectThree: { enabled: false, maskOpacity: readMaskOpacityDefault(), shape: 'rectangle', maskRadius: readMaskRadiusDefault() }, effectPointMode: false, clickEffectRenderTime: 0,
   keepSourceAudio: true, sessionApiKey: false, aiProvider: 'qwen', aiModel: 'qwen3-vl-plus', workspaceId: '',
   stepAudioFiles: new Map(), stepAudioNames: new Map(), globalAudioFile: null, globalAudioName: '', selectedAnnotationId: '', targetDrag: null,
-  voiceSegments: [], voiceSegmentFiles: new Map(), voiceSegmentPreviewUrls: new Map(), voiceVoices: [], doubaoTtsConfigured: false, voiceEngine: 'macos', voiceId: '', selectedVoiceSegmentId: '', voiceTimelineOpen: false, voiceTrackDrag: null, voicePreviewPlayers: new Map(), voiceSampleUrl: '', voiceGenerating: false, voiceGenerationRevision: 0,
+  voiceSegments: [], voiceSegmentFiles: new Map(), voiceSegmentPreviewUrls: new Map(), voiceVoices: [], voiceEngine: 'macos', voiceId: '', selectedVoiceSegmentId: '', voiceTimelineOpen: false, voiceTrackDrag: null, voicePreviewPlayers: new Map(), voiceSampleUrl: '', voiceGenerating: false, voiceGenerationRevision: 0,
 };
 
 const el = {
@@ -3744,18 +3744,13 @@ async function loadVoiceOptions() {
   try {
     const result = await requestApi('/api/tts/voices');
     state.voiceVoices = Array.isArray(result.voices) ? result.voices : [];
-    state.doubaoTtsConfigured = Boolean(result.doubaoConfigured);
-    const available = state.voiceVoices.filter(voice => voice.available !== false);
+    const available = state.voiceVoices;
     if (!available.length) throw new Error('没有可用的中文音色。');
     let selected = available.find(voice => voice.id === state.voiceId);
     if (!selected) selected = available.find(voice => voice.id === 'Tingting@@zh_CN') || available[0];
     state.voiceId = selected.id; state.voiceEngine = selected.engine || 'macos';
     renderVoiceChoices();
-    $('#voice-engine-note').textContent = state.voiceEngine === 'qwen'
-      ? '当前音色使用百炼在线合成，可能产生模型调用费用。'
-      : state.voiceEngine === 'doubao'
-        ? '当前音色使用豆包语音 3.0，按火山引擎账号计费。'
-        : state.doubaoTtsConfigured ? '保留的 Tingting 使用本机合成；豆包女声已解锁。' : '保留的 Tingting 使用本机合成；设置豆包 API Key 后可用新增女声。';
+    $('#voice-engine-note').textContent = '免费使用本机 macOS 中文女声合成，不需要配置 API，也不会调用在线配音服务。';
     $('#voice-preview-sample').disabled = false;
     $('#voice-apply-all').disabled = !state.voiceSegments.length;
     $('#voice-generate-all').disabled = !state.voiceSegments.some(segment => segment.text.trim()) || state.voiceGenerating;
@@ -3771,7 +3766,7 @@ async function loadVoiceOptions() {
 function renderVoiceChoices() {
   const list = $('#voice-choice-list');
   if (!list) return;
-  list.innerHTML = state.voiceVoices.map(voice => `<button class="voice-choice-card${voice.id === state.voiceId ? ' is-selected' : ''}${voice.available === false ? ' is-locked' : ''}" type="button" role="radio" aria-checked="${voice.id === state.voiceId}" aria-disabled="${voice.available === false}" ${voice.available === false ? 'disabled' : ''} data-voice-choice="${esc(voice.id)}"><span class="voice-choice-avatar" aria-hidden="true">♫</span><span class="voice-choice-copy"><strong>${esc(voice.name)}</strong><small>${esc(voice.group || '')}</small><small>${esc(voice.available === false ? '需要配置豆包 API Key' : voice.description || '')}</small></span><span class="voice-choice-check" aria-hidden="true">${voice.id === state.voiceId ? '✓' : voice.available === false ? '🔒' : ''}</span></button>`).join('');
+  list.innerHTML = state.voiceVoices.map(voice => `<button class="voice-choice-card${voice.id === state.voiceId ? ' is-selected' : ''}" type="button" role="radio" aria-checked="${voice.id === state.voiceId}" data-voice-choice="${esc(voice.id)}"><span class="voice-choice-avatar" aria-hidden="true">♫</span><span class="voice-choice-copy"><strong>${esc(voice.name)}</strong><small>${esc(voice.group || '')}</small><small>${esc(voice.description || '免费本机音色')}</small></span><span class="voice-choice-check" aria-hidden="true">${voice.id === state.voiceId ? '✓' : ''}</span></button>`).join('');
 }
 
 function setVoiceTimelineOpen(open) {
@@ -4925,7 +4920,7 @@ function registerEvents() {
     const choice = event.target.closest('[data-voice-choice]');
     if (!choice) return;
     const voice = state.voiceVoices.find(item => item.id === choice.dataset.voiceChoice);
-    if (!voice || voice.available === false) return;
+    if (!voice) return;
     state.voiceId = voice.id; state.voiceEngine = voice.engine || 'macos';
     renderVoiceChoices(); renderVoiceSegments(); scheduleSave();
   });
@@ -4943,26 +4938,6 @@ function registerEvents() {
       player.play().catch(() => toast('试听音频已准备好，请点击播放器上的播放键。', 'warn'));
     } catch (error) { $('#voice-generation-status').textContent = error.message || '音色试听失败。'; }
     finally { state.voiceGenerating = false; button.disabled = !state.voiceVoices.length; renderVoiceSegments(); }
-  });
-  $('#voice-doubao-settings').addEventListener('click', () => {
-    $('#api-dialog').showModal();
-    requestAnimationFrame(() => { $('.doubao-tts-settings')?.scrollIntoView({ block: 'nearest' }); $('#doubao-tts-key').focus(); });
-  });
-  $('#doubao-tts-save').addEventListener('click', async () => {
-    try {
-      const result = await requestApi('/api/session-doubao-tts-key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: $('#doubao-tts-key').value.trim() }) });
-      $('#doubao-tts-key').value = '';
-      $('#doubao-tts-feedback').textContent = result.stored === 'environment' ? '已使用本机环境中的豆包 Key。' : '豆包 Key 已保存在本机服务内存中，停止服务后清除。';
-      await loadVoiceOptions();
-    } catch (error) { $('#doubao-tts-feedback').textContent = error.message || '豆包 Key 保存失败。'; }
-  });
-  $('#doubao-tts-clear').addEventListener('click', async () => {
-    try {
-      const result = await requestApi('/api/session-doubao-tts-key', { method: 'DELETE' });
-      $('#doubao-tts-key').value = '';
-      $('#doubao-tts-feedback').textContent = result.configured ? '本次设置已清除，但本机环境仍配置了豆包 Key。' : '豆包 Key 已清除。';
-      await loadVoiceOptions();
-    } catch (error) { $('#doubao-tts-feedback').textContent = error.message || '豆包 Key 清除失败。'; }
   });
   $('#voice-apply-all').addEventListener('click', () => {
     state.voiceSegments = state.voiceSegments.map(segment => ({ ...segment, voiceId: state.voiceId, engine: state.voiceEngine }));
