@@ -4021,6 +4021,7 @@ function resetProject({ silent = false } = {}) {
   clearTimeout(saveTimer);
   const removedProjectMedia = !silent ? { projectId: state.projectId, clips: [...state.videoClips] } : null;
   state.videoRestoreRevision += 1;
+  state.clipThumbnailRevision += 1; state.clipTimelineThumbnails = []; state.clipTimelineDrag = null;
   void writeVideoCache([]).catch(() => {});
   if (removedProjectMedia) void deleteProjectAssetsAndClips(removedProjectMedia.projectId, removedProjectMedia.clips).catch(() => {});
   document.documentElement.classList.remove('restoring-video');
@@ -4087,6 +4088,7 @@ function resetProject({ silent = false } = {}) {
   state.duration = 0; state.width = 0; state.height = 0;
   state.trimStartSec = 0; state.trimEndSec = 0; state.trimRanges = []; state.selectedTrimRangeId = '';
   state.trimUndoStack = [];
+  renderClipTimeline();
   $('#video-file').value = '';
   el.videoPlayer.pause(); el.videoPlayer.removeAttribute('src'); el.videoPlayer.load();
   el.videoPlayer.hidden = true; el.videoEmpty.hidden = false; el.videoMeta.hidden = true;
