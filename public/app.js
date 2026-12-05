@@ -4988,7 +4988,10 @@ function registerEvents() {
       renderVoiceSegments(); scheduleSave(); return;
     }
     const card = event.target.closest('[data-voice-card]');
-    if (card) { state.selectedVoiceSegmentId = card.dataset.voiceCard; renderVoiceSegments(); }
+    if (card && !event.target.closest('textarea, input, button, select, label, a')) {
+      state.selectedVoiceSegmentId = card.dataset.voiceCard;
+      renderVoiceSegments();
+    }
   });
   el.voiceTimeline.addEventListener('pointerdown', beginVoiceTrackDrag);
   el.voiceTimeline.addEventListener('click', event => {
