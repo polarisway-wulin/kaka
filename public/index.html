@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=88">
+    <link rel="stylesheet" href="./app.css?v=89">
   </head>
   <body>
     <template id="access-gate-template">
@@ -143,7 +143,7 @@
               <div id="still-preview" class="still-preview" hidden aria-label="片头片尾预览">
                 <img id="still-preview-image" alt="">
                 <div id="still-preview-text" class="still-preview-text" hidden></div>
-                <div id="still-preview-points" class="still-preview-points" hidden></div>
+                <div id="still-preview-sections" class="still-cover-sections" hidden></div>
                 <div id="still-preview-missing" class="still-preview-missing" hidden>请重新选择这张图片</div>
               </div>
               <div id="step-overlay" class="step-overlay style-card position-bottom" hidden>
@@ -555,10 +555,17 @@
             <label>垂直位置 <span id="intro-text-y-label">39%</span><input id="intro-text-y" type="range" min="8" max="92" step="1" value="39"></label>
           </div>
           <div class="still-points-settings">
-            <label class="still-text-field">操作要点<textarea id="intro-points-text" rows="4" maxlength="300" placeholder="每行填写一条要点，例如：先完成授权，再进入商品管理"></textarea></label>
+            <div class="intro-section-editor-heading"><strong>封面内容模块</strong><span>按需添加，空内容不会显示在封面上</span></div>
+            <div id="intro-section-add-actions" class="intro-section-add-actions">
+              <button class="secondary-button" type="button" data-add-intro-section="scene">+ 功能场景</button>
+              <button class="secondary-button" type="button" data-add-intro-section="flow">+ 操作流程</button>
+              <button class="secondary-button" type="button" data-add-intro-section="reminder">+ 关键提醒</button>
+            </div>
+            <div id="intro-section-list" class="intro-section-list"></div>
+            <div class="intro-content-style-heading"><strong>内容文字样式</strong><span>应用到场景、流程和提醒</span></div>
             <div class="still-points-style-row">
               <label class="still-duration-field">字号（px）<input id="intro-points-size" type="number" min="14" max="80" step="1" value="28"></label>
-              <button id="intro-points-size-default" class="tiny-text-button" type="button" title="将当前操作要点字号保存为默认值">设为默认值</button>
+              <button id="intro-points-size-default" class="tiny-text-button" type="button" title="将当前封面内容字号保存为默认值">设为默认值</button>
               <label class="still-font-field">字体<select id="intro-points-font">
                 <option value="PingFang SC, Microsoft YaHei, sans-serif">苹方</option>
                 <option value="Songti SC, SimSun, serif">宋体</option>
@@ -568,12 +575,9 @@
                 <option value="FangSong, STFangsong, serif">仿宋</option>
                 <option value="Arial, sans-serif">Arial</option>
               </select></label>
-              <label class="still-color-field">要点颜色<input id="intro-points-color" type="color" value="#555b6c"></label>
+              <label class="still-color-field">内容颜色<input id="intro-points-color" type="color" value="#555b6c"></label>
             </div>
-            <div class="still-text-position-row">
-              <label>要点水平位置 <span id="intro-points-x-label">50%</span><input id="intro-points-x" type="range" min="10" max="90" step="1" value="50"></label>
-              <label class="still-points-position">要点垂直位置 <span id="intro-points-y-label">62%</span><input id="intro-points-y" type="range" min="42" max="88" step="1" value="62"></label>
-            </div>
+            <p class="still-settings-note">标题使用醒目边框。场景和提醒模块可分别增删；流程步骤可逐条添加、删除和填写。</p>
           </div>
         </section>
         <section class="still-settings-section">
@@ -605,6 +609,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=159"></script>
+    <script type="module" src="./app.js?v=160"></script>
   </body>
 </html>

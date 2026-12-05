@@ -221,8 +221,21 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .still-preview { position: absolute; z-index: 12; overflow: hidden; display: grid; place-items: center; background: #000; }
 .still-preview[hidden] { display: none; }
 .still-preview img { width: 100%; height: 100%; object-fit: cover; }
-.still-preview-text { position: absolute; left: 50%; top: 39%; width: 86%; transform: translate(-50%, -50%); color: var(--intro-text-color, #5b4bb7); font-size: var(--intro-text-size, 72px); line-height: 1.25; font-weight: 700; font-style: italic; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
-.still-preview-points { position: absolute; left: 50%; top: 62%; width: 82%; max-height: 34%; transform: translate(-50%, -50%); font-size: 28px; line-height: 1.55; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }
+.still-preview-text { position: absolute; z-index: 8; left: 50%; top: 39%; box-sizing: border-box; width: 86%; padding: .12em .24em; transform: translate(-50%, -50%); border: 2px solid #6557dc; border-radius: .16em; background: rgba(255,255,255,.78); color: var(--intro-text-color, #5b4bb7); font-size: var(--intro-text-size, 72px); line-height: 1.25; font-weight: 700; font-style: italic; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
+.still-cover-sections { position: absolute; z-index: 7; left: 50%; top: 48%; bottom: 4%; box-sizing: border-box; width: 86%; display: flex; flex-direction: column; gap: 10px; transform: translateX(-50%); overflow: hidden; font-size: 14px; line-height: 1.35; }
+.still-cover-section { flex: 0 0 auto; box-sizing: border-box; border: 1px solid rgba(222,226,236,.92); border-radius: 12px; padding: 12px 15px; color: #555b6c; }
+.still-cover-section.scene { background: rgba(247,246,255,.94); }
+.still-cover-section.reminder, .still-cover-section.legacy { background: rgba(238,243,249,.96); }
+.still-cover-section-heading { margin: 0 0 5px; color: #596985; font-size: .9em; font-weight: 700; }
+.still-cover-section.scene .still-cover-section-heading { color: #6254c9; }
+.still-cover-section-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.still-cover-flow { position: relative; display: grid; gap: 8px; min-height: 0; }
+.still-cover-flow::before { position: absolute; top: 18px; bottom: 18px; left: 15px; width: 2px; background: #d8d2fa; content: ""; }
+.still-cover-flow-step { position: relative; display: grid; grid-template-columns: 32px minmax(0,1fr); align-items: center; gap: 9px; box-sizing: border-box; min-height: 48px; border: 1px solid #e2e2ec; border-radius: 11px; padding: 7px 10px 7px 7px; background: rgba(255,255,255,.95); }
+.still-cover-flow-number { z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid #6859db; border-radius: 50%; background: #fff; color: #5d50c7; font-size: .66em; font-weight: 700; }
+.still-cover-flow-copy { min-width: 0; }
+.still-cover-flow-title { color: #34384b; font-size: .86em; font-weight: 700; overflow-wrap: anywhere; }
+.still-cover-flow-detail { margin-top: 2px; color: #72788b; font-size: .72em; white-space: pre-wrap; overflow-wrap: anywhere; }
 .still-preview-missing { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; color: #fff; font-size: 12px; background: rgba(0,0,0,.72); text-align: center; }
 .video-stage.is-cover video { object-fit: cover; }
 .video-stage.is-click-recording, .video-stage.is-click-recording video { cursor: crosshair; }
@@ -668,8 +681,25 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .still-text-position-row input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--accent); }
 .still-points-settings { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .still-points-style-row { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
-.still-points-position { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; color: var(--muted); font-size: 10px; }
-.still-points-position input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--accent); }
+.intro-section-editor-heading, .intro-content-style-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.intro-section-editor-heading strong, .intro-content-style-heading strong { font-size: 11px; }
+.intro-section-editor-heading span, .intro-content-style-heading span { color: var(--muted); font-size: 9px; }
+.intro-section-add-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.intro-section-add-actions .secondary-button { min-height: 29px; padding: 5px 8px; font-size: 10px; }
+.intro-section-list { display: grid; gap: 8px; }
+.intro-section-editor-card { display: grid; gap: 7px; border: 1px solid var(--line); border-radius: 6px; padding: 8px; background: #fbfbfe; }
+.intro-section-editor-card > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.intro-section-editor-card > header strong { font-size: 10px; }
+.intro-section-editor-card textarea { min-height: 48px; resize: vertical; }
+.intro-flow-editor-list { display: grid; gap: 6px; }
+.intro-flow-editor-step { display: grid; grid-template-columns: 24px minmax(0,1fr) 25px; align-items: start; gap: 5px; }
+.intro-flow-editor-number { padding-top: 7px; color: var(--accent); font-size: 9px; font-weight: 700; text-align: center; }
+.intro-flow-editor-fields { display: grid; gap: 4px; }
+.intro-flow-editor-fields input, .intro-flow-editor-fields textarea { width: 100%; box-sizing: border-box; padding: 6px; font-size: 10px; }
+.intro-flow-editor-fields textarea { min-height: 40px; }
+.intro-section-remove, .intro-flow-step-remove { border: 0; border-radius: 4px; padding: 4px; color: var(--red); background: transparent; cursor: pointer; }
+.intro-flow-add-step { justify-self: start; }
+.intro-content-style-heading { margin-top: 3px; }
 .still-settings-note { color: var(--muted); font-size: 10px; line-height: 1.5; }
 .still-defaults-section { background: #fafbfe; }
 .export-name-field { display: grid; gap: 6px; color: var(--muted); font-size: 11px; }

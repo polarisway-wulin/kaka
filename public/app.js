@@ -51,6 +51,34 @@ function normalizeIntroFontFamily(value) {
   return INTRO_FONT_CHOICES.some(([family]) => family === value) ? value : DEFAULT_INTRO_FONT;
 }
 
+function createIntroSection(type) {
+  const section = { id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', body: '', steps: [] };
+  if (type === 'flow') section.steps.push({ id: uid(), title: '', detail: '' });
+  return section;
+}
+
+function normalizeIntroSections(raw, legacyText = '') {
+  if (!Array.isArray(raw)) {
+    const text = String(legacyText || '').slice(0, 1200);
+    return text.trim() ? [{ ...createIntroSection('legacy'), heading: '操作要点', body: text }] : [];
+  }
+  return raw.slice(0, 12).filter(section => section && typeof section === 'object').map(section => {
+    const type = ['scene', 'flow', 'reminder', 'legacy'].includes(section?.type) ? section.type : 'scene';
+    return {
+      id: String(section.id || uid()), type,
+      heading: String(section.heading || (type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : type === 'legacy' ? '操作要点' : '')).slice(0, 24),
+      body: String(section.body || '').slice(0, 1600),
+      steps: type === 'flow' && Array.isArray(section.steps) ? section.steps.slice(0, 8).map(step => ({ id: String(step.id || uid()), title: String(step.title || '').slice(0, 80), detail: String(step.detail || '').slice(0, 240) })) : [],
+    };
+  });
+}
+
+function introSectionHasContent(section) {
+  return section.type === 'flow'
+    ? section.steps.some(step => step.title.trim() || step.detail.trim())
+    : Boolean(section.body.trim());
+}
+
 function readIntroTextStyleDefault() {
   const defaults = { textSize: readIntroTextSizeDefault(), textFontFamily: DEFAULT_INTRO_FONT, textItalic: true, textBold: true, textColor: '#5b4bb7', textX: 50, textY: 39, pointsTextSize: 28, pointsFontFamily: DEFAULT_INTRO_FONT, pointsColor: '#555b6c', pointsX: 50, pointsY: 62 };
   try {
@@ -109,7 +137,7 @@ const state = {
   title: '未命名教程', titleManuallyEdited: false, videoFile: null, videoUrl: '', videoName: '', duration: 0, trimStartSec: 0, trimEndSec: 0, trimRanges: [], selectedTrimRangeId: '', width: 0, height: 0,
   videoClips: [], clipReorderId: '', videoRestoreRevision: 0, trimUndoStack: [], clipTimelineThumbnails: [], clipThumbnailRevision: 0, clipTimelineDrag: null,
   introTextStyleDefault: { ...DEFAULT_INTRO_TEXT_STYLE },
-  intro: { file: null, url: '', name: '', durationSec: 5, text: '', pointsText: '', ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
+  intro: { file: null, url: '', name: '', durationSec: 5, text: '', pointsText: '', sections: [], ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
   stillImageDefaults: readStillImageApplyDefaults(), defaultStillImages: { intro: null, outro: null }, stillImagesExplicitlyApplied: false, previewTime: 0, previewMode: 'main', outputPlaying: false, stillTimer: null,
   manualGuide: '', transcript: '', visualSteps: [], visualStepsSource: '', reviewNotes: [], frames: [], steps: [], activeStepId: '', currentTime: 0, videoClickPoints: [], videoTextNotes: [], selectedVideoTextId: '', videoTextDrag: null,
   videoTextStyleDefault: { fontFamily: 'PingFang SC', fontSize: 40, bold: true, italic: false, color: '#ffffff', backgroundColor: '#252936', backgroundOpacity: 82 },
@@ -126,7 +154,7 @@ const el = {
   fileDrop: $('#file-drop'), chooseVideo: $('#choose-video'), emptyChooseVideo: $('#empty-choose-video'), videoMeta: $('#video-meta'),
   videoClipSection: $('#video-clips-section'), videoClipList: $('#video-clip-list'),
   videoTrim: $('#video-trim'), trimStart: $('#trim-start'), trimEnd: $('#trim-end'), trimSummary: $('#trim-summary'), trimTrack: $('#trim-track'), trimRangeList: $('#trim-range-list'),
-  stillPreview: $('#still-preview'), stillPreviewImage: $('#still-preview-image'), stillPreviewText: $('#still-preview-text'), stillPreviewPoints: $('#still-preview-points'), stillPreviewMissing: $('#still-preview-missing'),
+  stillPreview: $('#still-preview'), stillPreviewImage: $('#still-preview-image'), stillPreviewText: $('#still-preview-text'), stillPreviewSections: $('#still-preview-sections'), stillPreviewMissing: $('#still-preview-missing'),
   previewResolution: $('#preview-resolution'), videoPlayer: $('#video-player'), videoEmpty: $('#video-empty'), stage: $('#video-stage'), videoTextLayer: $('#video-text-layer'),
   stepOverlay: $('#step-overlay'), annotationLayer: $('#annotation-layer'), annotationShapes: $('#annotation-shapes'), stageLoading: $('#stage-loading'),
   processingProgress: $('#processing-progress'), processingPercent: $('#processing-percent'), processingDetail: $('#processing-detail'),
@@ -971,7 +999,7 @@ async function restoreCachedVideoClips(expectedIds, revision) {
 function snapshot() {
   return {
     version: 3, projectId: state.projectId, title: state.title, titleManuallyEdited: state.titleManuallyEdited, videoName: state.videoName, videoClips: state.videoClips.map(({ id, name, size, durationSec, width, height, importOrder }) => ({ id, name, size, durationSec, width, height, importOrder })), duration: state.duration, currentTime: state.currentTime, previewTime: state.previewTime, previewMode: state.previewMode, trimStartSec: state.trimStartSec, trimEndSec: state.trimEndSec, trimRanges: state.trimRanges, trimUndoStack: state.trimUndoStack, width: state.width, height: state.height, stillImagesExplicitlyApplied: state.stillImagesExplicitlyApplied,
-    intro: { name: state.intro.name, durationSec: state.intro.durationSec, text: state.intro.text, textSize: state.intro.textSize, textItalic: state.intro.textItalic, textBold: state.intro.textBold, textColor: state.intro.textColor, textFontFamily: state.intro.textFontFamily, textX: state.intro.textX, textY: state.intro.textY, pointsText: state.intro.pointsText, pointsTextSize: state.intro.pointsTextSize, pointsFontFamily: state.intro.pointsFontFamily, pointsColor: state.intro.pointsColor, pointsX: state.intro.pointsX, pointsY: state.intro.pointsY, defaultImageApplied: state.intro.defaultImageApplied }, outro: { name: state.outro.name, durationSec: state.outro.durationSec, defaultImageApplied: state.outro.defaultImageApplied },
+    intro: { name: state.intro.name, durationSec: state.intro.durationSec, text: state.intro.text, textSize: state.intro.textSize, textItalic: state.intro.textItalic, textBold: state.intro.textBold, textColor: state.intro.textColor, textFontFamily: state.intro.textFontFamily, textX: state.intro.textX, textY: state.intro.textY, sections: state.intro.sections, pointsTextSize: state.intro.pointsTextSize, pointsFontFamily: state.intro.pointsFontFamily, pointsColor: state.intro.pointsColor, defaultImageApplied: state.intro.defaultImageApplied }, outro: { name: state.outro.name, durationSec: state.outro.durationSec, defaultImageApplied: state.outro.defaultImageApplied },
     manualGuide: state.manualGuide, transcript: state.transcript, visualSteps: state.visualSteps, visualStepsSource: state.visualStepsSource, reviewNotes: state.reviewNotes,
     steps: state.steps, stepAudioNames: Object.fromEntries([...new Map([...state.stepAudioNames, ...[...state.stepAudioFiles].map(([id, file]) => [id, file.name])])]), globalAudioName: state.globalAudioFile?.name || state.globalAudioName || '',
     voiceSegments: state.voiceSegments.map(({ id, text, textStartSec, audioStartSec, audioDurationSec, audioName, voiceId, audioVoiceId, audioVoiceName, audioText, audioEngine, engine }) => ({ id, text, textStartSec, audioStartSec, audioDurationSec, audioName, voiceId, audioVoiceId, audioVoiceName, audioText, audioEngine, engine })), voiceSettings: { voiceId: state.voiceId },
@@ -1925,11 +1953,29 @@ function styleIntroPreviewText() {
   el.stillPreviewText.style.left = `${state.intro.textX}%`;
   el.stillPreviewText.style.top = `${state.intro.textY}%`;
   el.stillPreviewText.style.transform = state.intro.textItalic ? 'translate(-50%, -50%) skewX(-8deg)' : 'translate(-50%, -50%)';
-  el.stillPreviewPoints.style.fontSize = `${state.intro.pointsTextSize * scale}px`;
-  el.stillPreviewPoints.style.fontFamily = state.intro.pointsFontFamily;
-  el.stillPreviewPoints.style.color = state.intro.pointsColor;
-  el.stillPreviewPoints.style.left = `${state.intro.pointsX}%`;
-  el.stillPreviewPoints.style.top = `${state.intro.pointsY}%`;
+  const titleSize = state.intro.textSize * scale;
+  el.stillPreviewText.style.borderWidth = `${Math.max(1, 2 * scale)}px`;
+  el.stillPreviewText.style.padding = `${Math.max(2, titleSize * .12)}px ${Math.max(4, titleSize * .24)}px`;
+  el.stillPreviewSections.style.top = `${Math.max(46, Math.min(62, state.intro.textY + 8))}%`;
+  el.stillPreviewSections.style.fontSize = `${state.intro.pointsTextSize * scale}px`;
+  el.stillPreviewSections.style.fontFamily = state.intro.pointsFontFamily;
+  el.stillPreviewSections.style.color = state.intro.pointsColor;
+  el.stillPreviewSections.style.gap = `${Math.max(5, 10 * scale)}px`;
+  el.stillPreviewSections.style.paddingBottom = `${4 * scale}px`;
+}
+
+function renderStillPreviewSections(sections = state.intro.sections) {
+  const visibleSections = (Array.isArray(sections) ? sections : []).filter(introSectionHasContent);
+  el.stillPreviewSections.innerHTML = visibleSections.map(section => {
+    if (section.type === 'flow') {
+      const steps = section.steps.filter(step => step.title.trim() || step.detail.trim());
+      return `<div class="still-cover-flow">${steps.map((step, index) => `<div class="still-cover-flow-step"><span class="still-cover-flow-number">${String(index + 1).padStart(2, '0')}</span><div class="still-cover-flow-copy">${step.title.trim() ? `<div class="still-cover-flow-title">${esc(step.title)}</div>` : ''}${step.detail.trim() ? `<div class="still-cover-flow-detail">${esc(step.detail)}</div>` : ''}</div></div>`).join('')}</div>`;
+    }
+    const kind = section.type === 'scene' ? 'scene' : section.type === 'legacy' ? 'legacy' : 'reminder';
+    const heading = section.heading || (kind === 'scene' ? '功能场景' : kind === 'legacy' ? '操作要点' : '关键提醒');
+    return `<section class="still-cover-section ${kind}"><h3 class="still-cover-section-heading">${esc(heading)}</h3><p class="still-cover-section-body">${esc(section.body)}</p></section>`;
+  }).join('');
+  el.stillPreviewSections.hidden = !visibleSections.length;
 }
 
 function renderStillPreview(mode, position = state.previewTime) {
@@ -1944,8 +1990,7 @@ function renderStillPreview(mode, position = state.previewTime) {
   el.stillPreviewMissing.hidden = Boolean(still.url);
   el.stillPreviewText.textContent = mode === 'intro' ? state.intro.text : '';
   el.stillPreviewText.hidden = mode !== 'intro' || !state.intro.text.trim();
-  el.stillPreviewPoints.textContent = mode === 'intro' ? state.intro.pointsText : '';
-  el.stillPreviewPoints.hidden = mode !== 'intro' || !state.intro.pointsText.trim();
+  renderStillPreviewSections(mode === 'intro' ? state.intro.sections : []);
   styleIntroPreviewText();
   renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility(); updateTransportReadout();
 }
@@ -2055,9 +2100,8 @@ function syncStillSettingsDialog() {
   $('#intro-duration').value = state.intro.durationSec.toFixed(1);
   $('#outro-duration').value = state.outro.durationSec.toFixed(1);
   $('#intro-text').value = state.intro.text;
-  $('#intro-points-text').value = state.intro.pointsText || '';
   $('#intro-text-size').value = String(state.intro.textSize);
-  $('#intro-text-style-default').title = '将当前片头标题和操作要点的文字样式保存为默认值';
+  $('#intro-text-style-default').title = '将当前片头标题和封面内容文字样式保存为默认值';
   $('#intro-text-color-default').title = `恢复默认标题颜色 ${state.introTextStyleDefault.textColor || '#5b4bb7'}`;
   $('#intro-text-font').value = state.intro.textFontFamily;
   $('#intro-text-italic').checked = state.intro.textItalic;
@@ -2066,14 +2110,33 @@ function syncStillSettingsDialog() {
   $('#intro-points-size').value = String(state.intro.pointsTextSize);
   $('#intro-points-font').value = state.intro.pointsFontFamily;
   $('#intro-points-color').value = state.intro.pointsColor;
-  $('#intro-points-x').value = String(state.intro.pointsX);
-  $('#intro-points-x-label').textContent = `${state.intro.pointsX}%`;
-  $('#intro-points-y').value = String(state.intro.pointsY);
-  $('#intro-points-y-label').textContent = `${state.intro.pointsY}%`;
   $('#intro-text-x').value = String(state.intro.textX); $('#intro-text-x-label').textContent = `${state.intro.textX}%`;
   $('#intro-text-y').value = String(state.intro.textY); $('#intro-text-y-label').textContent = `${state.intro.textY}%`;
+  renderIntroSectionEditor();
   $('#intro-image-clear').disabled = !state.intro.name;
   $('#outro-image-clear').disabled = !state.outro.name;
+}
+
+function renderIntroSectionEditor() {
+  const container = $('#intro-section-list');
+  if (!container) return;
+  const labels = { scene: '功能场景', flow: '流程步骤', reminder: '关键提醒', legacy: '旧版操作要点' };
+  container.innerHTML = state.intro.sections.map((section, sectionIndex) => {
+    const remove = `<button class="intro-section-remove" type="button" data-intro-section-remove="${esc(section.id)}">删除模块</button>`;
+    if (section.type === 'flow') {
+      const rows = section.steps.map((step, index) => `<div class="intro-flow-editor-step"><span class="intro-flow-editor-number">${String(index + 1).padStart(2, '0')}</span><div class="intro-flow-editor-fields"><input type="text" maxlength="80" data-intro-flow-field="title" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" value="${esc(step.title)}" placeholder="步骤标题（可留空）"><textarea maxlength="240" data-intro-flow-field="detail" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" placeholder="步骤说明（可留空）">${esc(step.detail)}</textarea></div><button class="intro-flow-step-remove" type="button" data-intro-flow-remove="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" aria-label="删除此步骤">×</button></div>`).join('');
+      return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${labels.flow} ${sectionIndex + 1}<small>（封面不显示模块标题）</small></strong>${remove}</header><div class="intro-flow-editor-list">${rows}</div><button class="tiny-text-button intro-flow-add-step" type="button" data-intro-flow-add="${esc(section.id)}" ${section.steps.length >= 8 ? 'disabled' : ''}>+ 添加流程步骤</button></section>`;
+    }
+    const heading = section.heading || labels[section.type];
+    return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${esc(heading)}</strong>${remove}</header><textarea maxlength="1600" data-intro-section-body="${esc(section.id)}" placeholder="填写${esc(heading)}内容；留空则不显示">${esc(section.body)}</textarea></section>`;
+  }).join('');
+  for (const button of $$('#intro-section-add-actions [data-add-intro-section]')) button.disabled = state.intro.sections.length >= 12;
+}
+
+function refreshIntroContent() {
+  if (state.previewMode === 'intro' && state.intro.name) renderStillPreview('intro', state.previewTime);
+  else renderStillPreviewSections();
+  scheduleSave();
 }
 
 function bindStillDefaultImageEvents() {
@@ -4027,7 +4090,7 @@ function resetProject({ silent = false } = {}) {
   document.documentElement.classList.remove('restoring-video');
   clearStillTimer();
   for (const still of [state.intro, state.outro]) if (still.url) URL.revokeObjectURL(still.url);
-  state.intro = { file: null, url: '', name: '', durationSec: 5, text: '', pointsText: '', ...state.introTextStyleDefault, defaultImageApplied: false };
+  state.intro = { file: null, url: '', name: '', durationSec: 5, text: '', pointsText: '', sections: [], ...state.introTextStyleDefault, defaultImageApplied: false };
   state.outro = { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false };
   state.stillImagesExplicitlyApplied = false;
   state.previewTime = 0; state.previewMode = 'main'; state.outputPlaying = false;
@@ -4464,7 +4527,7 @@ function loadProject(project, { showRestore = false } = {}) {
   for (const still of [state.intro, state.outro]) if (still.url) URL.revokeObjectURL(still.url);
   state.intro = {
     file: null, url: '', name: String(project.intro?.name || ''), defaultImageApplied: project.intro?.defaultImageApplied === true,
-    durationSec: clamp(project.intro?.durationSec ?? 5, .1, 60), text: String(project.intro?.text || '').slice(0, 80), pointsText: String(project.intro?.pointsText || '').slice(0, 300),
+    durationSec: clamp(project.intro?.durationSec ?? 5, .1, 60), text: String(project.intro?.text || '').slice(0, 80), pointsText: '', sections: normalizeIntroSections(project.intro?.sections, project.intro?.pointsText),
     textSize: clamp(project.intro?.textSize ?? state.introTextStyleDefault.textSize, 12, 160),
     textItalic: project.intro?.textItalic ?? state.introTextStyleDefault.textItalic,
     textBold: project.intro?.textBold ?? state.introTextStyleDefault.textBold,
@@ -4727,15 +4790,15 @@ function registerEvents() {
       pointsTextSize: clamp($('#intro-points-size').value, 14, 80),
       pointsFontFamily: normalizeIntroFontFamily($('#intro-points-font').value),
       pointsColor: /^#[0-9a-fA-F]{6}$/.test($('#intro-points-color').value) ? $('#intro-points-color').value : '#555b6c',
-      pointsX: clamp($('#intro-points-x').value, 10, 90),
-      pointsY: clamp($('#intro-points-y').value, 42, 88),
+      pointsX: state.introTextStyleDefault.pointsX,
+      pointsY: state.introTextStyleDefault.pointsY,
     };
     try {
       localStorage.setItem(INTRO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.introTextStyleDefault));
       localStorage.setItem(INTRO_TEXT_SIZE_DEFAULT_KEY, String(state.introTextStyleDefault.textSize));
     } catch { toast('片头文字默认样式无法保存到本机。', 'error'); return; }
     syncStillSettingsDialog();
-    toast('已将当前片头标题和操作要点样式设为默认值。', 'success');
+    toast('已将当前片头标题和封面内容文字样式设为默认值。', 'success');
   });
   $('#intro-text-font').addEventListener('change', event => {
     state.intro.textFontFamily = normalizeIntroFontFamily(event.target.value);
@@ -4771,10 +4834,44 @@ function registerEvents() {
     if (state.previewMode === 'intro') styleIntroPreviewText();
     scheduleSave();
   });
-  $('#intro-points-text').addEventListener('input', event => {
-    state.intro.pointsText = event.target.value.slice(0, 300);
-    if (state.previewMode === 'intro') renderStillPreview('intro', state.previewTime);
-    scheduleSave();
+  $('#intro-section-add-actions').addEventListener('click', event => {
+    const button = event.target.closest('[data-add-intro-section]');
+    if (!button || state.intro.sections.length >= 12) return;
+    state.intro.sections.push(createIntroSection(button.dataset.addIntroSection));
+    renderIntroSectionEditor(); refreshIntroContent();
+  });
+  $('#intro-section-list').addEventListener('input', event => {
+    const sectionId = event.target.dataset.introSectionBody;
+    if (sectionId) {
+      const section = state.intro.sections.find(item => item.id === sectionId);
+      if (section) section.body = event.target.value.slice(0, 1600);
+      refreshIntroContent(); return;
+    }
+    const field = event.target.dataset.introFlowField;
+    if (!field) return;
+    const section = state.intro.sections.find(item => item.id === event.target.dataset.introSectionId);
+    const step = section?.steps.find(item => item.id === event.target.dataset.introStepId);
+    if (step) step[field] = event.target.value.slice(0, field === 'title' ? 80 : 240);
+    refreshIntroContent();
+  });
+  $('#intro-section-list').addEventListener('click', event => {
+    const removeSection = event.target.closest('[data-intro-section-remove]');
+    if (removeSection) {
+      state.intro.sections = state.intro.sections.filter(section => section.id !== removeSection.dataset.introSectionRemove);
+      renderIntroSectionEditor(); refreshIntroContent(); return;
+    }
+    const addStep = event.target.closest('[data-intro-flow-add]');
+    if (addStep) {
+      const section = state.intro.sections.find(item => item.id === addStep.dataset.introFlowAdd);
+      if (section && section.steps.length < 8) section.steps.push({ id: uid(), title: '', detail: '' });
+      renderIntroSectionEditor(); refreshIntroContent(); return;
+    }
+    const removeStep = event.target.closest('[data-intro-flow-remove]');
+    if (removeStep) {
+      const section = state.intro.sections.find(item => item.id === removeStep.dataset.introFlowRemove);
+      if (section) section.steps = section.steps.filter(step => step.id !== removeStep.dataset.introStepId);
+      renderIntroSectionEditor(); refreshIntroContent();
+    }
   });
   $('#intro-points-size').addEventListener('input', event => {
     state.intro.pointsTextSize = clamp(event.target.value, 14, 80);
@@ -4785,8 +4882,8 @@ function registerEvents() {
     const pointsTextSize = clamp($('#intro-points-size').value, 14, 80);
     state.introTextStyleDefault = { ...state.introTextStyleDefault, pointsTextSize };
     try { localStorage.setItem(INTRO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.introTextStyleDefault)); }
-    catch { toast('操作要点字号默认值无法保存到本机。', 'error'); return; }
-    toast(`已将操作要点字号 ${pointsTextSize}px 设为默认值。`, 'success');
+    catch { toast('封面内容字号默认值无法保存到本机。', 'error'); return; }
+    toast(`已将封面内容字号 ${pointsTextSize}px 设为默认值。`, 'success');
   });
   $('#intro-points-font').addEventListener('change', event => {
     state.intro.pointsFontFamily = normalizeIntroFontFamily(event.target.value);
@@ -4795,18 +4892,6 @@ function registerEvents() {
   });
   $('#intro-points-color').addEventListener('input', event => {
     state.intro.pointsColor = /^#[0-9a-fA-F]{6}$/.test(event.target.value) ? event.target.value : '#555b6c';
-    if (state.previewMode === 'intro') styleIntroPreviewText();
-    scheduleSave();
-  });
-  $('#intro-points-x').addEventListener('input', event => {
-    state.intro.pointsX = clamp(event.target.value, 10, 90);
-    $('#intro-points-x-label').textContent = `${state.intro.pointsX}%`;
-    if (state.previewMode === 'intro') styleIntroPreviewText();
-    scheduleSave();
-  });
-  $('#intro-points-y').addEventListener('input', event => {
-    state.intro.pointsY = clamp(event.target.value, 42, 88);
-    $('#intro-points-y-label').textContent = `${state.intro.pointsY}%`;
     if (state.previewMode === 'intro') styleIntroPreviewText();
     scheduleSave();
   });

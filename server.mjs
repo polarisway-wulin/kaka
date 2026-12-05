@@ -246,21 +246,21 @@ async function createBrowserRenderer(job, cssWidth, cssHeight, viewportWidth, vi
 
 function rendererDocument(css, frameWidth, frameHeight) {
   const cardMarkup = stepOverlayMarkup();
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}\nhtml,body{margin:0!important;padding:0!important;width:100%;height:100%;overflow:hidden!important;background:transparent!important}.render-stage.video-stage{display:block!important;position:relative!important;width:${frameWidth}px!important;height:${frameHeight}px!important;min-height:0!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;overflow:hidden!important}.render-stage .step-overlay{transform:translateX(-50%)}#mask-layer{position:absolute;z-index:5;inset:0;width:100%;height:100%;pointer-events:none}.render-intro-text{position:absolute;z-index:6;left:50%;top:39%;width:86%;transform:translate(-50%,-50%);color:#5b4bb7;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;font-weight:700;line-height:1.25;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;font-synthesis:style}.render-click-hand{position:absolute;left:0;top:0;width:180px;height:160px;overflow:hidden;pointer-events:none}.render-click-hand .click-marker-visual{left:90px;top:60px}</style></head><body><div id="render-stage" class="video-stage render-stage"><div id="step-overlay" class="step-overlay style-card" hidden>${cardMarkup}</div><svg id="annotation-layer" class="annotation-layer" viewBox="0 0 ${frameWidth} ${frameHeight}" preserveAspectRatio="none"><g id="annotation-shapes"></g></svg><svg id="mask-layer" viewBox="0 0 ${frameWidth} ${frameHeight}" preserveAspectRatio="none"></svg><div id="render-intro-text" class="render-intro-text" hidden></div><div id="render-click-hand" class="render-click-hand" hidden><span class="click-marker-visual"><img alt=""></span></div></div><script>
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}\nhtml,body{margin:0!important;padding:0!important;width:100%;height:100%;overflow:hidden!important;background:transparent!important}.render-stage.video-stage{display:block!important;position:relative!important;width:${frameWidth}px!important;height:${frameHeight}px!important;min-height:0!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;overflow:hidden!important}.render-stage .step-overlay{transform:translateX(-50%)}#mask-layer{position:absolute;z-index:5;inset:0;width:100%;height:100%;pointer-events:none}.render-intro-text{position:absolute;z-index:8;left:50%;top:39%;box-sizing:border-box;width:86%;padding:.12em .24em;transform:translate(-50%,-50%);border:2px solid #6557dc;border-radius:.16em;background:rgba(255,255,255,.78);color:#5b4bb7;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;font-weight:700;line-height:1.25;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;font-synthesis:style}.render-click-hand{position:absolute;left:0;top:0;width:180px;height:160px;overflow:hidden;pointer-events:none}.render-click-hand .click-marker-visual{left:90px;top:60px}</style></head><body><div id="render-stage" class="video-stage render-stage"><div id="step-overlay" class="step-overlay style-card" hidden>${cardMarkup}</div><svg id="annotation-layer" class="annotation-layer" viewBox="0 0 ${frameWidth} ${frameHeight}" preserveAspectRatio="none"><g id="annotation-shapes"></g></svg><svg id="mask-layer" viewBox="0 0 ${frameWidth} ${frameHeight}" preserveAspectRatio="none"></svg><div id="render-intro-text" class="render-intro-text" hidden></div><div id="render-click-hand" class="render-click-hand" hidden><span class="click-marker-visual"><img alt=""></span></div></div><script>
 const stage=document.getElementById('render-stage');
 const card=document.getElementById('step-overlay');
 const annotations=document.getElementById('annotation-layer');
 const shapes=document.getElementById('annotation-shapes');
 const maskLayer=document.getElementById('mask-layer');
 const introText=document.getElementById('render-intro-text');
-const introPoints=document.createElement('div');introPoints.id='render-intro-points';Object.assign(introPoints.style,{position:'absolute',zIndex:'7',left:'50%',top:'62%',width:'82%',maxHeight:'34%',overflow:'hidden',boxSizing:'border-box',padding:'0 4px',transform:'translate(-50%,-50%)',lineHeight:'1.55',textAlign:'left',whiteSpace:'pre-wrap',overflowWrap:'anywhere'});stage.append(introPoints);
+const introSections=document.createElement('div');introSections.id='render-intro-sections';introSections.className='still-cover-sections';stage.append(introSections);
 const videoText=document.createElement('div');videoText.id='render-video-text';Object.assign(videoText.style,{position:'absolute',inset:'0',zIndex:'8',pointerEvents:'none'});stage.append(videoText);
 const renderHand=document.getElementById('render-click-hand');
 const renderHandImage=renderHand.querySelector('img');
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 window.renderMask=async spec=>{
-  card.hidden=true; annotations.hidden=true; introText.hidden=true; introPoints.innerHTML=''; videoText.innerHTML='';
+  card.hidden=true; annotations.hidden=true; introText.hidden=true; introSections.innerHTML=''; videoText.innerHTML='';
   const x=clamp(spec.x,0,1)*stage.clientWidth,y=clamp(spec.y,0,1)*stage.clientHeight;
   const width=clamp(spec.width,.02,1)*stage.clientWidth,height=clamp(spec.height,.02,1)*stage.clientHeight;
   const opacity=clamp(spec.opacity,.1,.8),shape=spec.shape==='ellipse'
@@ -270,7 +270,7 @@ window.renderMask=async spec=>{
   await paint();
 };
 window.renderStep=async spec=>{
-  annotations.hidden=false; introText.hidden=true; introPoints.innerHTML=''; videoText.innerHTML=''; shapes.innerHTML=spec.annotationMarkup||'';
+  annotations.hidden=false; introText.hidden=true; introSections.innerHTML=''; videoText.innerHTML=''; shapes.innerHTML=spec.annotationMarkup||'';
   card.className='step-overlay style-'+spec.style; card.hidden=false;
   const width=stage.clientWidth*spec.cardWidth/100; const scale=width/770;
   card.style.width=width+'px'; card.style.left=(clamp(spec.position.x,width/2/stage.clientWidth,1-width/2/stage.clientWidth)*stage.clientWidth)+'px';
@@ -289,10 +289,28 @@ window.renderStep=async spec=>{
   if(spec.position.y*stage.clientHeight>maxY) card.style.top=maxY+'px';
   await paint();
 };
-window.renderIntroText=async spec=>{card.hidden=true;annotations.hidden=true;maskLayer.innerHTML='';videoText.innerHTML='';introText.textContent=String(spec.text||'');introText.style.fontSize=String(spec.size)+'px';introText.style.fontStyle=spec.italic?'italic':'normal';introText.style.fontWeight=spec.bold?'700':'400';introText.style.fontFamily=spec.fontFamily;introText.style.left=String(spec.x)+'%';introText.style.top=String(spec.y)+'%';introText.style.transform=spec.italic?'translate(-50%,-50%) skewX(-8deg)':'translate(-50%,-50%)';introText.style.color=spec.color;introText.hidden=!introText.textContent.trim();introPoints.textContent=String(spec.pointsText||'');introPoints.style.left=String(spec.pointsX)+'%';introPoints.style.top=String(spec.pointsY)+'%';introPoints.style.fontSize=String(spec.pointsSize)+'px';introPoints.style.fontFamily=spec.pointsFontFamily;introPoints.style.color=spec.pointsColor;introPoints.hidden=!introPoints.textContent.trim();await paint();};
-window.renderVideoText=async spec=>{card.hidden=true;annotations.hidden=true;introText.hidden=true;introPoints.innerHTML='';maskLayer.innerHTML='';videoText.innerHTML='';const note=document.createElement('div');note.className='render-video-text-note';note.textContent=String(spec.text||'');const alpha=Math.round(spec.backgroundOpacity*2.55).toString(16).padStart(2,'0');Object.assign(note.style,{position:'absolute',left:String(spec.x*100)+'%',top:String(spec.y*100)+'%',maxWidth:'90%',transform:'translate(-50%,-50%)',boxSizing:'border-box',padding:'6px 10px',border:'0',borderRadius:'5px',boxShadow:'none',lineHeight:'1.3',textAlign:'center',whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontFamily:'"'+spec.fontFamily+'", "PingFang SC", Arial, sans-serif',fontSize:String(spec.fontSize)+'px',fontWeight:spec.bold?'700':'400',fontStyle:spec.italic?'italic':'normal',color:spec.color,backgroundColor:spec.backgroundColor+alpha});videoText.append(note);await paint();};
+window.renderIntroText=async spec=>{
+  card.hidden=true;annotations.hidden=true;maskLayer.innerHTML='';videoText.innerHTML='';introSections.innerHTML='';
+  introText.textContent=String(spec.text||'');introText.style.fontSize=String(spec.size)+'px';introText.style.fontStyle=spec.italic?'italic':'normal';introText.style.fontWeight=spec.bold?'700':'400';introText.style.fontFamily=spec.fontFamily;introText.style.left=String(spec.x)+'%';introText.style.top=String(spec.y)+'%';introText.style.transform=spec.italic?'translate(-50%,-50%) skewX(-8deg)':'translate(-50%,-50%)';introText.style.color=spec.color;introText.hidden=!introText.textContent.trim();
+  introSections.style.top=String(spec.sectionsTop)+'%';introSections.style.fontSize=String(spec.contentSize)+'px';introSections.style.fontFamily=spec.contentFontFamily;introSections.style.color=spec.contentColor;
+  const addText=(parent,tag,className,value)=>{const node=document.createElement(tag);node.className=className;node.textContent=String(value||'');parent.append(node);return node;};
+  for(const section of spec.sections||[]){
+    if(section.type==='flow'){
+      const flow=document.createElement('div');flow.className='still-cover-flow';
+      (section.steps||[]).filter(step=>String(step.title||'').trim()||String(step.detail||'').trim()).forEach((step,index)=>{const row=document.createElement('div');row.className='still-cover-flow-step';addText(row,'span','still-cover-flow-number',String(index+1).padStart(2,'0'));const copy=document.createElement('div');copy.className='still-cover-flow-copy';if(String(step.title||'').trim())addText(copy,'div','still-cover-flow-title',step.title);if(String(step.detail||'').trim())addText(copy,'div','still-cover-flow-detail',step.detail);row.append(copy);flow.append(row);});
+      if(flow.childElementCount)introSections.append(flow);
+      continue;
+    }
+    const kind=section.type==='scene'?'scene':section.type==='legacy'?'legacy':'reminder';
+    if(!String(section.body||'').trim())continue;
+    const block=document.createElement('section');block.className='still-cover-section '+kind;addText(block,'h3','still-cover-section-heading',section.heading||(kind==='scene'?'功能场景':kind==='legacy'?'操作要点':'关键提醒'));addText(block,'p','still-cover-section-body',section.body);introSections.append(block);
+  }
+  introSections.hidden=!introSections.childElementCount;
+  await paint();
+};
+window.renderVideoText=async spec=>{card.hidden=true;annotations.hidden=true;introText.hidden=true;introSections.innerHTML='';maskLayer.innerHTML='';videoText.innerHTML='';const note=document.createElement('div');note.className='render-video-text-note';note.textContent=String(spec.text||'');const alpha=Math.round(spec.backgroundOpacity*2.55).toString(16).padStart(2,'0');Object.assign(note.style,{position:'absolute',left:String(spec.x*100)+'%',top:String(spec.y*100)+'%',maxWidth:'90%',transform:'translate(-50%,-50%)',boxSizing:'border-box',padding:'6px 10px',border:'0',borderRadius:'5px',boxShadow:'none',lineHeight:'1.3',textAlign:'center',whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontFamily:'"'+spec.fontFamily+'", "PingFang SC", Arial, sans-serif',fontSize:String(spec.fontSize)+'px',fontWeight:spec.bold?'700':'400',fontStyle:spec.italic?'italic':'normal',color:spec.color,backgroundColor:spec.backgroundColor+alpha});videoText.append(note);await paint();};
 window.renderClickHandFrame=async spec=>{
-  card.hidden=true;annotations.hidden=true;introText.hidden=true;introPoints.innerHTML='';videoText.innerHTML='';maskLayer.innerHTML='';
+  card.hidden=true;annotations.hidden=true;introText.hidden=true;introSections.innerHTML='';videoText.innerHTML='';maskLayer.innerHTML='';
   renderHand.hidden=false;renderHandImage.src=spec.dataUrl;
   renderHandImage.parentElement.style.setProperty('--hand-size',spec.width+'px');
   renderHandImage.parentElement.style.setProperty('--effect-duration','1.5s');
@@ -1123,7 +1141,17 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
     }
   }
   let introTextOverlay = null;
-  if (String(project.intro?.text || '').trim() || String(project.intro?.pointsText || '').trim()) {
+  const introSections = Array.isArray(project.intro?.sections)
+    ? project.intro.sections.slice(0, 12).filter(section => section && typeof section === 'object').map(section => ({
+      type: ['scene', 'flow', 'reminder', 'legacy'].includes(section.type) ? section.type : 'scene',
+      heading: String(section.heading || '').slice(0, 24), body: String(section.body || '').slice(0, 1600),
+      steps: Array.isArray(section.steps) ? section.steps.slice(0, 8).filter(step => step && typeof step === 'object').map(step => ({ title: String(step.title || '').slice(0, 80), detail: String(step.detail || '').slice(0, 240) })) : [],
+    }))
+    : String(project.intro?.pointsText || '').trim() ? [{ type: 'legacy', heading: '操作要点', body: String(project.intro.pointsText).slice(0, 300), steps: [] }] : [];
+  const introHasSectionContent = introSections.some(section => section.type === 'flow'
+    ? section.steps.some(step => step.title.trim() || step.detail.trim())
+    : section.body.trim());
+  if (String(project.intro?.text || '').trim() || introHasSectionContent) {
     const introSpec = {
       text: String(project.intro?.text || '').slice(0, 80),
       size: Math.max(12, Math.min(160, Number(project.intro.textSize) || 72)) / dpr,
@@ -1133,12 +1161,11 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
       x: Math.max(10, Math.min(90, Number(project.intro.textX ?? 50))),
       y: Math.max(8, Math.min(92, Number(project.intro.textY ?? 39))),
       color: /^#[0-9a-fA-F]{6}$/.test(project.intro.textColor || '') ? project.intro.textColor : '#5b4bb7',
-      pointsText: String(project.intro.pointsText || '').slice(0, 300),
-      pointsSize: Math.max(14, Math.min(80, Number(project.intro.pointsTextSize) || 28)) / dpr,
-      pointsFontFamily: INTRO_FONT_FAMILIES.has(project.intro.pointsFontFamily) ? project.intro.pointsFontFamily : 'PingFang SC, Microsoft YaHei, sans-serif',
-      pointsColor: /^#[0-9a-fA-F]{6}$/.test(project.intro.pointsColor || '') ? project.intro.pointsColor : '#555b6c',
-      pointsX: Math.max(10, Math.min(90, Number(project.intro.pointsX ?? 50))),
-      pointsY: Math.max(42, Math.min(88, Number(project.intro.pointsY ?? 62))),
+      sectionsTop: Math.max(46, Math.min(62, Number(project.intro.textY ?? 39) + 8)),
+      contentSize: Math.max(14, Math.min(80, Number(project.intro.pointsTextSize) || 28)) / dpr,
+      contentFontFamily: INTRO_FONT_FAMILIES.has(project.intro.pointsFontFamily) ? project.intro.pointsFontFamily : 'PingFang SC, Microsoft YaHei, sans-serif',
+      contentColor: /^#[0-9a-fA-F]{6}$/.test(project.intro.pointsColor || '') ? project.intro.pointsColor : '#555b6c',
+      sections: introSections,
     };
     const result = await cdp.send('Runtime.evaluate', { expression: `window.renderIntroText(${JSON.stringify(introSpec)})`, awaitPromise: true, returnByValue: true });
     if (result.exceptionDetails) throw new Error('渲染片头文字失败。');
