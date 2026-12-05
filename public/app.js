@@ -118,7 +118,7 @@ const state = {
   speedSegments: [], freezeFrames: [], freezeTimer: null, activeFreezePlayback: null, previewFreezeSeek: null, playedFreezeIds: new Set(), lastPlaybackSourceTime: 0, markerReorderId: '', effectOne: { enabled: false, handScale: 1.5, rippleColor: '#87c7f0', rippleOpacity: 78 }, effectTwo: { enabled: false, handScale: 2.25 }, persistentHand: { enabled: false }, maskRadiusDefault: readMaskRadiusDefault(), maskOpacityDefault: readMaskOpacityDefault(), effectThree: { enabled: false, maskOpacity: readMaskOpacityDefault(), shape: 'rectangle', maskRadius: readMaskRadiusDefault() }, effectPointMode: false, clickEffectRenderTime: 0,
   keepSourceAudio: true, sessionApiKey: false, aiProvider: 'qwen', aiModel: 'qwen3-vl-plus', workspaceId: '',
   stepAudioFiles: new Map(), stepAudioNames: new Map(), globalAudioFile: null, globalAudioName: '', selectedAnnotationId: '', targetDrag: null,
-  voiceSegments: [], voiceSegmentFiles: new Map(), voiceSegmentPreviewUrls: new Map(), voiceVoices: [], voiceEngine: 'macos', voiceId: '', selectedVoiceSegmentId: '', voiceTimelineOpen: false, voiceTrackDrag: null, voicePreviewPlayers: new Map(), voiceSampleUrl: '', voiceGenerating: false, voiceGenerationRevision: 0,
+  voiceSegments: [], voiceSegmentFiles: new Map(), voiceSegmentPreviewUrls: new Map(), voiceVoices: [], doubaoTtsConfigured: false, voiceEngine: 'macos', voiceId: '', selectedVoiceSegmentId: '', voiceTimelineOpen: false, voiceTrackDrag: null, voicePreviewPlayers: new Map(), voiceSampleUrl: '', voiceGenerating: false, voiceGenerationRevision: 0,
 };
 
 const el = {
@@ -3743,17 +3743,19 @@ async function loadVoiceOptions() {
   if (!list) return;
   try {
     const result = await requestApi('/api/tts/voices');
-    state.voiceEngine = result.engine === 'qwen' ? 'qwen' : 'macos';
     state.voiceVoices = Array.isArray(result.voices) ? result.voices : [];
-    if (!state.voiceVoices.length) throw new Error('没有可用的中文音色。');
-    if (!state.voiceVoices.some(voice => voice.id === state.voiceId)) {
-      const preferredId = state.voiceEngine === 'qwen' ? 'longanhuan_v3.1' : 'Tingting@@zh_CN';
-      state.voiceId = state.voiceVoices.find(voice => voice.id === preferredId)?.id || state.voiceVoices[0].id;
-    }
+    state.doubaoTtsConfigured = Boolean(result.doubaoConfigured);
+    const available = state.voiceVoices.filter(voice => voice.available !== false);
+    if (!available.length) throw new Error('没有可用的中文音色。');
+    let selected = available.find(voice => voice.id === state.voiceId);
+    if (!selected) selected = available.find(voice => voice.id === 'Tingting@@zh_CN') || available[0];
+    state.voiceId = selected.id; state.voiceEngine = selected.engine || 'macos';
     renderVoiceChoices();
     $('#voice-engine-note').textContent = state.voiceEngine === 'qwen'
-      ? '百炼在线语音合成 · 使用当前百炼账号，生成时可能产生模型调用费用'
-      : '使用当前 Mac 的中文系统音色本地合成 · 不调用云端语音服务';
+      ? '当前音色使用百炼在线合成，可能产生模型调用费用。'
+      : state.voiceEngine === 'doubao'
+        ? '当前音色使用豆包语音 3.0，按火山引擎账号计费。'
+        : state.doubaoTtsConfigured ? '保留的 Tingting 使用本机合成；豆包女声已解锁。' : '保留的 Tingting 使用本机合成；设置豆包 API Key 后可用新增女声。';
     $('#voice-preview-sample').disabled = false;
     $('#voice-apply-all').disabled = !state.voiceSegments.length;
     $('#voice-generate-all').disabled = !state.voiceSegments.some(segment => segment.text.trim()) || state.voiceGenerating;
@@ -3769,7 +3771,7 @@ async function loadVoiceOptions() {
 function renderVoiceChoices() {
   const list = $('#voice-choice-list');
   if (!list) return;
-  list.innerHTML = state.voiceVoices.map(voice => `<button class="voice-choice-card${voice.id === state.voiceId ? ' is-selected' : ''}" type="button" role="radio" aria-checked="${voice.id === state.voiceId}" data-voice-choice="${esc(voice.id)}"><span class="voice-choice-avatar" aria-hidden="true">♫</span><span class="voice-choice-copy"><strong>${esc(voice.name)}</strong><small>${esc(voice.group || '')}</small><small>${esc(voice.description || '')}</small></span><span class="voice-choice-check" aria-hidden="true">${voice.id === state.voiceId ? '✓' : ''}</span></button>`).join('');
+  list.innerHTML = state.voiceVoices.map(voice => `<button class="voice-choice-card${voice.id === state.voiceId ? ' is-selected' : ''}${voice.available === false ? ' is-locked' : ''}" type="button" role="radio" aria-checked="${voice.id === state.voiceId}" aria-disabled="${voice.available === false}" ${voice.available === false ? 'disabled' : ''} data-voice-choice="${esc(voice.id)}"><span class="voice-choice-avatar" aria-hidden="true">♫</span><span class="voice-choice-copy"><strong>${esc(voice.name)}</strong><small>${esc(voice.group || '')}</small><small>${esc(voice.available === false ? '需要配置豆包 API Key' : voice.description || '')}</small></span><span class="voice-choice-check" aria-hidden="true">${voice.id === state.voiceId ? '✓' : voice.available === false ? '🔒' : ''}</span></button>`).join('');
 }
 
 function setVoiceTimelineOpen(open) {
@@ -3960,9 +3962,10 @@ async function synthesizeVoiceSegment(segment, voice = null) {
   if (!text) throw new Error('先填写这一段要朗读的文字。');
   const selected = voice || state.voiceVoices.find(item => item.id === state.voiceId);
   if (!selected) throw new Error('先选择一个配音音色。');
+  if (selected.available === false) throw new Error('请先配置对应的语音服务 API Key。');
   const response = await requestApi('/api/tts/generate', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, voiceId: selected.id, engine: state.voiceEngine }),
+    body: JSON.stringify({ text, voiceId: selected.id, engine: selected.engine || state.voiceEngine }),
   });
   const audioBlob = await response.blob();
   const audioFile = new File([audioBlob], `${safeName(state.title)}-${segment.id.slice(0, 8)}.mp3`, { type: 'audio/mpeg' });
@@ -3971,8 +3974,8 @@ async function synthesizeVoiceSegment(segment, voice = null) {
   if (state.projectId !== projectId || state.voiceGenerationRevision !== generationRevision || getVoiceSegment(segment.id) !== segment) throw new Error('项目已切换；这段配音没有应用到新项目。');
   const oldPlayer = state.voicePreviewPlayers.get(segment.id);
   if (oldPlayer) { oldPlayer.audio.pause(); oldPlayer.audio.removeAttribute('src'); oldPlayer.audio.load(); URL.revokeObjectURL(oldPlayer.url); state.voicePreviewPlayers.delete(segment.id); }
-  segment.voiceId = selected.id; segment.audioVoiceId = selected.id; segment.audioVoiceName = selected.name; segment.engine = state.voiceEngine;
-  segment.audioEngine = state.voiceEngine; segment.audioText = text;
+  segment.voiceId = selected.id; segment.audioVoiceId = selected.id; segment.audioVoiceName = selected.name; segment.engine = selected.engine || state.voiceEngine;
+  segment.audioEngine = selected.engine || state.voiceEngine; segment.audioText = text;
   segment.audioDurationSec = duration; segment.audioName = audioFile.name;
   state.voiceSegmentFiles.set(segment.id, audioFile);
   void writeProjectAsset(state.projectId, 'voice-segment', segment.id, audioFile, audioFile.name)
@@ -4921,7 +4924,9 @@ function registerEvents() {
   $('#voice-choice-list').addEventListener('click', event => {
     const choice = event.target.closest('[data-voice-choice]');
     if (!choice) return;
-    state.voiceId = choice.dataset.voiceChoice;
+    const voice = state.voiceVoices.find(item => item.id === choice.dataset.voiceChoice);
+    if (!voice || voice.available === false) return;
+    state.voiceId = voice.id; state.voiceEngine = voice.engine || 'macos';
     renderVoiceChoices(); renderVoiceSegments(); scheduleSave();
   });
   $('#voice-preview-sample').addEventListener('click', async () => {
@@ -4930,7 +4935,7 @@ function registerEvents() {
     const button = $('#voice-preview-sample'); button.disabled = true; state.voiceGenerating = true; renderVoiceSegments();
     try {
       el.videoPlayer.pause();
-      const response = await requestApi('/api/tts/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '你好，这是一段音色试听。', voiceId: voice.id, engine: state.voiceEngine }) });
+      const response = await requestApi('/api/tts/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '你好，这是一段音色试听。', voiceId: voice.id, engine: voice.engine || state.voiceEngine }) });
       const player = $('#voice-sample-audio');
       if (state.voiceSampleUrl) URL.revokeObjectURL(state.voiceSampleUrl);
       state.voiceSampleUrl = URL.createObjectURL(await response.blob());
@@ -4938,6 +4943,26 @@ function registerEvents() {
       player.play().catch(() => toast('试听音频已准备好，请点击播放器上的播放键。', 'warn'));
     } catch (error) { $('#voice-generation-status').textContent = error.message || '音色试听失败。'; }
     finally { state.voiceGenerating = false; button.disabled = !state.voiceVoices.length; renderVoiceSegments(); }
+  });
+  $('#voice-doubao-settings').addEventListener('click', () => {
+    $('#api-dialog').showModal();
+    requestAnimationFrame(() => { $('.doubao-tts-settings')?.scrollIntoView({ block: 'nearest' }); $('#doubao-tts-key').focus(); });
+  });
+  $('#doubao-tts-save').addEventListener('click', async () => {
+    try {
+      const result = await requestApi('/api/session-doubao-tts-key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: $('#doubao-tts-key').value.trim() }) });
+      $('#doubao-tts-key').value = '';
+      $('#doubao-tts-feedback').textContent = result.stored === 'environment' ? '已使用本机环境中的豆包 Key。' : '豆包 Key 已保存在本机服务内存中，停止服务后清除。';
+      await loadVoiceOptions();
+    } catch (error) { $('#doubao-tts-feedback').textContent = error.message || '豆包 Key 保存失败。'; }
+  });
+  $('#doubao-tts-clear').addEventListener('click', async () => {
+    try {
+      const result = await requestApi('/api/session-doubao-tts-key', { method: 'DELETE' });
+      $('#doubao-tts-key').value = '';
+      $('#doubao-tts-feedback').textContent = result.configured ? '本次设置已清除，但本机环境仍配置了豆包 Key。' : '豆包 Key 已清除。';
+      await loadVoiceOptions();
+    } catch (error) { $('#doubao-tts-feedback').textContent = error.message || '豆包 Key 清除失败。'; }
   });
   $('#voice-apply-all').addEventListener('click', () => {
     state.voiceSegments = state.voiceSegments.map(segment => ({ ...segment, voiceId: state.voiceId, engine: state.voiceEngine }));

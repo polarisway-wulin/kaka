@@ -583,6 +583,8 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .voice-choice-card { display: grid; grid-template-columns: 28px minmax(0,1fr) 14px; align-items: center; gap: 6px; min-width: 0; min-height: 56px; border: 1px solid var(--line); border-radius: 7px; padding: 6px; text-align: left; background: #fff; color: var(--ink); cursor: pointer; }
 .voice-choice-card:hover { border-color: #aaa0ee; background: #faf9ff; }
 .voice-choice-card.is-selected { border-color: var(--accent); background: #f6f4ff; box-shadow: 0 0 0 1px rgba(98,84,216,.14); }
+.voice-choice-card.is-locked { background: #f8f8fa; color: #858996; }
+.voice-choice-card:disabled { cursor: not-allowed; opacity: .72; }
 .voice-choice-avatar { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: var(--accent); background: #eae7ff; font-size: 14px; }
 .voice-choice-copy { display: grid; gap: 2px; min-width: 0; }
 .voice-choice-copy strong, .voice-choice-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -631,6 +633,12 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .voice-track-clip.voice-audio-clip.is-stale { border-color: #b87525; background: #c99555; }
 .voice-track-clip.is-selected { outline: 2px solid #292244; outline-offset: 1px; }
 .voice-track-playhead { position: absolute; z-index: 3; top: 0; bottom: 0; width: 2px; background: #e6475b; pointer-events: none; }
+.voice-doubao-settings { justify-self: start; border: 1px solid #e1ddf9; border-radius: 5px; padding: 4px 7px; }
+.doubao-tts-settings { display: grid; gap: 7px; border-top: 1px solid var(--line); padding-top: 10px; }
+.doubao-tts-settings h3 { margin: 0; font-size: 12px; }
+.doubao-tts-settings p { margin: 0; }
+.voice-provider-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.voice-provider-actions a { color: var(--accent); font-size: 10px; }
 
 .modal-dialog { width: min(560px, calc(100vw - 28px)); max-height: min(82vh, 760px); border: 1px solid #dedfe7; border-radius: 8px; padding: 0; background: white; color: var(--ink); box-shadow: 0 24px 80px rgba(20,24,38,.22); }
 .modal-dialog::backdrop { background: rgba(24,26,34,.46); }
