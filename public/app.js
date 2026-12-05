@@ -4781,6 +4781,13 @@ function registerEvents() {
     if (state.previewMode === 'intro') styleIntroPreviewText();
     scheduleSave();
   });
+  $('#intro-points-size-default').addEventListener('click', () => {
+    const pointsTextSize = clamp($('#intro-points-size').value, 14, 80);
+    state.introTextStyleDefault = { ...state.introTextStyleDefault, pointsTextSize };
+    try { localStorage.setItem(INTRO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.introTextStyleDefault)); }
+    catch { toast('操作要点字号默认值无法保存到本机。', 'error'); return; }
+    toast(`已将操作要点字号 ${pointsTextSize}px 设为默认值。`, 'success');
+  });
   $('#intro-points-font').addEventListener('change', event => {
     state.intro.pointsFontFamily = normalizeIntroFontFamily(event.target.value);
     if (state.previewMode === 'intro') styleIntroPreviewText();
