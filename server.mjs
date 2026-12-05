@@ -494,11 +494,6 @@ async function getMacTtsVoices() {
   const femaleVoiceLabels = new Map([
     ['Tingting@@zh_CN', { name: 'Tingting（婷婷）', group: '普通话女声' }],
     ['Meijia@@zh_TW', { name: 'Meijia（美佳）', group: '台湾普通话女声' }],
-    ['Sinji@@zh_HK', { name: 'Sinji（善怡）', group: '粤语女声' }],
-    ['Flo (中文（中国大陆）)@@zh_CN', { name: 'Flo', group: '普通话女声' }],
-    ['Grandma (中文（中国大陆）)@@zh_CN', { name: 'Grandma', group: '年长普通话女声' }],
-    ['Sandy (中文（中国大陆）)@@zh_CN', { name: 'Sandy', group: '普通话女声' }],
-    ['Shelley (中文（中国大陆）)@@zh_CN', { name: 'Shelley', group: '普通话女声' }],
   ]);
   const unique = new Map();
   for (const [, fullName, locale, sample] of rows) {

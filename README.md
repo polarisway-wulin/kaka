@@ -36,6 +36,6 @@ pnpm dev
 
 ## 配音
 
-配音仅使用 macOS 自带中文女声音色（Tingting、Meijia、Sinji、Flo、Grandma、Sandy、Shelley；具体可用项取决于系统已安装的声音包）。合成在本机完成，不需要 API Key，也不产生在线语音合成调用。剪映内置音色模型不作为本项目素材提取或复制。
+配音仅使用 macOS 自带中文女声音色 Tingting（婷婷）和 Meijia（美佳）；具体可用项取决于系统已安装的声音包。合成在本机完成，不需要 API Key，也不产生在线语音合成调用。剪映内置音色模型不作为本项目素材提取或复制。
 
 本机若无法自动找到 FFmpeg，可在启动前设置 `FFMPEG_PATH` 和 `FFPROBE_PATH`。
