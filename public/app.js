@@ -118,7 +118,7 @@ const state = {
   speedSegments: [], freezeFrames: [], freezeTimer: null, activeFreezePlayback: null, previewFreezeSeek: null, playedFreezeIds: new Set(), lastPlaybackSourceTime: 0, markerReorderId: '', effectOne: { enabled: false, handScale: 1.5, rippleColor: '#87c7f0', rippleOpacity: 78 }, effectTwo: { enabled: false, handScale: 2.25 }, persistentHand: { enabled: false }, maskRadiusDefault: readMaskRadiusDefault(), maskOpacityDefault: readMaskOpacityDefault(), effectThree: { enabled: false, maskOpacity: readMaskOpacityDefault(), shape: 'rectangle', maskRadius: readMaskRadiusDefault() }, effectPointMode: false, clickEffectRenderTime: 0,
   keepSourceAudio: true, sessionApiKey: false, aiProvider: 'qwen', aiModel: 'qwen3-vl-plus', workspaceId: '',
   stepAudioFiles: new Map(), stepAudioNames: new Map(), globalAudioFile: null, globalAudioName: '', selectedAnnotationId: '', targetDrag: null,
-  voiceSegments: [], voiceSegmentFiles: new Map(), voiceVoices: [], voiceEngine: 'macos', voiceId: '', selectedVoiceSegmentId: '', voiceTimelineOpen: false, voiceTrackDrag: null, voicePreviewPlayers: new Map(), voiceGenerating: false, voiceGenerationRevision: 0,
+  voiceSegments: [], voiceSegmentFiles: new Map(), voiceSegmentPreviewUrls: new Map(), voiceVoices: [], voiceEngine: 'macos', voiceId: '', selectedVoiceSegmentId: '', voiceTimelineOpen: false, voiceTrackDrag: null, voicePreviewPlayers: new Map(), voiceSampleUrl: '', voiceGenerating: false, voiceGenerationRevision: 0,
 };
 
 const el = {
@@ -3737,14 +3737,6 @@ function downloadBlob(blob, name) {
   link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1200);
 }
 
-function previewAudioFile(file) {
-  const url = URL.createObjectURL(file);
-  const audio = new Audio(url);
-  audio.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true });
-  audio.addEventListener('error', () => { URL.revokeObjectURL(url); toast('音频预览失败。', 'error'); }, { once: true });
-  audio.play().catch(() => { URL.revokeObjectURL(url); toast('浏览器阻止了音频播放，请再点一次试听。', 'warn'); });
-}
-
 async function loadVoiceOptions() {
   const list = $('#voice-choice-list');
   if (!list) return;
@@ -3802,6 +3794,15 @@ function addVoiceSegment() {
 
 function getVoiceSegment(id) { return state.voiceSegments.find(segment => segment.id === id); }
 
+function getVoiceSegmentPreviewUrl(segmentId, file) {
+  const existing = state.voiceSegmentPreviewUrls.get(segmentId);
+  if (existing?.file === file) return existing.url;
+  if (existing) URL.revokeObjectURL(existing.url);
+  const url = URL.createObjectURL(file);
+  state.voiceSegmentPreviewUrls.set(segmentId, { file, url });
+  return url;
+}
+
 function renderVoiceSegments() {
   const list = $('#voice-segment-list');
   if (!list) return;
@@ -3814,11 +3815,13 @@ function renderVoiceSegments() {
       const voiceName = (file && segment.audioVoiceName) || state.voiceVoices.find(voice => voice.id === (file ? segment.audioVoiceId || segment.voiceId : segment.voiceId || state.voiceId))?.name || selectedVoice?.name || '未选择音色';
       const fresh = voiceSegmentIsCurrent(segment);
       const status = file ? `${voiceName} · ${timeText(segment.audioDurationSec)} · ${fresh ? '已生成' : '文字或音色已改动，请重新生成'}` : '尚未生成配音';
+      const previewPlayer = file ? `<audio class="voice-segment-audio" controls preload="none" src="${getVoiceSegmentPreviewUrl(segment.id, file)}" aria-label="试听朗读文字 ${index + 1} 的配音"></audio>` : '';
       return `<article class="voice-segment-card${segment.id === state.selectedVoiceSegmentId ? ' is-selected' : ''}" data-voice-card="${esc(segment.id)}">
         <div class="voice-segment-card-heading"><strong>朗读文字 ${index + 1}</strong><button class="danger-text-button voice-delete-segment" type="button" data-voice-delete="${esc(segment.id)}" aria-label="删除朗读文字">删除</button></div>
         <textarea data-voice-text="${esc(segment.id)}" maxlength="1200" rows="3" placeholder="输入这一段要朗读的文字">${esc(segment.text)}</textarea>
         <div class="voice-segment-fields"><label>文字位置（秒）<input data-voice-text-start="${esc(segment.id)}" type="number" min="0" max="${state.duration.toFixed(1)}" step="0.1" value="${Number(segment.textStartSec).toFixed(1)}"></label><label>配音位置（秒）<input data-voice-audio-start="${esc(segment.id)}" type="number" min="0" max="${state.duration.toFixed(1)}" step="0.1" value="${Number(segment.audioStartSec).toFixed(1)}"></label></div>
-        <div class="voice-segment-actions"><span class="voice-segment-status${fresh ? ' is-ready' : ''}" title="${esc(status)}">${esc(status)}</span><button class="secondary-button" type="button" data-voice-generate="${esc(segment.id)}" ${!segment.text.trim() || state.voiceGenerating || !state.voiceVoices.length ? 'disabled' : ''}>${file ? '重新生成' : '生成配音'}</button><button class="tiny-text-button" type="button" data-voice-preview="${esc(segment.id)}" ${!fresh ? 'disabled' : ''}>试听</button></div>
+        <div class="voice-segment-actions"><span class="voice-segment-status${fresh ? ' is-ready' : ''}" title="${esc(status)}">${esc(status)}</span><button class="secondary-button" type="button" data-voice-generate="${esc(segment.id)}" ${!segment.text.trim() || state.voiceGenerating || !state.voiceVoices.length ? 'disabled' : ''}>${file ? '重新生成' : '生成配音'}</button></div>
+        ${previewPlayer}
       </article>`;
     }).join('');
   }
@@ -3900,6 +3903,12 @@ function clearVoicePreviewPlayers() {
     player.audio.pause(); player.audio.removeAttribute('src'); player.audio.load(); URL.revokeObjectURL(player.url);
   }
   state.voicePreviewPlayers.clear();
+  for (const player of state.voiceSegmentPreviewUrls.values()) URL.revokeObjectURL(player.url);
+  state.voiceSegmentPreviewUrls.clear();
+  if (state.voiceSampleUrl) URL.revokeObjectURL(state.voiceSampleUrl);
+  state.voiceSampleUrl = '';
+  const samplePlayer = $('#voice-sample-audio');
+  if (samplePlayer) { samplePlayer.pause(); samplePlayer.removeAttribute('src'); samplePlayer.hidden = true; samplePlayer.load(); }
 }
 
 function syncVoiceTrackPlayback() {
@@ -4002,15 +4011,6 @@ async function generateAllVoiceSegments() {
   if (generationRevision !== state.voiceGenerationRevision) return;
   state.voiceGenerating = false; renderVoiceSegments(); renderVoiceTimeline();
   $('#voice-generation-status').textContent = failed ? `完成 ${completed} 段，失败 ${failed} 段；可单独重新生成。` : `已生成 ${completed} 段配音。`;
-}
-
-function previewVoiceSegment(id) {
-  const file = state.voiceSegmentFiles.get(id);
-  if (!file) return;
-  const segment = getVoiceSegment(id);
-  if (!segment || !voiceSegmentIsCurrent(segment)) return toast('这段文字或音色已修改，请先重新生成配音。', 'warn');
-  el.videoPlayer.pause();
-  previewAudioFile(file);
 }
 
 function renderVoiceTrackEditors() {
@@ -4930,7 +4930,11 @@ function registerEvents() {
     try {
       el.videoPlayer.pause();
       const response = await requestApi('/api/tts/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '你好，这是一段音色试听。', voiceId: voice.id, engine: state.voiceEngine }) });
-      previewAudioFile(new File([await response.blob()], '音色试听.mp3', { type: 'audio/mpeg' }));
+      const player = $('#voice-sample-audio');
+      if (state.voiceSampleUrl) URL.revokeObjectURL(state.voiceSampleUrl);
+      state.voiceSampleUrl = URL.createObjectURL(await response.blob());
+      player.src = state.voiceSampleUrl; player.hidden = false; player.load();
+      player.play().catch(() => toast('试听音频已准备好，请点击播放器上的播放键。', 'warn'));
     } catch (error) { $('#voice-generation-status').textContent = error.message || '音色试听失败。'; }
     finally { state.voiceGenerating = false; button.disabled = !state.voiceVoices.length; renderVoiceSegments(); }
   });
@@ -4975,13 +4979,13 @@ function registerEvents() {
   $('#voice-segment-list').addEventListener('click', event => {
     const generate = event.target.closest('[data-voice-generate]');
     if (generate) { void generateVoiceSegmentById(generate.dataset.voiceGenerate); return; }
-    const preview = event.target.closest('[data-voice-preview]');
-    if (preview) { previewVoiceSegment(preview.dataset.voicePreview); return; }
     const remove = event.target.closest('[data-voice-delete]');
     if (remove) {
       const id = remove.dataset.voiceDelete;
       const player = state.voicePreviewPlayers.get(id);
       if (player) { player.audio.pause(); player.audio.removeAttribute('src'); player.audio.load(); URL.revokeObjectURL(player.url); state.voicePreviewPlayers.delete(id); }
+      const previewUrl = state.voiceSegmentPreviewUrls.get(id);
+      if (previewUrl) { URL.revokeObjectURL(previewUrl.url); state.voiceSegmentPreviewUrls.delete(id); }
       state.voiceSegmentFiles.delete(id); state.voiceSegments = state.voiceSegments.filter(segment => segment.id !== id);
       void deleteProjectAsset(state.projectId, 'voice-segment', id).catch(() => {});
       state.selectedVoiceSegmentId = state.voiceSegments[0]?.id || '';

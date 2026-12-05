@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=84">
+    <link rel="stylesheet" href="./app.css?v=85">
   </head>
   <body>
     <template id="access-gate-template">
@@ -438,6 +438,7 @@
             <div class="panel-heading"><h2>文字配音工作台</h2><p>自己添加朗读文字，生成后可在下方配音轨拖动位置</p></div>
             <div class="voice-engine-note" id="voice-engine-note">正在读取可用音色…</div>
             <div class="voice-picker-heading"><strong>选择音色</strong><button id="voice-preview-sample" class="tiny-text-button" type="button" disabled>试听所选音色</button></div>
+            <audio id="voice-sample-audio" class="voice-sample-audio" controls preload="none" hidden aria-label="音色试听播放器"></audio>
             <div id="voice-choice-list" class="voice-choice-list" role="radiogroup" aria-label="配音音色"></div>
             <div class="voice-controls-row">
               <button id="voice-apply-all" class="text-button" type="button" disabled>应用到全部文字</button>
@@ -603,6 +604,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=152"></script>
+    <script type="module" src="./app.js?v=153"></script>
   </body>
 </html>

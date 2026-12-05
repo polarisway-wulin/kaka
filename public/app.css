@@ -589,6 +589,8 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .voice-choice-copy strong { font-size: 9px; }
 .voice-choice-copy small { color: var(--muted); font-size: 8px; }
 .voice-choice-check { color: var(--accent); font-size: 11px; font-weight: 700; }
+.voice-sample-audio, .voice-segment-audio { display: block; width: 100%; height: 32px; }
+.voice-sample-audio[hidden] { display: none; }
 .voice-controls-row, .voice-workspace-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .voice-source-audio { padding: 3px 0; }
 .voice-track-note { margin: 0; color: var(--muted); font-size: 9px; line-height: 1.45; }
