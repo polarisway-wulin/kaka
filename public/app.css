@@ -605,6 +605,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .voice-segment-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .voice-segment-status { min-width: 0; flex: 1; overflow: hidden; color: var(--muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .voice-segment-status.is-ready { color: var(--green); }
+.voice-segment-status.is-invalid { color: #b87525; }
 .voice-timeline { flex: 0 0 auto; max-height: 220px; overflow: hidden; margin: 4px 0 8px; border: 1px solid var(--line); border-radius: 7px; background: #fbfbfe; }
 .voice-timeline[hidden] { display: none; }
 .voice-timeline-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); padding: 7px 10px; }

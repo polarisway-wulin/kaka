@@ -1486,6 +1486,7 @@ function normalizeVoiceSegments(raw, duration) {
 
 function voiceSegmentIsCurrent(segment) {
   return Boolean(state.voiceSegmentFiles.has(segment.id)
+    && Number(segment.audioDurationSec) >= .1
     && segment.audioText === String(segment.text || '').trim()
     && segment.audioVoiceId === segment.voiceId
     && segment.audioEngine === segment.engine);
@@ -3814,13 +3815,13 @@ function renderVoiceSegments() {
       const file = state.voiceSegmentFiles.get(segment.id);
       const voiceName = (file && segment.audioVoiceName) || state.voiceVoices.find(voice => voice.id === (file ? segment.audioVoiceId || segment.voiceId : segment.voiceId || state.voiceId))?.name || selectedVoice?.name || '未选择音色';
       const fresh = voiceSegmentIsCurrent(segment);
-      const status = file ? `${voiceName} · ${timeText(segment.audioDurationSec)} · ${fresh ? '已生成' : '文字或音色已改动，请重新生成'}` : '尚未生成配音';
-      const previewPlayer = file ? `<audio class="voice-segment-audio" controls preload="none" src="${getVoiceSegmentPreviewUrl(segment.id, file)}" aria-label="试听朗读文字 ${index + 1} 的配音"></audio>` : '';
+      const status = file ? Number(segment.audioDurationSec) < .1 ? '音频时长异常，请重新生成' : `${voiceName} · ${timeText(segment.audioDurationSec)} · ${fresh ? '已生成' : '文字或音色已改动，请重新生成'}` : '尚未生成配音';
+      const previewPlayer = file && Number(segment.audioDurationSec) >= .1 ? `<audio class="voice-segment-audio" controls preload="none" src="${getVoiceSegmentPreviewUrl(segment.id, file)}" aria-label="试听朗读文字 ${index + 1} 的配音"></audio>` : '';
       return `<article class="voice-segment-card${segment.id === state.selectedVoiceSegmentId ? ' is-selected' : ''}" data-voice-card="${esc(segment.id)}">
         <div class="voice-segment-card-heading"><strong>朗读文字 ${index + 1}</strong><button class="danger-text-button voice-delete-segment" type="button" data-voice-delete="${esc(segment.id)}" aria-label="删除朗读文字">删除</button></div>
         <textarea data-voice-text="${esc(segment.id)}" maxlength="1200" rows="3" placeholder="输入这一段要朗读的文字">${esc(segment.text)}</textarea>
         <div class="voice-segment-fields"><label>文字位置（秒）<input data-voice-text-start="${esc(segment.id)}" type="number" min="0" max="${state.duration.toFixed(1)}" step="0.1" value="${Number(segment.textStartSec).toFixed(1)}"></label><label>配音位置（秒）<input data-voice-audio-start="${esc(segment.id)}" type="number" min="0" max="${state.duration.toFixed(1)}" step="0.1" value="${Number(segment.audioStartSec).toFixed(1)}"></label></div>
-        <div class="voice-segment-actions"><span class="voice-segment-status${fresh ? ' is-ready' : ''}" title="${esc(status)}">${esc(status)}</span><button class="secondary-button" type="button" data-voice-generate="${esc(segment.id)}" ${!segment.text.trim() || state.voiceGenerating || !state.voiceVoices.length ? 'disabled' : ''}>${file ? '重新生成' : '生成配音'}</button></div>
+        <div class="voice-segment-actions"><span class="voice-segment-status${fresh ? ' is-ready' : file && Number(segment.audioDurationSec) < .1 ? ' is-invalid' : ''}" title="${esc(status)}">${esc(status)}</span><button class="secondary-button" type="button" data-voice-generate="${esc(segment.id)}" ${!segment.text.trim() || state.voiceGenerating || !state.voiceVoices.length ? 'disabled' : ''}>${file ? '重新生成' : '生成配音'}</button></div>
         ${previewPlayer}
       </article>`;
     }).join('');
@@ -3849,7 +3850,7 @@ function renderVoiceTimeline() {
     const left = clamp(segment.textStartSec / seconds * 100, 0, 100 - width);
     return `<button class="voice-track-clip voice-text-clip${segment.id === state.selectedVoiceSegmentId ? ' is-selected' : ''}" type="button" data-voice-track-clip="${esc(segment.id)}" data-voice-track-kind="text" style="left:${left}%;width:${width}%" title="文字轨：${esc(segment.text || '未填写文字')} · 拖动调整文字位置">${esc(segment.text || '未填写文字')}</button>`;
   }).join('')}<i class="voice-track-playhead" style="left:${playhead}%"></i>`;
-  el.voiceAudioTrack.innerHTML = `${state.voiceSegments.filter(segment => segment.audioDurationSec > 0 && state.voiceSegmentFiles.has(segment.id)).map(segment => {
+  el.voiceAudioTrack.innerHTML = `${state.voiceSegments.filter(segment => segment.audioDurationSec >= .1 && state.voiceSegmentFiles.has(segment.id)).map(segment => {
     const width = Math.max(1.5, segment.audioDurationSec / seconds * 100);
     const left = clamp(segment.audioStartSec / seconds * 100, 0, 100 - width);
     const fresh = voiceSegmentIsCurrent(segment);
@@ -3966,7 +3967,7 @@ async function synthesizeVoiceSegment(segment, voice = null) {
   const audioBlob = await response.blob();
   const audioFile = new File([audioBlob], `${safeName(state.title)}-${segment.id.slice(0, 8)}.mp3`, { type: 'audio/mpeg' });
   const duration = await getAudioDuration(audioFile);
-  if (!duration) throw new Error('生成的配音时长为 0，无法使用。');
+  if (!Number.isFinite(duration) || duration < .1) throw new Error('生成的配音没有有效声音，请更换音色后重试。');
   if (state.projectId !== projectId || state.voiceGenerationRevision !== generationRevision || getVoiceSegment(segment.id) !== segment) throw new Error('项目已切换；这段配音没有应用到新项目。');
   const oldPlayer = state.voicePreviewPlayers.get(segment.id);
   if (oldPlayer) { oldPlayer.audio.pause(); oldPlayer.audio.removeAttribute('src'); oldPlayer.audio.load(); URL.revokeObjectURL(oldPlayer.url); state.voicePreviewPlayers.delete(segment.id); }
@@ -4959,7 +4960,7 @@ function registerEvents() {
     const status = field.closest('[data-voice-card]')?.querySelector('.voice-segment-status');
     const preview = field.closest('[data-voice-card]')?.querySelector('[data-voice-preview]');
     if (status && state.voiceSegmentFiles.has(segment.id)) {
-      status.textContent = fresh ? `${state.voiceVoices.find(voice => voice.id === segment.audioVoiceId)?.name || '已生成'} · ${timeText(segment.audioDurationSec)} · 已生成` : '文字已改动，请重新生成';
+      status.textContent = Number(segment.audioDurationSec) < .1 ? '音频时长异常，请重新生成' : fresh ? `${segment.audioVoiceName || state.voiceVoices.find(voice => voice.id === segment.audioVoiceId)?.name || '已生成'} · ${timeText(segment.audioDurationSec)} · 已生成` : '文字已改动，请重新生成';
       status.title = status.textContent; status.classList.toggle('is-ready', fresh);
     }
     if (preview) preview.disabled = !fresh;

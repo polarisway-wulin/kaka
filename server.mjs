@@ -522,7 +522,7 @@ async function getMacTtsVoices() {
   const rows = `${result.stdout}\n${result.stderr}`.split(/\r?\n/).map(line => line.match(/^(.+?)\s{2,}(zh_CN|zh_TW|zh_HK)\s+#\s*(.*)$/)).filter(Boolean);
   const unique = new Map();
   for (const [, fullName, locale, sample] of rows) {
-    const id = `${fullName.split(/\s/)[0]}@@${locale}`;
+    const id = `${fullName}@@${locale}`;
     if (!unique.has(id)) unique.set(id, { id, name: fullName.split(/\s/)[0], group: locale === 'zh_CN' ? '普通话' : locale === 'zh_TW' ? '台湾口音' : '粤语', description: sample.slice(0, 42), engine: 'macos' });
   }
   macTtsVoiceCache = [...unique.values()];
@@ -556,7 +556,7 @@ async function synthesizeMacSpeech(text, voiceId) {
   const voices = await getMacTtsVoices();
   const voice = voices.find(item => item.id === voiceId);
   if (!voice) throw new Error('所选本机音色不可用，请重新选择。');
-  const voiceName = voiceId.split('@@')[0];
+  const voiceName = voice.id.slice(0, voice.id.lastIndexOf('@@'));
   const workDir = await mkdtemp(path.join(os.tmpdir(), 'tutorial-tts-'));
   const aiffPath = path.join(workDir, 'speech.aiff');
   const mp3Path = path.join(workDir, 'speech.mp3');
