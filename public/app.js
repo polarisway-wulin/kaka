@@ -2123,6 +2123,7 @@ function startFreezePlayback(frame, elapsedSec = 0) {
   const frozenAt = freezeOutputStart(frame.id);
   const startedAt = performance.now() - elapsedSec * 1000;
   state.previewTime = introDuration() + frozenAt + elapsedSec;
+  syncClickPointPlaybackList();
   syncVoiceTrackPlayback();
   renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility(); updateTransportReadout();
   state.freezeTimer = setInterval(() => {
@@ -3185,10 +3186,20 @@ function allClickPoints() {
   return dedupeClickPoints([...state.steps.flatMap(step => step.clickPoints || []), ...state.videoClickPoints]);
 }
 
+function currentMainOutputTime() {
+  return state.activeFreezePlayback
+    ? Math.max(0, state.previewTime - introDuration())
+    : mainOutputAtSource(state.currentTime);
+}
+
+function clickPointOutputElapsed(point) {
+  return currentMainOutputTime() - mainOutputAtSource(Number(point.time || 0));
+}
+
 function activeClickPointAtPlayback() {
-  if (!state.videoFile || el.videoPlayer.paused || state.previewMode !== 'main') return null;
+  if (!state.videoFile || !state.outputPlaying || state.previewMode !== 'main') return null;
   return allClickPoints().filter(point => {
-    const elapsed = state.currentTime - Number(point.time || 0);
+    const elapsed = clickPointOutputElapsed(point);
     return elapsed >= 0 && elapsed <= Math.max(.1, Number(point.durationSec) || 1.5);
   }).sort((a, b) => Number(b.time) - Number(a.time))[0] || null;
 }
@@ -3214,9 +3225,13 @@ function maskPointForDisplay() {
     if (target) return target;
   }
   if (!state.effectThree.enabled) return null;
+  const outputTime = currentMainOutputTime();
   return points
-    .filter(point => point.maskRegion && state.currentTime >= Number(point.time) && state.currentTime <= Number(point.time) + Number(point.durationSec || 1.5))
-    .sort((a, b) => Number(b.time) - Number(a.time))[0] || null;
+    .filter(point => {
+      const elapsed = outputTime - mainOutputAtSource(Number(point.time || 0));
+      return point.maskRegion && elapsed >= 0 && elapsed <= Math.max(.1, Number(point.durationSec) || 1.5);
+    })
+    .sort((a, b) => mainOutputAtSource(Number(b.time || 0)) - mainOutputAtSource(Number(a.time || 0)))[0] || null;
 }
 
 function renderClickMask() {
@@ -3302,10 +3317,10 @@ function renderClickEffect() {
     const seekJump = Math.abs(state.currentTime - state.clickEffectRenderTime) > .6;
     const activeHandMarker = visualPoints
       .filter(marker => {
-        const elapsed = state.currentTime - Number(marker.time || 0);
+        const elapsed = clickPointOutputElapsed(marker);
         return elapsed >= 0 && elapsed <= Math.max(.1, Number(marker.durationSec) || 1.5);
       })
-      .sort((a, b) => Number(b.time) - Number(a.time))[0];
+      .sort((a, b) => mainOutputAtSource(Number(b.time || 0)) - mainOutputAtSource(Number(a.time || 0)))[0];
     visualPoints.forEach(marker => {
       const visual = el.clickEffectPreview.querySelector(`[data-click-id="${marker.id}"]`);
       if (!visual) return;
@@ -3318,7 +3333,7 @@ function renderClickEffect() {
       visual.dataset.selected = String(marker.id === state.selectedClickPointId);
       visual.classList.toggle('is-continuous-keypoint', continuousMode);
       const duration = Math.max(.1, Number(marker.durationSec) || 1.5);
-      const elapsed = state.currentTime - Number(marker.time || 0);
+      const elapsed = clickPointOutputElapsed(marker);
       const markerInTimeRange = elapsed >= 0 && elapsed <= duration;
       const clicking = (state.effectTwo.enabled || state.persistentHand.enabled || state.effectThree.enabled) && markerInTimeRange;
       visual.classList.toggle('is-persistent-hand', state.persistentHand.enabled);

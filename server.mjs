@@ -1082,14 +1082,15 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
     if (job.cancelled) throw new Error('导出已取消。');
     const clickTime = Math.max(step.startSec, Math.min(step.endSec, Number(point.time ?? step.startSec + .18)));
     const sourceDuration = Math.max(.1, Math.min(10, Number(point.durationSec ?? 1.5)));
-    let sourceEnd = Math.min(duration, project.effectThree?.enabled ? duration : step.endSec, clickTime + sourceDuration);
-    if (project.effectThree?.enabled) {
-      const nextClickTime = markers.map(item => Number(item.point.time)).find(time => time > clickTime + .001 && time < sourceEnd);
-      if (Number.isFinite(nextClickTime)) sourceEnd = nextClickTime;
-    }
     const start = mapSourceTime(clickTime, speedTimeline);
-    const end = mapSourceTime(sourceEnd, speedTimeline);
-    const effectDuration = Math.max(1 / 30, Math.min(outputDuration - start, end - start));
+    let effectDuration = Math.max(1 / 30, Math.min(outputDuration - start, sourceDuration));
+    if (project.effectThree?.enabled) {
+      const nextClickTime = markers.map(item => Number(item.point.time)).find(time => time > clickTime + .001);
+      if (Number.isFinite(nextClickTime)) {
+        const nextClickOutputTime = mapSourceTime(nextClickTime, speedTimeline);
+        effectDuration = Math.min(effectDuration, Math.max(1 / 30, nextClickOutputTime - start));
+      }
+    }
     const render = {
       point,
       start,
