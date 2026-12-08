@@ -6,7 +6,7 @@ const STORAGE_KEY = 'multikee-tutorial-studio-project-v1';
 const PROJECT_INDEX_KEY = 'multikee-tutorial-studio-project-index-v1';
 const ACTIVE_PROJECT_KEY = 'multikee-tutorial-studio-active-project-v1';
 const PROJECT_SNAPSHOT_PREFIX = 'multikee-tutorial-studio-project-v1:';
-const PROJECT_COVER_FRAME_VERSION = 5;
+const PROJECT_COVER_FRAME_VERSION = 6;
 const TYPOGRAPHY_KEY = 'multikee-tutorial-studio-typography-v1';
 const MASK_RADIUS_DEFAULT_KEY = 'multikee-tutorial-studio-mask-radius-default-v1';
 const CARD_WIDTH_DEFAULT_KEY = 'multikee-tutorial-studio-card-width-default-v1';
@@ -950,8 +950,11 @@ async function hydrateProjectCard(card, project, revision) {
       try {
         let cover = '';
         if (saved.intro?.name) {
-          const introAsset = await readProjectAsset(project.id, 'still', 'intro').catch(() => null);
-          if (introAsset?.file) cover = await captureProjectStillCover(introAsset.file, saved);
+          let introFile = (await readProjectAsset(project.id, 'still', 'intro').catch(() => null))?.file || null;
+          if (!introFile && saved.intro.defaultImageApplied) {
+            introFile = (await readDefaultStillImages().catch(() => null))?.intro?.file || null;
+          }
+          if (introFile) cover = await captureProjectStillCover(introFile, saved);
         }
         if (revision !== projectLibraryRenderRevision || !card.isConnected) return;
         if (!cover && firstClip?.id) {
