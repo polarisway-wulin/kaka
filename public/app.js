@@ -79,7 +79,7 @@ function createIntroSection(type) {
   const y = nextIntroCardY();
   const styleDefaults = { pointsTextSize: state.intro.pointsTextSize, pointsColor: state.intro.pointsColor };
   const section = {
-    id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', body: '', steps: [],
+    id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', showHeading: false, body: '', steps: [],
     layout: normalizeIntroCardLayout(null, { x: 10, y, width: 80, height: type === 'scene' ? 9 : 8 }),
     style: normalizeIntroCardStyle(null, styleDefaults),
   };
@@ -95,7 +95,7 @@ function normalizeIntroSections(raw, legacyText = '', startY = 47, defaults = DE
   const defaultStyle = { pointsTextSize: defaults.pointsTextSize ?? 28, pointsColor: defaults.pointsColor || '#555b6c' };
   if (!Array.isArray(raw)) {
     const text = String(legacyText || '').slice(0, 1200);
-    return text.trim() ? [{ ...createIntroSection('legacy'), heading: '操作要点', body: text, layout: normalizeIntroCardLayout(null, { x: 10, y: cursor, width: 80, height: 12 }), style: normalizeIntroCardStyle(null, defaultStyle) }] : [];
+    return text.trim() ? [{ ...createIntroSection('legacy'), heading: '操作要点', showHeading: true, body: text, layout: normalizeIntroCardLayout(null, { x: 10, y: cursor, width: 80, height: 12 }), style: normalizeIntroCardStyle(null, defaultStyle) }] : [];
   }
   return raw.slice(0, 12).filter(section => section && typeof section === 'object').map(section => {
     const type = ['scene', 'flow', 'reminder', 'legacy'].includes(section?.type) ? section.type : 'scene';
@@ -113,7 +113,8 @@ function normalizeIntroSections(raw, legacyText = '', startY = 47, defaults = DE
     cursor = Math.max(cursor, layout.y + layout.height + 1);
     return {
       id: String(section.id || uid()), type,
-      heading: String(section.heading || (type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : type === 'legacy' ? '操作要点' : '')).slice(0, 24),
+      heading: String(section.heading ?? (type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : type === 'legacy' ? '操作要点' : '')).slice(0, 24),
+      showHeading: section.showHeading === true || (section.showHeading == null && type === 'legacy'),
       body: String(section.body || '').slice(0, 1600),
       steps: [], layout, style: normalizeIntroCardStyle(section.style, defaultStyle),
     };
@@ -2022,8 +2023,8 @@ function renderStillPreviewSections(sections = state.intro.sections) {
       return steps.map((step, index) => `<div class="still-cover-card still-cover-flow-step" data-intro-layout-id="${esc(step.id)}" style="left:${step.layout.x}%;top:${step.layout.y}%;width:${step.layout.width}%;height:${step.layout.height}%;font-size:${step.style.fontSize * scale}px;color:${esc(step.style.color)}"><span class="still-cover-flow-number">${String(index + 1).padStart(2, '0')}</span><div class="still-cover-flow-copy">${step.title.trim() ? `<div class="still-cover-flow-title">${esc(step.title)}</div>` : ''}${step.detail.trim() ? `<div class="still-cover-flow-detail">${esc(step.detail)}</div>` : ''}</div><span class="still-cover-resize-handle" data-intro-resize="${esc(step.id)}" aria-label="调整卡片大小"></span></div>`).join('');
     }
     const kind = section.type === 'scene' ? 'scene' : section.type === 'legacy' ? 'legacy' : 'reminder';
-    const heading = section.heading || (kind === 'scene' ? '功能场景' : kind === 'legacy' ? '操作要点' : '关键提醒');
-    return `<section class="still-cover-card still-cover-section ${kind}" data-intro-layout-id="${esc(section.id)}" style="left:${section.layout.x}%;top:${section.layout.y}%;width:${section.layout.width}%;height:${section.layout.height}%;font-size:${section.style.fontSize * scale}px;color:${esc(section.style.color)}"><h3 class="still-cover-section-heading">${esc(heading)}</h3><p class="still-cover-section-body">${esc(section.body)}</p><span class="still-cover-resize-handle" data-intro-resize="${esc(section.id)}" aria-label="调整卡片大小"></span></section>`;
+    const heading = section.heading;
+    return `<section class="still-cover-card still-cover-section ${kind}" data-intro-layout-id="${esc(section.id)}" style="left:${section.layout.x}%;top:${section.layout.y}%;width:${section.layout.width}%;height:${section.layout.height}%;font-size:${section.style.fontSize * scale}px;color:${esc(section.style.color)}">${section.showHeading && heading.trim() ? `<h3 class="still-cover-section-heading">${esc(heading)}</h3>` : ''}<p class="still-cover-section-body">${esc(section.body)}</p><span class="still-cover-resize-handle" data-intro-resize="${esc(section.id)}" aria-label="调整卡片大小"></span></section>`;
   }).join('');
   el.stillPreviewSections.innerHTML = `<svg class="still-cover-connectors" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${connectors.join('')}</svg>${markup}`;
   el.stillPreviewSections.hidden = !visibleSections.length;
@@ -2224,8 +2225,8 @@ function renderIntroSectionEditor() {
       const rows = section.steps.map((step, index) => `<div class="intro-flow-editor-step"><span class="intro-flow-editor-number">${String(index + 1).padStart(2, '0')}</span><div class="intro-flow-editor-fields"><input type="text" maxlength="80" data-intro-flow-field="title" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" value="${esc(step.title)}" placeholder="步骤标题（可留空）"><textarea maxlength="240" data-intro-flow-field="detail" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" placeholder="步骤说明（可留空）">${esc(step.detail)}</textarea>${renderIntroCardControls(step.id, step.layout, step.style)}</div><button class="intro-flow-step-remove" type="button" data-intro-flow-remove="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" aria-label="删除此步骤">×</button></div>`).join('');
       return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${labels.flow} ${sectionIndex + 1}<small>（封面不显示模块标题）</small></strong>${remove}</header><div class="intro-flow-editor-list">${rows}</div><button class="tiny-text-button intro-flow-add-step" type="button" data-intro-flow-add="${esc(section.id)}" ${section.steps.length >= 8 ? 'disabled' : ''}>+ 添加流程步骤</button></section>`;
     }
-    const heading = section.heading || labels[section.type];
-    return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${esc(heading)}</strong>${remove}</header><textarea maxlength="1600" data-intro-section-body="${esc(section.id)}" placeholder="填写${esc(heading)}内容；留空则不显示">${esc(section.body)}</textarea>${renderIntroCardControls(section.id, section.layout, section.style)}</section>`;
+    const heading = section.heading;
+    return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${esc(labels[section.type])}模块</strong>${remove}</header><div class="intro-section-heading-fields"><label class="check-control"><input type="checkbox" data-intro-section-show-heading="${esc(section.id)}" ${section.showHeading ? 'checked' : ''}><span>封面显示名称</span></label><input type="text" maxlength="24" data-intro-section-heading="${esc(section.id)}" value="${esc(heading)}" placeholder="模块名称"></div><textarea maxlength="1600" data-intro-section-body="${esc(section.id)}" placeholder="填写${esc(labels[section.type])}内容；留空则不显示">${esc(section.body)}</textarea>${renderIntroCardControls(section.id, section.layout, section.style)}</section>`;
   }).join('');
   for (const button of $$('#intro-section-add-actions [data-add-intro-section]')) button.disabled = state.intro.sections.length >= 12;
 }
@@ -4965,6 +4966,12 @@ function registerEvents() {
       else if (cardField === 'color' && /^#[0-9a-fA-F]{6}$/.test(value)) model.style.color = value;
       updateIntroCardPreview(cardId); scheduleSave(); return;
     }
+    const headingId = event.target.dataset.introSectionHeading;
+    if (headingId) {
+      const section = state.intro.sections.find(item => item.id === headingId);
+      if (section) section.heading = event.target.value.slice(0, 24);
+      refreshIntroContent(); return;
+    }
     const sectionId = event.target.dataset.introSectionBody;
     if (sectionId) {
       const section = state.intro.sections.find(item => item.id === sectionId);
@@ -4976,6 +4983,13 @@ function registerEvents() {
     const section = state.intro.sections.find(item => item.id === event.target.dataset.introSectionId);
     const step = section?.steps.find(item => item.id === event.target.dataset.introStepId);
     if (step) step[field] = event.target.value.slice(0, field === 'title' ? 80 : 240);
+    refreshIntroContent();
+  });
+  $('#intro-section-list').addEventListener('change', event => {
+    const sectionId = event.target.dataset.introSectionShowHeading;
+    if (!sectionId) return;
+    const section = state.intro.sections.find(item => item.id === sectionId);
+    if (section) section.showHeading = event.target.checked;
     refreshIntroContent();
   });
   $('#intro-section-list').addEventListener('click', event => {

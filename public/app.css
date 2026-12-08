@@ -692,6 +692,8 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .intro-section-editor-card { display: grid; gap: 7px; border: 1px solid var(--line); border-radius: 6px; padding: 8px; background: #fbfbfe; }
 .intro-section-editor-card > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .intro-section-editor-card > header strong { font-size: 10px; }
+.intro-section-heading-fields { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 6px; }
+.intro-section-heading-fields input[type="text"] { min-width: 0; box-sizing: border-box; padding: 6px; font-size: 10px; }
 .intro-section-editor-card textarea { min-height: 48px; resize: vertical; }
 .intro-flow-editor-list { display: grid; gap: 6px; }
 .intro-flow-editor-step { display: grid; grid-template-columns: 24px minmax(0,1fr) 25px; align-items: start; gap: 5px; }

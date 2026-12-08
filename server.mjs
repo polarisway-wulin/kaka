@@ -304,7 +304,7 @@ window.renderIntroText=async spec=>{
     const kind=section.type==='scene'?'scene':section.type==='legacy'?'legacy':'reminder';
     if(!String(section.body||'').trim())continue;
     const layout=section.layout||{x:10,y:48,width:80,height:9},style=section.style||{fontSize:spec.contentSize,color:spec.contentColor};
-    const block=document.createElement('section');block.className='still-cover-card still-cover-section '+kind;Object.assign(block.style,{left:String(layout.x)+'%',top:String(layout.y)+'%',width:String(layout.width)+'%',height:String(layout.height)+'%',fontSize:String(style.fontSize)+'px',color:style.color});addText(block,'h3','still-cover-section-heading',section.heading||(kind==='scene'?'功能场景':kind==='legacy'?'操作要点':'关键提醒'));addText(block,'p','still-cover-section-body',section.body);introSections.append(block);
+    const block=document.createElement('section');block.className='still-cover-card still-cover-section '+kind;Object.assign(block.style,{left:String(layout.x)+'%',top:String(layout.y)+'%',width:String(layout.width)+'%',height:String(layout.height)+'%',fontSize:String(style.fontSize)+'px',color:style.color});if(section.showHeading&&String(section.heading||'').trim())addText(block,'h3','still-cover-section-heading',section.heading);addText(block,'p','still-cover-section-body',section.body);introSections.append(block);
   }
   if(connectorSvg.childElementCount)introSections.prepend(connectorSvg);
   introSections.hidden=!introSections.childElementCount;
@@ -1158,14 +1158,14 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
   const introSections = Array.isArray(project.intro?.sections)
     ? project.intro.sections.slice(0, 12).filter(section => section && typeof section === 'object').map(section => ({
       type: ['scene', 'flow', 'reminder', 'legacy'].includes(section.type) ? section.type : 'scene',
-      heading: String(section.heading || '').slice(0, 24), body: String(section.body || '').slice(0, 1600),
+      heading: String(section.heading ?? (section.type === 'scene' ? '功能场景' : section.type === 'reminder' ? '关键提醒' : section.type === 'legacy' ? '操作要点' : '')).slice(0, 24), showHeading: section.showHeading === true || (section.showHeading == null && section.type === 'legacy'), body: String(section.body || '').slice(0, 1600),
       layout: coverLayout(section.layout, { x: 10, y: 48, width: 80, height: 9 }), style: coverStyle(section.style),
       steps: Array.isArray(section.steps) ? section.steps.slice(0, 8).filter(step => step && typeof step === 'object').map((step, index) => ({
         title: String(step.title || '').slice(0, 80), detail: String(step.detail || '').slice(0, 240),
         layout: coverLayout(step.layout, { x: 17, y: 58 + index * 7.3, width: 73, height: 6.5 }), style: coverStyle(step.style),
       })) : [],
     }))
-    : String(project.intro?.pointsText || '').trim() ? [{ type: 'legacy', heading: '操作要点', body: String(project.intro.pointsText).slice(0, 300), layout: { x: 10, y: 48, width: 80, height: 12 }, style: coverStyle(null), steps: [] }] : [];
+    : String(project.intro?.pointsText || '').trim() ? [{ type: 'legacy', heading: '操作要点', showHeading: true, body: String(project.intro.pointsText).slice(0, 300), layout: { x: 10, y: 48, width: 80, height: 12 }, style: coverStyle(null), steps: [] }] : [];
   const introHasSectionContent = introSections.some(section => section.type === 'flow'
     ? section.steps.some(step => step.title.trim() || step.detail.trim())
     : section.body.trim());
