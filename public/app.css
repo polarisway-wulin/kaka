@@ -232,12 +232,12 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .still-cover-section.reminder, .still-cover-section.legacy { background: rgba(238,243,249,.96); }
 .still-cover-section-heading { margin: 0 0 .18em; color: inherit; font-size: .92em; font-weight: 700; }
 .still-cover-section-body { margin: 0; color: inherit; font-size: .84em; white-space: pre-wrap; overflow-wrap: anywhere; }
-.still-cover-flow-step { z-index: 1; display: flex; align-items: center; padding: .36em .56em .36em .76em; }
+.still-cover-flow-step { z-index: 1; display: flex; align-items: center; overflow: visible; padding: .36em .56em .36em .76em; }
 .still-cover-flow-number { position: absolute; left: -1.2em; top: 50%; z-index: 2; display: grid; place-items: center; width: 2.2em; height: 2.2em; box-sizing: border-box; transform: translateY(-50%); border: .12em solid #6859db; border-radius: 50%; background: #fff; color: #5d50c7; font-size: .68em; font-weight: 700; }
-.still-cover-flow-copy { min-width: 0; }
+.still-cover-flow-copy { min-width: 0; overflow: hidden; }
 .still-cover-flow-title { color: inherit; font-size: .86em; font-weight: 700; overflow-wrap: anywhere; }
 .still-cover-flow-detail { margin-top: .08em; color: inherit; opacity: .78; font-size: .72em; white-space: pre-wrap; overflow-wrap: anywhere; }
-.still-cover-resize-handle { position: absolute; right: 0; bottom: 0; z-index: 4; width: 1.15em; height: 1.15em; border-radius: .25em 0 .45em 0; background: transparent; cursor: nwse-resize; touch-action: none; }
+.still-cover-resize-handle { position: absolute; right: 0; bottom: 0; z-index: 4; width: 1.15em; height: 1.15em; border: 0; border-radius: .25em 0 .45em 0; background: none !important; background-image: none !important; cursor: nwse-resize; touch-action: none; }
 .still-preview-missing { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; color: #fff; font-size: 12px; background: rgba(0,0,0,.72); text-align: center; }
 .video-stage.is-cover video { object-fit: cover; }
 .video-stage.is-click-recording, .video-stage.is-click-recording video { cursor: crosshair; }
