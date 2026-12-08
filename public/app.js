@@ -2189,6 +2189,12 @@ function styleIntroPreviewText() {
   el.stillPreviewSections.style.fontFamily = state.intro.pointsFontFamily;
 }
 
+function syncIntroTextPreviewScale() {
+  if (state.previewMode !== 'intro' || !state.intro.name) return;
+  styleIntroPreviewText();
+  renderStillPreviewSections();
+}
+
 function renderStillPreviewSections(sections = state.intro.sections) {
   const visibleSections = (Array.isArray(sections) ? sections : []).filter(introSectionHasContent);
   const scale = state.width ? videoContentRect().width / state.width : 1;
@@ -4744,13 +4750,13 @@ async function chooseExportDirectory() {
 
 async function exitPreviewFullscreen() {
   el.stage.classList.remove('is-preview-fullscreen');
-  requestAnimationFrame(() => requestAnimationFrame(() => { positionStillPreview(); renderOverlay(); renderAnnotations(); renderClickEffect(); }));
+  requestAnimationFrame(() => requestAnimationFrame(() => { positionStillPreview(); syncIntroTextPreviewScale(); renderOverlay(); renderAnnotations(); renderClickEffect(); }));
 }
 
 async function togglePreviewFullscreen() {
   if (document.fullscreenElement === el.stage || el.stage.classList.contains('is-preview-fullscreen')) return exitPreviewFullscreen();
   el.stage.classList.add('is-preview-fullscreen');
-  requestAnimationFrame(() => requestAnimationFrame(() => { positionStillPreview(); renderOverlay(); renderAnnotations(); renderClickEffect(); }));
+  requestAnimationFrame(() => requestAnimationFrame(() => { positionStillPreview(); syncIntroTextPreviewScale(); renderOverlay(); renderAnnotations(); renderClickEffect(); }));
 }
 
 function exportGuide(format = 'txt') {
@@ -5541,9 +5547,9 @@ function registerEvents() {
   window.addEventListener('pointermove', moveMaskDrawing);
   window.addEventListener('pointerup', finishMaskDrawing);
   window.addEventListener('pointercancel', finishMaskDrawing);
-  document.addEventListener('fullscreenchange', () => requestAnimationFrame(() => requestAnimationFrame(() => { positionStillPreview(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextNotes(); })));
+  document.addEventListener('fullscreenchange', () => requestAnimationFrame(() => requestAnimationFrame(() => { positionStillPreview(); syncIntroTextPreviewScale(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextNotes(); })));
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && el.stage.classList.contains('is-preview-fullscreen')) exitPreviewFullscreen(); });
-  window.addEventListener('resize', () => { positionStillPreview(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextLayer(); renderClipTimeline(); alignProjectHeadingToPreview(); });
+  window.addEventListener('resize', () => { positionStillPreview(); syncIntroTextPreviewScale(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextLayer(); renderClipTimeline(); alignProjectHeadingToPreview(); });
   el.playToggle.addEventListener('click', () => { void toggleVideoPlayback(); });
   el.fullscreenPlayToggle.addEventListener('click', () => { void toggleVideoPlayback(); });
   $('#play-from-start').addEventListener('click', playFromBeginning);

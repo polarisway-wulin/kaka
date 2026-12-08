@@ -1150,7 +1150,7 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
     return { x, y, width: clampCover(layout?.width, 5, Math.max(5, 100 - x), fallback.width), height: clampCover(layout?.height, 3, Math.max(3, 100 - y), fallback.height) };
   };
   const coverStyle = style => ({
-    fontSize: clampCover(style?.fontSize, 12, 80, Number(project.intro?.pointsTextSize) || 28),
+    fontSize: clampCover(style?.fontSize, 12, 80, Number(project.intro?.pointsTextSize) || 28) / dpr,
     color: /^#[0-9a-fA-F]{6}$/.test(style?.color || '') ? style.color : (/^#[0-9a-fA-F]{6}$/.test(project.intro?.pointsColor || '') ? project.intro.pointsColor : '#555b6c'),
   });
   const introSections = Array.isArray(project.intro?.sections)
