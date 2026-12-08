@@ -198,7 +198,7 @@ const state = {
   videoClips: [], clipReorderId: '', videoRestoreRevision: 0, trimUndoStack: [], clipTimelineThumbnails: [], clipThumbnailRevision: 0, clipTimelineDrag: null,
   introTextStyleDefault: { ...DEFAULT_INTRO_TEXT_STYLE }, introCardDrag: null, introTitleDrag: null,
   intro: { file: null, url: '', name: '', durationSec: 5, text: '', pointsText: '', sections: [], ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
-  stillImageDefaults: readStillImageApplyDefaults(), defaultStillImages: { intro: null, outro: null }, stillImagesExplicitlyApplied: false, previewTime: 0, previewMode: 'main', outputPlaying: false, stillTimer: null,
+  stillImageDefaults: readStillImageApplyDefaults(), defaultStillImages: { intro: null, outro: null }, stillImagesExplicitlyApplied: false, previewTime: 0, previewMode: 'main', outputPlaying: false, stillTimer: null, stillPlaybackRevision: 0,
   manualGuide: '', transcript: '', visualSteps: [], visualStepsSource: '', reviewNotes: [], frames: [], steps: [], activeStepId: '', currentTime: 0, videoClickPoints: [], videoTextNotes: [], selectedVideoTextId: '', videoTextDrag: null,
   videoTextStyleDefault: { fontFamily: 'PingFang SC', fontSize: 40, bold: true, italic: false, color: '#ffffff', backgroundColor: '#252936', backgroundOpacity: 82 },
   cardStyle: 'card', cardPosition: 'bottom', cardWidth: readCardWidthDefault(), cardWidthDefault: readCardWidthDefault(), cardOpacity: 100, cardAccent: '#6254d8', cardBackgroundColor: '#ffffff', highlightsEnabled: true,
@@ -2160,6 +2160,7 @@ function updateTransportDuration() {
 }
 
 function clearStillTimer() {
+  state.stillPlaybackRevision += 1;
   clearInterval(state.stillTimer);
   state.stillTimer = null;
   clearInterval(state.freezeTimer);
@@ -2275,10 +2276,12 @@ function setOutputPlaying(playing) {
 
 function startStillPlayback(mode) {
   clearStillTimer();
+  const playbackRevision = state.stillPlaybackRevision;
+  state.previewMode = mode;
   state.outputPlaying = true;
   const initialTime = state.previewTime, startedAt = performance.now();
   state.stillTimer = setInterval(() => {
-    if (!state.outputPlaying) return;
+    if (playbackRevision !== state.stillPlaybackRevision || !state.outputPlaying || state.previewMode !== mode) return;
     state.previewTime = initialTime + (performance.now() - startedAt) / 1000;
     if (mode === 'intro' && state.previewTime >= introDuration()) {
       state.previewTime = introDuration();
