@@ -203,7 +203,7 @@ const state = {
   videoTextStyleDefault: { fontFamily: 'PingFang SC', fontSize: 40, bold: true, italic: false, color: '#ffffff', backgroundColor: '#252936', backgroundOpacity: 82 },
   cardStyle: 'card', cardPosition: 'bottom', cardWidth: readCardWidthDefault(), cardWidthDefault: readCardWidthDefault(), cardOpacity: 100, cardAccent: '#6254d8', cardBackgroundColor: '#ffffff', highlightsEnabled: true,
   typographyDefaults: readTypographyDefaults(), timelineDrag: null, cardDrag: null, clickPointDrag: null, maskDrawing: null, maskDrawMode: false, maskDrawTargetId: '', effectThreePendingAddId: '', suppressStageClick: false, clickRecordingPausedForMask: false, selectedClickPointId: '', clickPointPreviewId: '', clickRecording: false, exportDirectoryHandle: null, exportXhr: null, exportJobId: '', exportCancelRequested: false,
-  speedSegments: [], freezeFrames: [], freezeTimer: null, activeFreezePlayback: null, previewFreezeSeek: null, playedFreezeIds: new Set(), lastPlaybackSourceTime: 0, markerReorderId: '', effectOne: { enabled: false, handScale: 1.5, rippleColor: '#87c7f0', rippleOpacity: 78 }, effectTwo: { enabled: false, handScale: 2.25 }, persistentHand: { enabled: false }, maskRadiusDefault: readMaskRadiusDefault(), maskOpacityDefault: readMaskOpacityDefault(), effectThree: { enabled: false, maskOpacity: readMaskOpacityDefault(), shape: 'rectangle', maskRadius: readMaskRadiusDefault() }, effectPointMode: false, clickEffectRenderTime: 0,
+  speedSegments: [], freezeFrames: [], freezeTimer: null, activeFreezePlayback: null, previewFreezeSeek: null, playedFreezeIds: new Set(), lastPlaybackSourceTime: 0, clickListPlaybackKey: '', effectOne: { enabled: false, handScale: 1.5, rippleColor: '#87c7f0', rippleOpacity: 78 }, effectTwo: { enabled: false, handScale: 2.25 }, persistentHand: { enabled: false }, maskRadiusDefault: readMaskRadiusDefault(), maskOpacityDefault: readMaskOpacityDefault(), effectThree: { enabled: false, maskOpacity: readMaskOpacityDefault(), shape: 'rectangle', maskRadius: readMaskRadiusDefault() }, effectPointMode: false, clickEffectRenderTime: 0,
   keepSourceAudio: true, sessionApiKey: false, aiProvider: 'qwen', aiModel: 'qwen3-vl-plus', workspaceId: '',
   stepAudioFiles: new Map(), stepAudioNames: new Map(), globalAudioFile: null, globalAudioName: '', selectedAnnotationId: '', targetDrag: null,
   voiceSegments: [], voiceSegmentFiles: new Map(), voiceSegmentPreviewUrls: new Map(), voiceVoices: [], voiceEngine: 'macos', voiceId: '', selectedVoiceSegmentId: '', voiceTimelineOpen: false, voiceTrackDrag: null, voicePreviewPlayers: new Map(), voiceSampleUrl: '', voiceGenerating: false, voiceGenerationRevision: 0,
@@ -3170,6 +3170,12 @@ function renderAnnotations() {
 }
 
 function clickPointCollection() {
+  const playbackPoint = activeClickPointAtPlayback();
+  if (playbackPoint) {
+    const owner = state.steps.find(step => step.clickPoints?.some(point => point.id === playbackPoint.id));
+    if (owner) { owner.clickPoints ||= []; return { step: owner, points: owner.clickPoints }; }
+    if (state.videoClickPoints.some(point => point.id === playbackPoint.id)) return { step: null, points: state.videoClickPoints };
+  }
   const step = selectedStep();
   if (step) { step.clickPoints ||= []; return { step, points: step.clickPoints }; }
   return { step: null, points: state.videoClickPoints };
@@ -3177,6 +3183,23 @@ function clickPointCollection() {
 
 function allClickPoints() {
   return dedupeClickPoints([...state.steps.flatMap(step => step.clickPoints || []), ...state.videoClickPoints]);
+}
+
+function activeClickPointAtPlayback() {
+  if (!state.videoFile || el.videoPlayer.paused || state.previewMode !== 'main') return null;
+  return allClickPoints().filter(point => {
+    const elapsed = state.currentTime - Number(point.time || 0);
+    return elapsed >= 0 && elapsed <= Math.max(.1, Number(point.durationSec) || 1.5);
+  }).sort((a, b) => Number(b.time) - Number(a.time))[0] || null;
+}
+
+function syncClickPointPlaybackList() {
+  const marker = activeClickPointAtPlayback();
+  const owner = marker && state.steps.find(step => step.clickPoints?.some(point => point.id === marker.id));
+  const key = marker ? `${owner?.id || 'video'}:${marker.id}` : '';
+  if (key === state.clickListPlaybackKey) return;
+  state.clickListPlaybackKey = key;
+  renderClickPointList();
 }
 
 function suggestedMaskRegion(point) {
@@ -3394,7 +3417,9 @@ function renderClickEffect() {
 
 function renderClickPointList() {
   const { step, points } = clickPointCollection();
-  if (!points.some(point => point.id === state.selectedClickPointId)) state.selectedClickPointId = points[0]?.id || '';
+  const activePlaybackPoint = activeClickPointAtPlayback();
+  const orderedPoints = [...points].sort((a, b) => Number(a.time) - Number(b.time));
+  if (!points.some(point => point.id === state.selectedClickPointId) && !activePlaybackPoint) state.selectedClickPointId = orderedPoints[0]?.id || '';
   if (!points.length) {
     el.clickPointList.innerHTML = step
       ? '<div class="click-point-empty">还没有标记点。</div>'
@@ -3403,9 +3428,9 @@ function renderClickPointList() {
   }
   const minTime = step?.startSec ?? 0;
   const maxTime = step?.endSec ?? state.duration;
-  el.clickPointList.innerHTML = points.map((point, index) => `
-    <div class="click-point-row ${point.id === state.selectedClickPointId ? 'selected' : ''}" data-click-point-row="${esc(point.id)}">
-      <button class="click-point-reorder" type="button" draggable="true" data-reorder-click-point="${esc(point.id)}" aria-label="拖动排序标记点" title="拖动排序">⠿</button>
+  const playbackActiveId = activePlaybackPoint && points.some(point => point.id === activePlaybackPoint.id) ? activePlaybackPoint.id : '';
+  el.clickPointList.innerHTML = orderedPoints.map((point, index) => `
+    <div class="click-point-row${point.id === state.selectedClickPointId ? ' selected' : ''}${point.id === playbackActiveId ? ' playback-active' : ''}" data-click-point-row="${esc(point.id)}">
       <button class="click-point-name" type="button" data-select-click-point="${esc(point.id)}">标记点${index + 1}</button>
       <label class="click-point-number"><span>第几秒</span><input type="number" min="${minTime}" max="${maxTime || state.duration}" step="0.1" value="${Number(point.time).toFixed(1)}" data-click-point-field="time" data-click-point-id="${esc(point.id)}" aria-label="标记点${index + 1}出现秒数"></label>
       <label class="click-point-number"><span>停留秒数</span><input type="number" min="0.1" max="10" step="0.1" value="${Number(point.durationSec || 1.5).toFixed(1)}" data-click-point-field="durationSec" data-click-point-id="${esc(point.id)}" aria-label="标记点${index + 1}停留秒数"></label>
@@ -3440,22 +3465,6 @@ function renderClickPointList() {
     if (state.clickPointPreviewId === button.dataset.deleteClickPoint) state.clickPointPreviewId = '';
     renderClickPointList(); renderClickEffect(); updateActions(); scheduleSave();
   }));
-  $$('[data-reorder-click-point]').forEach(handle => {
-    handle.addEventListener('dragstart', event => { state.markerReorderId = handle.dataset.reorderClickPoint; event.dataTransfer.effectAllowed = 'move'; });
-    handle.addEventListener('dragend', () => { state.markerReorderId = ''; });
-  });
-  $$('.click-point-row').forEach(row => {
-    row.addEventListener('dragover', event => event.preventDefault());
-    row.addEventListener('drop', event => {
-      event.preventDefault();
-      const from = points.findIndex(point => point.id === state.markerReorderId);
-      const to = points.findIndex(point => point.id === row.dataset.clickPointRow);
-      if (from < 0 || to < 0 || from === to) return;
-      const [marker] = points.splice(from, 1); points.splice(to, 0, marker);
-      if (!step) state.videoClickPoints = points;
-      renderClickPointList(); scheduleSave();
-    });
-  });
 }
 
 function applyClickEffect() {
@@ -4395,6 +4404,7 @@ function resetProject({ silent = false } = {}) {
   state.currentTime = 0;
   state.selectedAnnotationId = '';
   state.selectedClickPointId = '';
+  state.clickListPlaybackKey = '';
   state.targetDrag = null;
   state.timelineDrag = null;
   state.cardDrag = null;
@@ -4848,6 +4858,7 @@ function loadProject(project, { showRestore = false } = {}) {
   state.visualStepsSource = project.visualStepsSource || '';
   state.reviewNotes = project.reviewNotes || [];
   state.videoClickPoints = normalizeVideoClickPoints(project.videoClickPoints || [], state.duration);
+  state.clickListPlaybackKey = '';
   state.videoTextNotes = normalizeVideoTextNotes(project.videoTextNotes || [], state.duration);
   state.selectedVideoTextId = state.videoTextNotes[0]?.id || '';
   state.steps = normalizeApiSteps(project.steps || []); attachVideoClickPointsToSteps(); state.activeStepId = state.steps[0]?.id || '';
@@ -5555,6 +5566,7 @@ function registerEvents() {
   $('#play-from-start').addEventListener('click', playFromBeginning);
   el.videoPlayer.addEventListener('play', () => {
     state.outputPlaying = true; setOutputPlaying(true);
+    syncClickPointPlaybackList();
     syncVoiceTrackPlayback();
     if (state.clickRecording) { renderClickEffect(); updateActions(); }
   });
@@ -5562,6 +5574,7 @@ function registerEvents() {
     syncVoiceTrackPlayback();
     if (state.previewMode === 'main' && !state.activeFreezePlayback) state.outputPlaying = false;
     if (!state.outputPlaying) setOutputPlaying(false);
+    syncClickPointPlaybackList();
     if (state.clickRecording) { renderClickEffect(); updateActions(); }
   });
   el.videoPlayer.addEventListener('ended', () => {
@@ -5619,6 +5632,7 @@ function registerEvents() {
     if (playhead && state.duration) playhead.style.left = `${clamp(state.currentTime / state.duration * 100, 0, 100)}%`;
     updateClipTimelinePlayhead();
     $('#trim-split').disabled = !state.trimRanges.some(range => state.currentTime > range.startSec + .1 && state.currentTime < range.endSec - .1);
+    syncClickPointPlaybackList();
     renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility(); const active = activeStepAt(); $$('.timeline-segment').forEach(segment => segment.classList.toggle('active', segment.dataset.stepId === active?.id));
     renderVoicePlayheads(); syncVoiceTrackPlayback();
   });
@@ -5626,6 +5640,7 @@ function registerEvents() {
     state.currentTime = el.videoPlayer.currentTime || 0;
     if (!state.activeFreezePlayback && state.previewMode === 'main' && !isPreviewFreezeSeek(state.currentTime)) state.previewTime = introDuration() + mainOutputAtSource(state.currentTime);
     updateTransportReadout();
+    syncClickPointPlaybackList();
     renderVideoTrim(); updateClipTimelinePlayhead(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextVisibility();
     renderVoicePlayheads(); syncVoiceTrackPlayback();
   });

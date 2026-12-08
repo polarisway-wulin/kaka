@@ -325,8 +325,9 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .video-stage.is-mask-draw-mode { cursor: crosshair; }
 .click-point-list { display: grid; gap: 5px; max-height: 260px; overflow: auto; margin-top: 8px; }
 .click-point-empty { padding: 8px 0; color: var(--muted); font-size: 9px; }
-.click-point-row { display: grid; grid-template-columns: 18px minmax(0,1fr) 68px 68px 25px; align-items: center; gap: 5px; min-height: 42px; border-bottom: 1px solid var(--line); }
-.click-point-reorder { width: 18px; padding: 0; border: 0; color: #8c91a0; background: transparent; cursor: grab; font-size: 14px; }
+.click-point-row { display: grid; grid-template-columns: minmax(0,1fr) 68px 68px 25px; align-items: center; gap: 5px; min-height: 42px; border-bottom: 1px solid var(--line); border-radius: 4px; }
+.click-point-row.playback-active { background: #f1efff; box-shadow: inset 3px 0 0 var(--accent); }
+.click-point-row.playback-active .click-point-name { color: var(--accent); font-weight: 700; }
 .click-point-name { overflow: hidden; padding: 0; border: 0; color: var(--ink); background: transparent; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; font-size: 9px; }
 .click-point-number { display: grid; gap: 2px; color: var(--muted); font-size: 8px; }
 .click-point-number input { width: 100%; min-width: 0; height: 24px; box-sizing: border-box; padding: 2px 4px; font-size: 9px; font-variant-numeric: tabular-nums; }

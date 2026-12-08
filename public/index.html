@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=99">
+    <link rel="stylesheet" href="./app.css?v=101">
   </head>
   <body>
     <template id="access-gate-template">
@@ -407,6 +407,7 @@
             </div>
             <div class="field-group effect-point-tools">
               <div class="label-row"><label id="click-point-section-title">视频标记点</label><span id="click-point-coordinates" class="field-hint">未选择</span></div>
+              <span class="field-hint">标记点按出现秒数自动排序；播放时会高亮当前手势。</span>
               <div class="record-click-row"><button id="record-clicks" class="secondary-button" type="button" disabled aria-pressed="false">▶ 从头播放并录制点击</button></div>
               <div id="recording-playback-controls" class="recording-playback-controls" hidden><button id="pause-click-recording" class="secondary-button" type="button">Ⅱ　暂停录制</button></div>
               <div id="mask-record-controls" class="mask-record-controls" hidden>
@@ -610,6 +611,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=173"></script>
+    <script type="module" src="./app.js?v=176"></script>
   </body>
 </html>
