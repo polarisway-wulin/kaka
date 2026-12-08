@@ -2001,9 +2001,6 @@ function styleIntroPreviewText() {
   el.stillPreviewText.style.left = `${state.intro.textX}%`;
   el.stillPreviewText.style.top = `${state.intro.textY}%`;
   el.stillPreviewText.style.transform = state.intro.textItalic ? 'translate(-50%, -50%) skewX(-8deg)' : 'translate(-50%, -50%)';
-  const titleSize = state.intro.textSize * scale;
-  el.stillPreviewText.style.borderWidth = `${Math.max(1, 2 * scale)}px`;
-  el.stillPreviewText.style.padding = `${Math.max(2, titleSize * .12)}px ${Math.max(4, titleSize * .24)}px`;
   el.stillPreviewSections.style.fontFamily = state.intro.pointsFontFamily;
 }
 
@@ -2200,7 +2197,6 @@ function syncStillSettingsDialog() {
   $('#intro-text').value = state.intro.text;
   $('#intro-text-size').value = String(state.intro.textSize);
   $('#intro-text-style-default').title = '将当前片头标题和封面内容文字样式保存为默认值';
-  $('#intro-text-color-default').title = `恢复默认标题颜色 ${state.introTextStyleDefault.textColor || '#5b4bb7'}`;
   $('#intro-text-font').value = state.intro.textFontFamily;
   $('#intro-text-italic').checked = state.intro.textItalic;
   $('#intro-text-bold').checked = state.intro.textBold;
@@ -4933,14 +4929,21 @@ function registerEvents() {
     state.introTextStyleDefault = { ...state.introTextStyleDefault, textColor: color };
     try { localStorage.setItem(INTRO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.introTextStyleDefault)); }
     catch { toast('标题默认颜色无法保存到本机。', 'error'); return; }
-    $('#intro-text-color-default').title = `恢复默认标题颜色 ${color}`;
     toast('已将当前标题颜色设为新项目默认颜色。', 'success');
   });
-  $('#intro-text-color-default').addEventListener('click', () => {
-    state.intro.textColor = state.introTextStyleDefault.textColor || '#5b4bb7';
-    $('#intro-text-color').value = state.intro.textColor;
-    if (state.previewMode === 'intro') styleIntroPreviewText();
-    scheduleSave();
+  $('#intro-text-x-default').addEventListener('click', () => {
+    const textX = clamp($('#intro-text-x').value, 10, 90);
+    state.introTextStyleDefault = { ...state.introTextStyleDefault, textX };
+    try { localStorage.setItem(INTRO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.introTextStyleDefault)); }
+    catch { toast('标题水平位置默认值无法保存到本机。', 'error'); return; }
+    toast(`已将标题水平位置 ${textX}% 设为默认值。`, 'success');
+  });
+  $('#intro-text-y-default').addEventListener('click', () => {
+    const textY = clamp($('#intro-text-y').value, 8, 92);
+    state.introTextStyleDefault = { ...state.introTextStyleDefault, textY };
+    try { localStorage.setItem(INTRO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.introTextStyleDefault)); }
+    catch { toast('标题垂直位置默认值无法保存到本机。', 'error'); return; }
+    toast(`已将标题垂直位置 ${textY}% 设为默认值。`, 'success');
   });
   $('#intro-section-add-actions').addEventListener('click', event => {
     const button = event.target.closest('[data-add-intro-section]');
