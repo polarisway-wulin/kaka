@@ -184,7 +184,7 @@ const state = {
   projectId: '', projectSwitchRevision: 0, projectSaveQueue: Promise.resolve(),
   title: '未命名教程', titleManuallyEdited: false, videoFile: null, videoUrl: '', videoName: '', duration: 0, trimStartSec: 0, trimEndSec: 0, trimRanges: [], selectedTrimRangeId: '', width: 0, height: 0,
   videoClips: [], clipReorderId: '', videoRestoreRevision: 0, trimUndoStack: [], clipTimelineThumbnails: [], clipThumbnailRevision: 0, clipTimelineDrag: null,
-  introTextStyleDefault: { ...DEFAULT_INTRO_TEXT_STYLE }, introCardDrag: null,
+  introTextStyleDefault: { ...DEFAULT_INTRO_TEXT_STYLE }, introCardDrag: null, introTitleDrag: null,
   intro: { file: null, url: '', name: '', durationSec: 5, text: '', pointsText: '', sections: [], ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
   stillImageDefaults: readStillImageApplyDefaults(), defaultStillImages: { intro: null, outro: null }, stillImagesExplicitlyApplied: false, previewTime: 0, previewMode: 'main', outputPlaying: false, stillTimer: null,
   manualGuide: '', transcript: '', visualSteps: [], visualStepsSource: '', reviewNotes: [], frames: [], steps: [], activeStepId: '', currentTime: 0, videoClickPoints: [], videoTextNotes: [], selectedVideoTextId: '', videoTextDrag: null,
@@ -4168,6 +4168,7 @@ function renderVoiceTrackEditors() {
 function resetProject({ silent = false } = {}) {
   clearTimeout(saveTimer);
   state.introCardDrag = null;
+  state.introTitleDrag = null;
   const removedProjectMedia = !silent ? { projectId: state.projectId, clips: [...state.videoClips] } : null;
   state.videoRestoreRevision += 1;
   state.clipThumbnailRevision += 1; state.clipTimelineThumbnails = []; state.clipTimelineDrag = null;
@@ -4582,6 +4583,7 @@ function exportGuide(format = 'txt') {
 function loadProject(project, { showRestore = false } = {}) {
   const restoreRevision = ++state.videoRestoreRevision;
   state.introCardDrag = null;
+  state.introTitleDrag = null;
   document.documentElement.classList.toggle('restoring-video', showRestore && Boolean(project.videoName || project.videoClips?.length));
   clearStillTimer(); state.playedFreezeIds.clear();
   clearVoicePreviewPlayers();
@@ -4860,6 +4862,31 @@ function registerEvents() {
     if (state.previewMode === 'intro') renderStillPreview('intro', state.previewTime);
     scheduleSave();
   });
+  el.stillPreviewText.addEventListener('pointerdown', event => {
+    if (state.previewMode !== 'intro' || !state.intro.text.trim()) return;
+    const rect = el.stillPreview.getBoundingClientRect();
+    state.introTitleDrag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: state.intro.textX, y: state.intro.textY, rect };
+    el.stillPreviewText.classList.add('is-being-dragged');
+    el.stillPreviewText.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+  });
+  el.stillPreviewText.addEventListener('pointermove', event => {
+    const drag = state.introTitleDrag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    state.intro.textX = clamp(drag.x + (event.clientX - drag.startX) / Math.max(1, drag.rect.width) * 100, 10, 90);
+    state.intro.textY = clamp(drag.y + (event.clientY - drag.startY) / Math.max(1, drag.rect.height) * 100, 8, 92);
+    $('#intro-text-x').value = String(Math.round(state.intro.textX)); $('#intro-text-x-label').textContent = `${Math.round(state.intro.textX)}%`;
+    $('#intro-text-y').value = String(Math.round(state.intro.textY)); $('#intro-text-y-label').textContent = `${Math.round(state.intro.textY)}%`;
+    styleIntroPreviewText();
+  });
+  const finishIntroTitleDrag = event => {
+    const drag = state.introTitleDrag;
+    if (!drag || (event?.pointerId != null && drag.pointerId !== event.pointerId)) return;
+    el.stillPreviewText.classList.remove('is-being-dragged');
+    state.introTitleDrag = null; scheduleSave();
+  };
+  el.stillPreviewText.addEventListener('pointerup', finishIntroTitleDrag);
+  el.stillPreviewText.addEventListener('pointercancel', finishIntroTitleDrag);
   $('#intro-text-size').addEventListener('input', event => {
     state.intro.textSize = clamp(event.target.value, 12, 160);
     if (state.previewMode === 'intro') styleIntroPreviewText();
