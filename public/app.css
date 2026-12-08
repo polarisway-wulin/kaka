@@ -237,7 +237,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .still-cover-flow-copy { min-width: 0; }
 .still-cover-flow-title { color: inherit; font-size: .86em; font-weight: 700; overflow-wrap: anywhere; }
 .still-cover-flow-detail { margin-top: .08em; color: inherit; opacity: .78; font-size: .72em; white-space: pre-wrap; overflow-wrap: anywhere; }
-.still-cover-resize-handle { position: absolute; right: 0; bottom: 0; z-index: 4; width: 1.15em; height: 1.15em; border-radius: .25em 0 .45em 0; background: linear-gradient(135deg, transparent 42%, #7465df 44%, #7465df 55%, transparent 57%); cursor: nwse-resize; touch-action: none; }
+.still-cover-resize-handle { position: absolute; right: 0; bottom: 0; z-index: 4; width: 1.15em; height: 1.15em; border-radius: .25em 0 .45em 0; background: transparent; cursor: nwse-resize; touch-action: none; }
 .still-preview-missing { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; color: #fff; font-size: 12px; background: rgba(0,0,0,.72); text-align: center; }
 .video-stage.is-cover video { object-fit: cover; }
 .video-stage.is-click-recording, .video-stage.is-click-recording video { cursor: crosshair; }
