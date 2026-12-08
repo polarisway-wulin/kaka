@@ -6,7 +6,7 @@ const STORAGE_KEY = 'multikee-tutorial-studio-project-v1';
 const PROJECT_INDEX_KEY = 'multikee-tutorial-studio-project-index-v1';
 const ACTIVE_PROJECT_KEY = 'multikee-tutorial-studio-active-project-v1';
 const PROJECT_SNAPSHOT_PREFIX = 'multikee-tutorial-studio-project-v1:';
-const PROJECT_COVER_FRAME_VERSION = 2;
+const PROJECT_COVER_FRAME_VERSION = 5;
 const TYPOGRAPHY_KEY = 'multikee-tutorial-studio-typography-v1';
 const MASK_RADIUS_DEFAULT_KEY = 'multikee-tutorial-studio-mask-radius-default-v1';
 const CARD_WIDTH_DEFAULT_KEY = 'multikee-tutorial-studio-card-width-default-v1';
@@ -779,7 +779,105 @@ async function deleteProjectAssetsAndClips(projectId, projectClips = []) {
 
 let projectLibraryRenderRevision = 0;
 
-async function captureProjectVideoCover(file) {
+function projectCoverCrop(imageWidth, imageHeight, canvasWidth, canvasHeight) {
+  const aspect = canvasWidth / canvasHeight;
+  if (imageWidth / imageHeight > aspect) {
+    const sourceWidth = imageHeight * aspect;
+    return { x: (imageWidth - sourceWidth) / 2, y: 0, width: sourceWidth, height: imageHeight };
+  }
+  const sourceHeight = imageWidth / aspect;
+  return { x: 0, y: Math.min(imageHeight - sourceHeight, imageHeight * .08), width: imageWidth, height: sourceHeight };
+}
+
+function wrapProjectCoverText(context, value, maxWidth) {
+  const lines = [];
+  for (const rawLine of String(value || '').split(/\r?\n/)) {
+    let line = '';
+    for (const character of rawLine) {
+      const candidate = line + character;
+      if (line && context.measureText(candidate).width > maxWidth) { lines.push(line); line = character; }
+      else line = candidate;
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+function drawProjectCoverText(context, value, x, y, maxWidth, fontSize, color, family, { bold = false, italic = false, align = 'left', lineHeight = 1.25 } = {}) {
+  if (!String(value || '').trim()) return;
+  context.save();
+  context.font = `${italic ? 'italic ' : 'normal '}${bold ? '700' : '400'} ${fontSize}px ${family}`;
+  context.fillStyle = color; context.textAlign = align; context.textBaseline = 'middle';
+  const lines = wrapProjectCoverText(context, value, maxWidth), totalHeight = fontSize * lineHeight * lines.length;
+  const centerY = y;
+  lines.forEach((line, index) => context.fillText(line, x, centerY - totalHeight / 2 + fontSize * lineHeight * (index + .5), maxWidth));
+  context.restore();
+}
+
+function drawProjectCoverModules(context, project, imageWidth, imageHeight) {
+  const sections = Array.isArray(project.intro?.sections) ? project.intro.sections : [];
+  const drawCard = (layout, style, kind, drawContent) => {
+    if (!layout || !style) return;
+    const x = Number(layout.x) / 100 * imageWidth, y = Number(layout.y) / 100 * imageHeight;
+    const width = Number(layout.width) / 100 * imageWidth, height = Number(layout.height) / 100 * imageHeight;
+    if (width <= 0 || height <= 0) return;
+    context.save(); context.beginPath(); context.roundRect(x, y, width, height, Math.min(width, height) * .06);
+    context.fillStyle = kind === 'scene' ? 'rgba(247,246,255,.94)' : kind === 'reminder' || kind === 'legacy' ? 'rgba(238,243,249,.96)' : 'rgba(255,255,255,.96)';
+    context.fill(); context.strokeStyle = 'rgba(222,226,236,.96)'; context.lineWidth = Math.max(1, imageWidth / 1088); context.stroke();
+    drawContent(x, y, width, height, Number(style.fontSize) || 28, style.color || '#555b6c'); context.restore();
+  };
+  const family = normalizeIntroFontFamily(project.intro?.pointsFontFamily);
+  for (const section of sections) {
+    if (section.type === 'flow') {
+      const steps = (Array.isArray(section.steps) ? section.steps : []).filter(step => String(step.title || '').trim() || String(step.detail || '').trim());
+      steps.forEach((step, index) => drawCard(step.layout, step.style, 'flow', (x, y, width, height, size, color) => {
+        const circleRadius = size * 1.1, circleX = x - size * .1, circleY = y + height / 2;
+        context.beginPath(); context.arc(circleX, circleY, circleRadius, 0, Math.PI * 2); context.fillStyle = '#fff'; context.fill(); context.strokeStyle = '#6859db'; context.lineWidth = Math.max(2, size * .12); context.stroke();
+        drawProjectCoverText(context, String(index + 1).padStart(2, '0'), circleX, circleY, circleRadius * 1.7, size * .68, '#5d50c7', family, { bold: true, align: 'center' });
+        const textX = x + size * .76, maxWidth = Math.max(1, width - size * 1.05);
+        if (String(step.title || '').trim()) drawProjectCoverText(context, step.title, textX, y + height * .36, maxWidth, size * .86, color, family, { bold: true });
+        if (String(step.detail || '').trim()) drawProjectCoverText(context, step.detail, textX, y + height * .70, maxWidth, size * .72, color, family);
+      }));
+      continue;
+    }
+    const kind = section.type === 'scene' ? 'scene' : section.type === 'legacy' ? 'legacy' : 'reminder';
+    if (!String(section.body || '').trim()) continue;
+    drawCard(section.layout, section.style, kind, (x, y, width, height, size, color) => {
+      const padding = size * .72, headingVisible = section.showHeading && String(section.heading || '').trim();
+      if (headingVisible) drawProjectCoverText(context, section.heading, x + padding, y + padding + size * .46, width - padding * 2, size * .92, color, family, { bold: true });
+      const bodyCenter = y + (headingVisible ? padding + size * 1.55 : height / 2);
+      drawProjectCoverText(context, section.body, x + padding, bodyCenter, width - padding * 2, size * .84, color, family);
+    });
+  }
+}
+
+function renderProjectOutputCover(source, project, includeIntro) {
+  const canvas = document.createElement('canvas'); canvas.width = 480; canvas.height = 300;
+  const context = canvas.getContext('2d');
+  if (!context) return '';
+  context.fillStyle = '#1e2028'; context.fillRect(0, 0, canvas.width, canvas.height);
+  const crop = projectCoverCrop(source.videoWidth || source.naturalWidth, source.videoHeight || source.naturalHeight, canvas.width, canvas.height);
+  context.drawImage(source, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
+  if (includeIntro) {
+    const sourceWidth = source.videoWidth || source.naturalWidth, sourceHeight = source.videoHeight || source.naturalHeight;
+    const scale = canvas.width / crop.width;
+    context.save(); context.scale(scale, scale); context.translate(-crop.x, -crop.y);
+    const intro = project.intro || {}, titleFamily = normalizeIntroFontFamily(intro.textFontFamily);
+    const titleX = Number(intro.textX ?? 50) / 100 * sourceWidth, titleY = Number(intro.textY ?? 39) / 100 * sourceHeight;
+    drawProjectCoverText(context, intro.text, titleX, titleY, sourceWidth * .86, Number(intro.textSize) || 72, intro.textColor || '#5b4bb7', titleFamily, { bold: intro.textBold !== false, italic: intro.textItalic !== false, align: 'center' });
+    drawProjectCoverModules(context, project, sourceWidth, sourceHeight);
+    context.restore();
+  }
+  return canvas.toDataURL('image/jpeg', .78);
+}
+
+async function captureProjectStillCover(file, project) {
+  const url = URL.createObjectURL(file), image = new Image();
+  try { image.src = url; await image.decode(); return renderProjectOutputCover(image, project, true); }
+  finally { image.removeAttribute('src'); URL.revokeObjectURL(url); }
+}
+
+async function captureProjectVideoCover(file, sourceTime = 0) {
   const url = URL.createObjectURL(file);
   const video = document.createElement('video');
   video.muted = true; video.playsInline = true; video.preload = 'auto'; video.src = url;
@@ -793,30 +891,22 @@ async function captureProjectVideoCover(file) {
   try {
     video.load();
     if (video.readyState < HTMLMediaElement.HAVE_METADATA) await waitFor('loadedmetadata', '读取视频信息超时。');
-    if (Math.abs(video.currentTime) > .001) {
+    if (Math.abs(video.currentTime - sourceTime) > .02) {
       const seeked = waitFor('seeked', '定位视频首帧超时。');
-      video.currentTime = 0;
+      video.currentTime = clamp(sourceTime, 0, Math.max(0, video.duration - .02));
       await seeked;
-    } else video.currentTime = 0;
+    }
     if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) await waitFor('loadeddata', '读取视频首帧超时。');
-    if (Math.abs(video.currentTime) > .001) {
+    if (Math.abs(video.currentTime - sourceTime) > .02) {
       const seeked = waitFor('seeked', '定位视频首帧超时。');
-      video.currentTime = 0;
+      video.currentTime = clamp(sourceTime, 0, Math.max(0, video.duration - .02));
       await seeked;
     }
     if (typeof video.requestVideoFrameCallback === 'function') {
       await withTimeout(new Promise(resolve => video.requestVideoFrameCallback(() => resolve())), 1200, '等待视频首帧解码超时。').catch(() => {});
     }
     if (!video.videoWidth || !video.videoHeight) return '';
-    const canvas = document.createElement('canvas');
-    canvas.width = 480; canvas.height = 270;
-    const context = canvas.getContext('2d');
-    if (!context) return '';
-    context.fillStyle = '#1e2028'; context.fillRect(0, 0, canvas.width, canvas.height);
-    const scale = Math.min(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
-    const width = video.videoWidth * scale, height = video.videoHeight * scale;
-    context.drawImage(video, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
-    return canvas.toDataURL('image/jpeg', .76);
+    return renderProjectOutputCover(video, {}, false);
   } finally {
     video.removeAttribute('src'); video.load(); URL.revokeObjectURL(url);
   }
@@ -845,16 +935,25 @@ async function hydrateProjectCard(card, project, revision) {
       durationBadge.textContent = timeText(duration);
     } else durationBadge?.remove();
     const firstClip = clips[0];
-    if (firstClip?.id && !project.cover) {
+    if ((saved.intro?.name || firstClip?.id) && !project.cover) {
       try {
-        const [cached] = await readCachedVideoClips([firstClip]);
-        if (!cached?.file || revision !== projectLibraryRenderRevision || !card.isConnected) return;
-        const cover = await captureProjectVideoCover(cached.file);
+        let cover = '';
+        if (saved.intro?.name) {
+          const introAsset = await readProjectAsset(project.id, 'still', 'intro').catch(() => null);
+          if (introAsset?.file) cover = await captureProjectStillCover(introAsset.file, saved);
+        }
+        if (revision !== projectLibraryRenderRevision || !card.isConnected) return;
+        if (!cover && firstClip?.id) {
+          const [cached] = await readCachedVideoClips([firstClip]);
+          if (!cached?.file) return;
+          const firstSourceTime = Number(saved.trimRanges?.[0]?.startSec ?? saved.trimStartSec ?? 0) || 0;
+          cover = await captureProjectVideoCover(cached.file, firstSourceTime);
+        }
         if (!cover || revision !== projectLibraryRenderRevision || !card.isConnected) return;
         card.querySelector('[data-project-cover]').src = cover;
         card.querySelector('[data-project-cover]').hidden = false;
         card.querySelector('.project-cover-placeholder').hidden = true;
-        saveProjectCover(project.id, firstClip.id, cover);
+        saveProjectCover(project.id, firstClip?.id || '', cover);
       } catch { /* If the local video cache is unavailable, keep the card placeholder visible. */ }
     }
   }
