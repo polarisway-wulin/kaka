@@ -2007,23 +2007,16 @@ function styleIntroPreviewText() {
 function renderStillPreviewSections(sections = state.intro.sections) {
   const visibleSections = (Array.isArray(sections) ? sections : []).filter(introSectionHasContent);
   const scale = state.width ? videoContentRect().width / state.width : 1;
-  const connectors = [];
   const markup = visibleSections.map(section => {
     if (section.type === 'flow') {
       const steps = section.steps.filter(step => step.title.trim() || step.detail.trim());
-      steps.slice(1).forEach((step, index) => {
-        const previous = steps[index], before = previous.layout, after = step.layout;
-        const beforeSize = previous.style.fontSize * .1 / Math.max(1, state.width) * 100;
-        const afterSize = step.style.fontSize * .1 / Math.max(1, state.width) * 100;
-        connectors.push(`<line data-intro-connector="${esc(previous.id)}:${esc(step.id)}" x1="${before.x - beforeSize}" y1="${before.y + before.height / 2}" x2="${after.x - afterSize}" y2="${after.y + after.height / 2}"/>`);
-      });
       return steps.map((step, index) => `<div class="still-cover-card still-cover-flow-step" data-intro-layout-id="${esc(step.id)}" style="left:${step.layout.x}%;top:${step.layout.y}%;width:${step.layout.width}%;height:${step.layout.height}%;font-size:${step.style.fontSize * scale}px;color:${esc(step.style.color)}"><span class="still-cover-flow-number">${String(index + 1).padStart(2, '0')}</span><div class="still-cover-flow-copy">${step.title.trim() ? `<div class="still-cover-flow-title">${esc(step.title)}</div>` : ''}${step.detail.trim() ? `<div class="still-cover-flow-detail">${esc(step.detail)}</div>` : ''}</div><span class="still-cover-resize-handle" data-intro-resize="${esc(step.id)}" aria-label="调整卡片大小"></span></div>`).join('');
     }
     const kind = section.type === 'scene' ? 'scene' : section.type === 'legacy' ? 'legacy' : 'reminder';
     const heading = section.heading;
     return `<section class="still-cover-card still-cover-section ${kind}" data-intro-layout-id="${esc(section.id)}" style="left:${section.layout.x}%;top:${section.layout.y}%;width:${section.layout.width}%;height:${section.layout.height}%;font-size:${section.style.fontSize * scale}px;color:${esc(section.style.color)}">${section.showHeading && heading.trim() ? `<h3 class="still-cover-section-heading">${esc(heading)}</h3>` : ''}<p class="still-cover-section-body">${esc(section.body)}</p><span class="still-cover-resize-handle" data-intro-resize="${esc(section.id)}" aria-label="调整卡片大小"></span></section>`;
   }).join('');
-  el.stillPreviewSections.innerHTML = `<svg class="still-cover-connectors" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${connectors.join('')}</svg>${markup}`;
+  el.stillPreviewSections.innerHTML = markup;
   el.stillPreviewSections.hidden = !visibleSections.length;
 }
 
@@ -2044,16 +2037,6 @@ function updateIntroCardPreview(id) {
   const { layout, style } = model, scale = state.width ? videoContentRect().width / state.width : 1;
   card.style.left = `${layout.x}%`; card.style.top = `${layout.y}%`; card.style.width = `${layout.width}%`; card.style.height = `${layout.height}%`;
   card.style.fontSize = `${style.fontSize * scale}px`; card.style.color = style.color;
-  for (const line of el.stillPreviewSections.querySelectorAll('[data-intro-connector]')) {
-    const [fromId, toId] = line.dataset.introConnector.split(':');
-    const from = findIntroCardLayout(fromId)?.layout, to = findIntroCardLayout(toId)?.layout;
-    const fromStyle = findIntroCardLayout(fromId)?.style, toStyle = findIntroCardLayout(toId)?.style;
-    if (!from || !to || !fromStyle || !toStyle) continue;
-    line.setAttribute('x1', String(from.x - fromStyle.fontSize * .1 / Math.max(1, state.width) * 100));
-    line.setAttribute('y1', String(from.y + from.height / 2));
-    line.setAttribute('x2', String(to.x - toStyle.fontSize * .1 / Math.max(1, state.width) * 100));
-    line.setAttribute('y2', String(to.y + to.height / 2));
-  }
 }
 
 function applyIntroContentStyleToCards() {
