@@ -51,24 +51,71 @@ function normalizeIntroFontFamily(value) {
   return INTRO_FONT_CHOICES.some(([family]) => family === value) ? value : DEFAULT_INTRO_FONT;
 }
 
+function normalizeIntroCardLayout(raw, fallback) {
+  const x = clamp(raw?.x ?? fallback.x, 0, 95);
+  const y = clamp(raw?.y ?? fallback.y, 0, 95);
+  return {
+    x, y,
+    width: clamp(raw?.width ?? fallback.width, 5, Math.max(5, 100 - x)),
+    height: clamp(raw?.height ?? fallback.height, 3, Math.max(3, 100 - y)),
+  };
+}
+
+function normalizeIntroCardStyle(raw, defaults = state.introTextStyleDefault) {
+  return {
+    fontSize: clamp(raw?.fontSize ?? defaults.pointsTextSize ?? 28, 12, 80),
+    color: /^#[0-9a-fA-F]{6}$/.test(raw?.color || '') ? raw.color : (defaults.pointsColor || '#555b6c'),
+  };
+}
+
+function nextIntroCardY() {
+  const bottoms = state.intro.sections.flatMap(section => section.type === 'flow'
+    ? section.steps.map(step => Number(step.layout?.y || 0) + Number(step.layout?.height || 0))
+    : section.layout ? [Number(section.layout.y || 0) + Number(section.layout.height || 0)] : []);
+  return clamp(Math.max(46, state.intro.textY + 8, ...bottoms.map(bottom => bottom + 1)), 0, 94);
+}
+
 function createIntroSection(type) {
-  const section = { id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', body: '', steps: [] };
-  if (type === 'flow') section.steps.push({ id: uid(), title: '', detail: '' });
+  const y = nextIntroCardY();
+  const styleDefaults = { pointsTextSize: state.intro.pointsTextSize, pointsColor: state.intro.pointsColor };
+  const section = {
+    id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', body: '', steps: [],
+    layout: normalizeIntroCardLayout(null, { x: 10, y, width: 80, height: type === 'scene' ? 9 : 8 }),
+    style: normalizeIntroCardStyle(null, styleDefaults),
+  };
+  if (type === 'flow') {
+    delete section.layout;
+    section.steps.push({ id: uid(), title: '', detail: '', layout: normalizeIntroCardLayout(null, { x: 17, y, width: 73, height: 6.5 }), style: normalizeIntroCardStyle(null, styleDefaults) });
+  }
   return section;
 }
 
-function normalizeIntroSections(raw, legacyText = '') {
+function normalizeIntroSections(raw, legacyText = '', startY = 47, defaults = DEFAULT_INTRO_TEXT_STYLE) {
+  let cursor = clamp(startY, 0, 94);
+  const defaultStyle = { pointsTextSize: defaults.pointsTextSize ?? 28, pointsColor: defaults.pointsColor || '#555b6c' };
   if (!Array.isArray(raw)) {
     const text = String(legacyText || '').slice(0, 1200);
-    return text.trim() ? [{ ...createIntroSection('legacy'), heading: '操作要点', body: text }] : [];
+    return text.trim() ? [{ ...createIntroSection('legacy'), heading: '操作要点', body: text, layout: normalizeIntroCardLayout(null, { x: 10, y: cursor, width: 80, height: 12 }), style: normalizeIntroCardStyle(null, defaultStyle) }] : [];
   }
   return raw.slice(0, 12).filter(section => section && typeof section === 'object').map(section => {
     const type = ['scene', 'flow', 'reminder', 'legacy'].includes(section?.type) ? section.type : 'scene';
+    if (type === 'flow') {
+      const steps = (Array.isArray(section.steps) ? section.steps : []).slice(0, 8).filter(step => step && typeof step === 'object').map(step => {
+        const fallback = { x: 17, y: cursor, width: 73, height: 6.5 };
+        const normalized = { id: String(step.id || uid()), title: String(step.title || '').slice(0, 80), detail: String(step.detail || '').slice(0, 240), layout: normalizeIntroCardLayout(step.layout, fallback), style: normalizeIntroCardStyle(step.style, defaultStyle) };
+        cursor = Math.max(cursor, normalized.layout.y + normalized.layout.height + .8);
+        return normalized;
+      });
+      return { id: String(section.id || uid()), type, heading: '', body: '', steps };
+    }
+    const defaultHeight = type === 'scene' ? 9 : type === 'reminder' ? 8 : 10;
+    const layout = normalizeIntroCardLayout(section.layout, { x: 10, y: cursor, width: 80, height: defaultHeight });
+    cursor = Math.max(cursor, layout.y + layout.height + 1);
     return {
       id: String(section.id || uid()), type,
       heading: String(section.heading || (type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : type === 'legacy' ? '操作要点' : '')).slice(0, 24),
       body: String(section.body || '').slice(0, 1600),
-      steps: type === 'flow' && Array.isArray(section.steps) ? section.steps.slice(0, 8).map(step => ({ id: String(step.id || uid()), title: String(step.title || '').slice(0, 80), detail: String(step.detail || '').slice(0, 240) })) : [],
+      steps: [], layout, style: normalizeIntroCardStyle(section.style, defaultStyle),
     };
   });
 }
@@ -136,7 +183,7 @@ const state = {
   projectId: '', projectSwitchRevision: 0, projectSaveQueue: Promise.resolve(),
   title: '未命名教程', titleManuallyEdited: false, videoFile: null, videoUrl: '', videoName: '', duration: 0, trimStartSec: 0, trimEndSec: 0, trimRanges: [], selectedTrimRangeId: '', width: 0, height: 0,
   videoClips: [], clipReorderId: '', videoRestoreRevision: 0, trimUndoStack: [], clipTimelineThumbnails: [], clipThumbnailRevision: 0, clipTimelineDrag: null,
-  introTextStyleDefault: { ...DEFAULT_INTRO_TEXT_STYLE },
+  introTextStyleDefault: { ...DEFAULT_INTRO_TEXT_STYLE }, introCardDrag: null,
   intro: { file: null, url: '', name: '', durationSec: 5, text: '', pointsText: '', sections: [], ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
   stillImageDefaults: readStillImageApplyDefaults(), defaultStillImages: { intro: null, outro: null }, stillImagesExplicitlyApplied: false, previewTime: 0, previewMode: 'main', outputPlaying: false, stillTimer: null,
   manualGuide: '', transcript: '', visualSteps: [], visualStepsSource: '', reviewNotes: [], frames: [], steps: [], activeStepId: '', currentTime: 0, videoClickPoints: [], videoTextNotes: [], selectedVideoTextId: '', videoTextDrag: null,
@@ -1956,26 +2003,76 @@ function styleIntroPreviewText() {
   const titleSize = state.intro.textSize * scale;
   el.stillPreviewText.style.borderWidth = `${Math.max(1, 2 * scale)}px`;
   el.stillPreviewText.style.padding = `${Math.max(2, titleSize * .12)}px ${Math.max(4, titleSize * .24)}px`;
-  el.stillPreviewSections.style.top = `${Math.max(46, Math.min(62, state.intro.textY + 8))}%`;
-  el.stillPreviewSections.style.fontSize = `${state.intro.pointsTextSize * scale}px`;
   el.stillPreviewSections.style.fontFamily = state.intro.pointsFontFamily;
-  el.stillPreviewSections.style.color = state.intro.pointsColor;
-  el.stillPreviewSections.style.gap = `${Math.max(5, 10 * scale)}px`;
-  el.stillPreviewSections.style.paddingBottom = `${4 * scale}px`;
 }
 
 function renderStillPreviewSections(sections = state.intro.sections) {
   const visibleSections = (Array.isArray(sections) ? sections : []).filter(introSectionHasContent);
-  el.stillPreviewSections.innerHTML = visibleSections.map(section => {
+  const scale = state.width ? videoContentRect().width / state.width : 1;
+  const connectors = [];
+  const markup = visibleSections.map(section => {
     if (section.type === 'flow') {
       const steps = section.steps.filter(step => step.title.trim() || step.detail.trim());
-      return `<div class="still-cover-flow">${steps.map((step, index) => `<div class="still-cover-flow-step"><span class="still-cover-flow-number">${String(index + 1).padStart(2, '0')}</span><div class="still-cover-flow-copy">${step.title.trim() ? `<div class="still-cover-flow-title">${esc(step.title)}</div>` : ''}${step.detail.trim() ? `<div class="still-cover-flow-detail">${esc(step.detail)}</div>` : ''}</div></div>`).join('')}</div>`;
+      steps.slice(1).forEach((step, index) => {
+        const previous = steps[index], before = previous.layout, after = step.layout;
+        const beforeSize = previous.style.fontSize * .1 / Math.max(1, state.width) * 100;
+        const afterSize = step.style.fontSize * .1 / Math.max(1, state.width) * 100;
+        connectors.push(`<line data-intro-connector="${esc(previous.id)}:${esc(step.id)}" x1="${before.x - beforeSize}" y1="${before.y + before.height / 2}" x2="${after.x - afterSize}" y2="${after.y + after.height / 2}"/>`);
+      });
+      return steps.map((step, index) => `<div class="still-cover-card still-cover-flow-step" data-intro-layout-id="${esc(step.id)}" style="left:${step.layout.x}%;top:${step.layout.y}%;width:${step.layout.width}%;height:${step.layout.height}%;font-size:${step.style.fontSize * scale}px;color:${esc(step.style.color)}"><span class="still-cover-flow-number">${String(index + 1).padStart(2, '0')}</span><div class="still-cover-flow-copy">${step.title.trim() ? `<div class="still-cover-flow-title">${esc(step.title)}</div>` : ''}${step.detail.trim() ? `<div class="still-cover-flow-detail">${esc(step.detail)}</div>` : ''}</div><span class="still-cover-resize-handle" data-intro-resize="${esc(step.id)}" aria-label="调整卡片大小"></span></div>`).join('');
     }
     const kind = section.type === 'scene' ? 'scene' : section.type === 'legacy' ? 'legacy' : 'reminder';
     const heading = section.heading || (kind === 'scene' ? '功能场景' : kind === 'legacy' ? '操作要点' : '关键提醒');
-    return `<section class="still-cover-section ${kind}"><h3 class="still-cover-section-heading">${esc(heading)}</h3><p class="still-cover-section-body">${esc(section.body)}</p></section>`;
+    return `<section class="still-cover-card still-cover-section ${kind}" data-intro-layout-id="${esc(section.id)}" style="left:${section.layout.x}%;top:${section.layout.y}%;width:${section.layout.width}%;height:${section.layout.height}%;font-size:${section.style.fontSize * scale}px;color:${esc(section.style.color)}"><h3 class="still-cover-section-heading">${esc(heading)}</h3><p class="still-cover-section-body">${esc(section.body)}</p><span class="still-cover-resize-handle" data-intro-resize="${esc(section.id)}" aria-label="调整卡片大小"></span></section>`;
   }).join('');
+  el.stillPreviewSections.innerHTML = `<svg class="still-cover-connectors" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${connectors.join('')}</svg>${markup}`;
   el.stillPreviewSections.hidden = !visibleSections.length;
+}
+
+function findIntroCardLayout(id) {
+  for (const section of state.intro.sections) {
+    if (section.id === id && section.layout) return { layout: section.layout, style: section.style };
+    if (section.type === 'flow') {
+      const step = section.steps.find(item => item.id === id);
+      if (step) return { layout: step.layout, style: step.style };
+    }
+  }
+  return null;
+}
+
+function updateIntroCardPreview(id) {
+  const model = findIntroCardLayout(id), card = [...el.stillPreviewSections.querySelectorAll('[data-intro-layout-id]')].find(item => item.dataset.introLayoutId === id);
+  if (!model || !card) return;
+  const { layout, style } = model, scale = state.width ? videoContentRect().width / state.width : 1;
+  card.style.left = `${layout.x}%`; card.style.top = `${layout.y}%`; card.style.width = `${layout.width}%`; card.style.height = `${layout.height}%`;
+  card.style.fontSize = `${style.fontSize * scale}px`; card.style.color = style.color;
+  for (const line of el.stillPreviewSections.querySelectorAll('[data-intro-connector]')) {
+    const [fromId, toId] = line.dataset.introConnector.split(':');
+    const from = findIntroCardLayout(fromId)?.layout, to = findIntroCardLayout(toId)?.layout;
+    const fromStyle = findIntroCardLayout(fromId)?.style, toStyle = findIntroCardLayout(toId)?.style;
+    if (!from || !to || !fromStyle || !toStyle) continue;
+    line.setAttribute('x1', String(from.x - fromStyle.fontSize * .1 / Math.max(1, state.width) * 100));
+    line.setAttribute('y1', String(from.y + from.height / 2));
+    line.setAttribute('x2', String(to.x - toStyle.fontSize * .1 / Math.max(1, state.width) * 100));
+    line.setAttribute('y2', String(to.y + to.height / 2));
+  }
+}
+
+function applyIntroContentStyleToCards() {
+  for (const section of state.intro.sections) {
+    if (section.type === 'flow') {
+      for (const step of section.steps) {
+        step.style.fontSize = state.intro.pointsTextSize;
+        step.style.color = state.intro.pointsColor;
+        updateIntroCardPreview(step.id);
+      }
+    } else {
+      section.style.fontSize = state.intro.pointsTextSize;
+      section.style.color = state.intro.pointsColor;
+      updateIntroCardPreview(section.id);
+    }
+  }
+  if (state.previewMode === 'intro' && state.intro.name) renderStillPreviewSections();
 }
 
 function renderStillPreview(mode, position = state.previewTime) {
@@ -2124,13 +2221,21 @@ function renderIntroSectionEditor() {
   container.innerHTML = state.intro.sections.map((section, sectionIndex) => {
     const remove = `<button class="intro-section-remove" type="button" data-intro-section-remove="${esc(section.id)}">删除模块</button>`;
     if (section.type === 'flow') {
-      const rows = section.steps.map((step, index) => `<div class="intro-flow-editor-step"><span class="intro-flow-editor-number">${String(index + 1).padStart(2, '0')}</span><div class="intro-flow-editor-fields"><input type="text" maxlength="80" data-intro-flow-field="title" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" value="${esc(step.title)}" placeholder="步骤标题（可留空）"><textarea maxlength="240" data-intro-flow-field="detail" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" placeholder="步骤说明（可留空）">${esc(step.detail)}</textarea></div><button class="intro-flow-step-remove" type="button" data-intro-flow-remove="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" aria-label="删除此步骤">×</button></div>`).join('');
+      const rows = section.steps.map((step, index) => `<div class="intro-flow-editor-step"><span class="intro-flow-editor-number">${String(index + 1).padStart(2, '0')}</span><div class="intro-flow-editor-fields"><input type="text" maxlength="80" data-intro-flow-field="title" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" value="${esc(step.title)}" placeholder="步骤标题（可留空）"><textarea maxlength="240" data-intro-flow-field="detail" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" placeholder="步骤说明（可留空）">${esc(step.detail)}</textarea>${renderIntroCardControls(step.id, step.layout, step.style)}</div><button class="intro-flow-step-remove" type="button" data-intro-flow-remove="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" aria-label="删除此步骤">×</button></div>`).join('');
       return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${labels.flow} ${sectionIndex + 1}<small>（封面不显示模块标题）</small></strong>${remove}</header><div class="intro-flow-editor-list">${rows}</div><button class="tiny-text-button intro-flow-add-step" type="button" data-intro-flow-add="${esc(section.id)}" ${section.steps.length >= 8 ? 'disabled' : ''}>+ 添加流程步骤</button></section>`;
     }
     const heading = section.heading || labels[section.type];
-    return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${esc(heading)}</strong>${remove}</header><textarea maxlength="1600" data-intro-section-body="${esc(section.id)}" placeholder="填写${esc(heading)}内容；留空则不显示">${esc(section.body)}</textarea></section>`;
+    return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${esc(heading)}</strong>${remove}</header><textarea maxlength="1600" data-intro-section-body="${esc(section.id)}" placeholder="填写${esc(heading)}内容；留空则不显示">${esc(section.body)}</textarea>${renderIntroCardControls(section.id, section.layout, section.style)}</section>`;
   }).join('');
   for (const button of $$('#intro-section-add-actions [data-add-intro-section]')) button.disabled = state.intro.sections.length >= 12;
+}
+
+function renderIntroCardControls(id, layout, style) {
+  const fields = [
+    ['x', '水平位置', layout.x, 0, 95], ['y', '垂直位置', layout.y, 0, 95],
+    ['width', '宽度', layout.width, 5, 100], ['height', '高度', layout.height, 3, 100],
+  ];
+  return `<details class="intro-card-controls"><summary>卡片位置、大小和文字样式</summary><div class="intro-card-layout-fields">${fields.map(([field, label, value, min, max]) => `<label>${label}（%）<input type="number" min="${min}" max="${max}" step="1" value="${Number(value).toFixed(0)}" data-intro-card-id="${esc(id)}" data-intro-card-field="${field}"></label>`).join('')}<label>字号（px）<input type="number" min="12" max="80" step="1" value="${Number(style.fontSize).toFixed(0)}" data-intro-card-id="${esc(id)}" data-intro-card-field="fontSize"></label><label>字体颜色<input type="color" value="${esc(style.color)}" data-intro-card-id="${esc(id)}" data-intro-card-field="color"></label></div></details>`;
 }
 
 function refreshIntroContent() {
@@ -4082,6 +4187,7 @@ function renderVoiceTrackEditors() {
 
 function resetProject({ silent = false } = {}) {
   clearTimeout(saveTimer);
+  state.introCardDrag = null;
   const removedProjectMedia = !silent ? { projectId: state.projectId, clips: [...state.videoClips] } : null;
   state.videoRestoreRevision += 1;
   state.clipThumbnailRevision += 1; state.clipTimelineThumbnails = []; state.clipTimelineDrag = null;
@@ -4495,6 +4601,7 @@ function exportGuide(format = 'txt') {
 
 function loadProject(project, { showRestore = false } = {}) {
   const restoreRevision = ++state.videoRestoreRevision;
+  state.introCardDrag = null;
   document.documentElement.classList.toggle('restoring-video', showRestore && Boolean(project.videoName || project.videoClips?.length));
   clearStillTimer(); state.playedFreezeIds.clear();
   clearVoicePreviewPlayers();
@@ -4527,7 +4634,7 @@ function loadProject(project, { showRestore = false } = {}) {
   for (const still of [state.intro, state.outro]) if (still.url) URL.revokeObjectURL(still.url);
   state.intro = {
     file: null, url: '', name: String(project.intro?.name || ''), defaultImageApplied: project.intro?.defaultImageApplied === true,
-    durationSec: clamp(project.intro?.durationSec ?? 5, .1, 60), text: String(project.intro?.text || '').slice(0, 80), pointsText: '', sections: normalizeIntroSections(project.intro?.sections, project.intro?.pointsText),
+    durationSec: clamp(project.intro?.durationSec ?? 5, .1, 60), text: String(project.intro?.text || '').slice(0, 80), pointsText: '', sections: normalizeIntroSections(project.intro?.sections, project.intro?.pointsText, Math.max(46, Number(project.intro?.textY ?? state.introTextStyleDefault.textY) + 8), { pointsTextSize: project.intro?.pointsTextSize ?? state.introTextStyleDefault.pointsTextSize, pointsColor: project.intro?.pointsColor || state.introTextStyleDefault.pointsColor }),
     textSize: clamp(project.intro?.textSize ?? state.introTextStyleDefault.textSize, 12, 160),
     textItalic: project.intro?.textItalic ?? state.introTextStyleDefault.textItalic,
     textBold: project.intro?.textBold ?? state.introTextStyleDefault.textBold,
@@ -4841,6 +4948,23 @@ function registerEvents() {
     renderIntroSectionEditor(); refreshIntroContent();
   });
   $('#intro-section-list').addEventListener('input', event => {
+    const cardId = event.target.dataset.introCardId;
+    const cardField = event.target.dataset.introCardField;
+    if (cardId && cardField) {
+      if (event.target.value === '') return;
+      const model = findIntroCardLayout(cardId);
+      if (!model) return;
+      const value = cardField === 'color' ? event.target.value : Number(event.target.value);
+      if (['x', 'y', 'width', 'height'].includes(cardField)) {
+        const layout = model.layout;
+        if (cardField === 'x') layout.x = clamp(value, 0, 100 - layout.width);
+        else if (cardField === 'y') layout.y = clamp(value, 0, 100 - layout.height);
+        else if (cardField === 'width') layout.width = clamp(value, 5, 100 - layout.x);
+        else layout.height = clamp(value, 3, 100 - layout.y);
+      } else if (cardField === 'fontSize') model.style.fontSize = clamp(value, 12, 80);
+      else if (cardField === 'color' && /^#[0-9a-fA-F]{6}$/.test(value)) model.style.color = value;
+      updateIntroCardPreview(cardId); scheduleSave(); return;
+    }
     const sectionId = event.target.dataset.introSectionBody;
     if (sectionId) {
       const section = state.intro.sections.find(item => item.id === sectionId);
@@ -4863,7 +4987,11 @@ function registerEvents() {
     const addStep = event.target.closest('[data-intro-flow-add]');
     if (addStep) {
       const section = state.intro.sections.find(item => item.id === addStep.dataset.introFlowAdd);
-      if (section && section.steps.length < 8) section.steps.push({ id: uid(), title: '', detail: '' });
+      if (section && section.steps.length < 8) section.steps.push({
+        id: uid(), title: '', detail: '',
+        layout: normalizeIntroCardLayout(null, { x: 17, y: nextIntroCardY(), width: 73, height: 6.5 }),
+        style: normalizeIntroCardStyle(null, { pointsTextSize: state.intro.pointsTextSize, pointsColor: state.intro.pointsColor }),
+      });
       renderIntroSectionEditor(); refreshIntroContent(); return;
     }
     const removeStep = event.target.closest('[data-intro-flow-remove]');
@@ -4873,8 +5001,53 @@ function registerEvents() {
       renderIntroSectionEditor(); refreshIntroContent();
     }
   });
+  el.stillPreviewSections.addEventListener('pointerdown', event => {
+    const card = event.target.closest('[data-intro-layout-id]');
+    if (!card || !state.intro.name || state.previewMode !== 'intro') return;
+    const model = findIntroCardLayout(card.dataset.introLayoutId);
+    if (!model) return;
+    const rect = el.stillPreviewSections.getBoundingClientRect();
+    state.introCardDrag = {
+      id: card.dataset.introLayoutId, pointerId: event.pointerId,
+      resize: Boolean(event.target.closest('[data-intro-resize]')),
+      startX: event.clientX, startY: event.clientY, rect,
+      layout: { ...model.layout }, card,
+    };
+    card.classList.add('is-being-dragged');
+    card.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+  });
+  el.stillPreviewSections.addEventListener('pointermove', event => {
+    const drag = state.introCardDrag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const model = findIntroCardLayout(drag.id);
+    if (!model) return;
+    const dx = (event.clientX - drag.startX) / Math.max(1, drag.rect.width) * 100;
+    const dy = (event.clientY - drag.startY) / Math.max(1, drag.rect.height) * 100;
+    const layout = model.layout, origin = drag.layout;
+    if (drag.resize) {
+      layout.width = clamp(origin.width + dx, 5, 100 - origin.x);
+      layout.height = clamp(origin.height + dy, 3, 100 - origin.y);
+    } else {
+      layout.x = clamp(origin.x + dx, 0, 100 - origin.width);
+      layout.y = clamp(origin.y + dy, 0, 100 - origin.height);
+    }
+    updateIntroCardPreview(drag.id);
+    for (const input of $$('#intro-section-list [data-intro-card-id]')) {
+      if (input.dataset.introCardId === drag.id && input.dataset.introCardField in layout) input.value = String(Math.round(layout[input.dataset.introCardField]));
+    }
+  });
+  const finishIntroCardDrag = event => {
+    const drag = state.introCardDrag;
+    if (!drag || (event?.pointerId != null && drag.pointerId !== event.pointerId)) return;
+    drag.card.classList.remove('is-being-dragged');
+    state.introCardDrag = null; scheduleSave();
+  };
+  el.stillPreviewSections.addEventListener('pointerup', finishIntroCardDrag);
+  el.stillPreviewSections.addEventListener('pointercancel', finishIntroCardDrag);
   $('#intro-points-size').addEventListener('input', event => {
     state.intro.pointsTextSize = clamp(event.target.value, 14, 80);
+    applyIntroContentStyleToCards();
     if (state.previewMode === 'intro') styleIntroPreviewText();
     scheduleSave();
   });
@@ -4892,6 +5065,7 @@ function registerEvents() {
   });
   $('#intro-points-color').addEventListener('input', event => {
     state.intro.pointsColor = /^#[0-9a-fA-F]{6}$/.test(event.target.value) ? event.target.value : '#555b6c';
+    applyIntroContentStyleToCards();
     if (state.previewMode === 'intro') styleIntroPreviewText();
     scheduleSave();
   });

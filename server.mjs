@@ -292,19 +292,21 @@ window.renderStep=async spec=>{
 window.renderIntroText=async spec=>{
   card.hidden=true;annotations.hidden=true;maskLayer.innerHTML='';videoText.innerHTML='';introSections.innerHTML='';
   introText.textContent=String(spec.text||'');introText.style.fontSize=String(spec.size)+'px';introText.style.fontStyle=spec.italic?'italic':'normal';introText.style.fontWeight=spec.bold?'700':'400';introText.style.fontFamily=spec.fontFamily;introText.style.left=String(spec.x)+'%';introText.style.top=String(spec.y)+'%';introText.style.transform=spec.italic?'translate(-50%,-50%) skewX(-8deg)':'translate(-50%,-50%)';introText.style.color=spec.color;introText.hidden=!introText.textContent.trim();
-  introSections.style.top=String(spec.sectionsTop)+'%';introSections.style.fontSize=String(spec.contentSize)+'px';introSections.style.fontFamily=spec.contentFontFamily;introSections.style.color=spec.contentColor;
+  introSections.style.fontFamily=spec.contentFontFamily;
   const addText=(parent,tag,className,value)=>{const node=document.createElement(tag);node.className=className;node.textContent=String(value||'');parent.append(node);return node;};
+  const connectorSvg=document.createElementNS('http://www.w3.org/2000/svg','svg');connectorSvg.setAttribute('class','still-cover-connectors');connectorSvg.setAttribute('viewBox','0 0 100 100');connectorSvg.setAttribute('preserveAspectRatio','none');connectorSvg.setAttribute('aria-hidden','true');
   for(const section of spec.sections||[]){
     if(section.type==='flow'){
-      const flow=document.createElement('div');flow.className='still-cover-flow';
-      (section.steps||[]).filter(step=>String(step.title||'').trim()||String(step.detail||'').trim()).forEach((step,index)=>{const row=document.createElement('div');row.className='still-cover-flow-step';addText(row,'span','still-cover-flow-number',String(index+1).padStart(2,'0'));const copy=document.createElement('div');copy.className='still-cover-flow-copy';if(String(step.title||'').trim())addText(copy,'div','still-cover-flow-title',step.title);if(String(step.detail||'').trim())addText(copy,'div','still-cover-flow-detail',step.detail);row.append(copy);flow.append(row);});
-      if(flow.childElementCount)introSections.append(flow);
+      const steps=(section.steps||[]).filter(step=>String(step.title||'').trim()||String(step.detail||'').trim());
+      steps.forEach((step,index)=>{const layout=step.layout||{x:17,y:58+index*7.3,width:73,height:6.5},style=step.style||{fontSize:spec.contentSize,color:spec.contentColor};const row=document.createElement('div');row.className='still-cover-card still-cover-flow-step';Object.assign(row.style,{left:String(layout.x)+'%',top:String(layout.y)+'%',width:String(layout.width)+'%',height:String(layout.height)+'%',fontSize:String(style.fontSize)+'px',color:style.color});addText(row,'span','still-cover-flow-number',String(index+1).padStart(2,'0'));const copy=document.createElement('div');copy.className='still-cover-flow-copy';if(String(step.title||'').trim())addText(copy,'div','still-cover-flow-title',step.title);if(String(step.detail||'').trim())addText(copy,'div','still-cover-flow-detail',step.detail);row.append(copy);introSections.append(row);if(index<steps.length-1){const next=steps[index+1],nextLayout=next.layout||{x:17,y:58+(index+1)*7.3,width:73,height:6.5},nextStyle=next.style||{fontSize:spec.contentSize};const line=document.createElementNS('http://www.w3.org/2000/svg','line');line.setAttribute('x1',String(layout.x-style.fontSize*.1/Math.max(1,stage.clientWidth)*100));line.setAttribute('y1',String(layout.y+layout.height/2));line.setAttribute('x2',String(nextLayout.x-nextStyle.fontSize*.1/Math.max(1,stage.clientWidth)*100));line.setAttribute('y2',String(nextLayout.y+nextLayout.height/2));connectorSvg.append(line);}});
       continue;
     }
     const kind=section.type==='scene'?'scene':section.type==='legacy'?'legacy':'reminder';
     if(!String(section.body||'').trim())continue;
-    const block=document.createElement('section');block.className='still-cover-section '+kind;addText(block,'h3','still-cover-section-heading',section.heading||(kind==='scene'?'功能场景':kind==='legacy'?'操作要点':'关键提醒'));addText(block,'p','still-cover-section-body',section.body);introSections.append(block);
+    const layout=section.layout||{x:10,y:48,width:80,height:9},style=section.style||{fontSize:spec.contentSize,color:spec.contentColor};
+    const block=document.createElement('section');block.className='still-cover-card still-cover-section '+kind;Object.assign(block.style,{left:String(layout.x)+'%',top:String(layout.y)+'%',width:String(layout.width)+'%',height:String(layout.height)+'%',fontSize:String(style.fontSize)+'px',color:style.color});addText(block,'h3','still-cover-section-heading',section.heading||(kind==='scene'?'功能场景':kind==='legacy'?'操作要点':'关键提醒'));addText(block,'p','still-cover-section-body',section.body);introSections.append(block);
   }
+  if(connectorSvg.childElementCount)introSections.prepend(connectorSvg);
   introSections.hidden=!introSections.childElementCount;
   await paint();
 };
@@ -1141,13 +1143,29 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
     }
   }
   let introTextOverlay = null;
+  const clampCover = (value, min, max, fallback) => {
+    const number = Number(value);
+    return Math.max(min, Math.min(max, Number.isFinite(number) ? number : fallback));
+  };
+  const coverLayout = (layout, fallback) => {
+    const x = clampCover(layout?.x, 0, 95, fallback.x), y = clampCover(layout?.y, 0, 95, fallback.y);
+    return { x, y, width: clampCover(layout?.width, 5, Math.max(5, 100 - x), fallback.width), height: clampCover(layout?.height, 3, Math.max(3, 100 - y), fallback.height) };
+  };
+  const coverStyle = style => ({
+    fontSize: clampCover(style?.fontSize, 12, 80, Number(project.intro?.pointsTextSize) || 28),
+    color: /^#[0-9a-fA-F]{6}$/.test(style?.color || '') ? style.color : (/^#[0-9a-fA-F]{6}$/.test(project.intro?.pointsColor || '') ? project.intro.pointsColor : '#555b6c'),
+  });
   const introSections = Array.isArray(project.intro?.sections)
     ? project.intro.sections.slice(0, 12).filter(section => section && typeof section === 'object').map(section => ({
       type: ['scene', 'flow', 'reminder', 'legacy'].includes(section.type) ? section.type : 'scene',
       heading: String(section.heading || '').slice(0, 24), body: String(section.body || '').slice(0, 1600),
-      steps: Array.isArray(section.steps) ? section.steps.slice(0, 8).filter(step => step && typeof step === 'object').map(step => ({ title: String(step.title || '').slice(0, 80), detail: String(step.detail || '').slice(0, 240) })) : [],
+      layout: coverLayout(section.layout, { x: 10, y: 48, width: 80, height: 9 }), style: coverStyle(section.style),
+      steps: Array.isArray(section.steps) ? section.steps.slice(0, 8).filter(step => step && typeof step === 'object').map((step, index) => ({
+        title: String(step.title || '').slice(0, 80), detail: String(step.detail || '').slice(0, 240),
+        layout: coverLayout(step.layout, { x: 17, y: 58 + index * 7.3, width: 73, height: 6.5 }), style: coverStyle(step.style),
+      })) : [],
     }))
-    : String(project.intro?.pointsText || '').trim() ? [{ type: 'legacy', heading: '操作要点', body: String(project.intro.pointsText).slice(0, 300), steps: [] }] : [];
+    : String(project.intro?.pointsText || '').trim() ? [{ type: 'legacy', heading: '操作要点', body: String(project.intro.pointsText).slice(0, 300), layout: { x: 10, y: 48, width: 80, height: 12 }, style: coverStyle(null), steps: [] }] : [];
   const introHasSectionContent = introSections.some(section => section.type === 'flow'
     ? section.steps.some(step => step.title.trim() || step.detail.trim())
     : section.body.trim());
