@@ -6,6 +6,7 @@ const STORAGE_KEY = 'multikee-tutorial-studio-project-v1';
 const PROJECT_INDEX_KEY = 'multikee-tutorial-studio-project-index-v1';
 const ACTIVE_PROJECT_KEY = 'multikee-tutorial-studio-active-project-v1';
 const PROJECT_SNAPSHOT_PREFIX = 'multikee-tutorial-studio-project-v1:';
+const PROJECT_COVER_FRAME_VERSION = 2;
 const TYPOGRAPHY_KEY = 'multikee-tutorial-studio-typography-v1';
 const MASK_RADIUS_DEFAULT_KEY = 'multikee-tutorial-studio-mask-radius-default-v1';
 const CARD_WIDTH_DEFAULT_KEY = 'multikee-tutorial-studio-card-width-default-v1';
@@ -458,7 +459,8 @@ function readProjectIndex() {
     return Array.isArray(value) ? value.filter(item => item?.id).map(item => ({
       id: String(item.id), title: String(item.title || '未命名教程'), updatedAt: Number(item.updatedAt) || 0,
       videoName: String(item.videoName || ''), duration: Number(item.duration) || 0, size: Number(item.size) || 0,
-      cover: typeof item.cover === 'string' ? item.cover : '', coverClipId: String(item.coverClipId || ''),
+      cover: Number(item.coverFrameVersion) === PROJECT_COVER_FRAME_VERSION && typeof item.cover === 'string' ? item.cover : '',
+      coverClipId: String(item.coverClipId || ''), coverFrameVersion: Number(item.coverFrameVersion) || 0,
     })) : [];
   } catch { return []; }
 }
@@ -504,7 +506,9 @@ function updateProjectIndexEntry(projectId, project = snapshot()) {
     id: projectId, title: String(project.title || '未命名教程'), updatedAt: Date.now(),
     videoName: String(project.videoName || ''), duration: Number(project.duration) || 0,
     size: (project.videoClips || []).reduce((sum, clip) => sum + (Number(clip.size) || 0), 0),
-    cover: previous?.coverClipId === firstClipId ? previous.cover : '', coverClipId: firstClipId,
+    cover: previous?.coverFrameVersion === PROJECT_COVER_FRAME_VERSION && previous?.coverClipId === firstClipId ? previous.cover : '',
+    coverClipId: firstClipId,
+    coverFrameVersion: previous?.coverFrameVersion === PROJECT_COVER_FRAME_VERSION && previous?.coverClipId === firstClipId ? PROJECT_COVER_FRAME_VERSION : 0,
   };
   if (index >= 0) projects[index] = entry;
   else projects.push(entry);
@@ -516,6 +520,7 @@ function saveProjectCover(projectId, clipId, cover) {
   const project = projects.find(item => item.id === projectId);
   if (!project || project.coverClipId !== clipId) return;
   project.cover = cover;
+  project.coverFrameVersion = PROJECT_COVER_FRAME_VERSION;
   writeProjectIndex(projects);
 }
 
@@ -736,16 +741,30 @@ async function captureProjectVideoCover(file) {
   const url = URL.createObjectURL(file);
   const video = document.createElement('video');
   video.muted = true; video.playsInline = true; video.preload = 'auto'; video.src = url;
+  const waitFor = (eventName, timeoutMessage) => withTimeout(new Promise((resolve, reject) => {
+    const cleanup = () => { video.removeEventListener(eventName, onEvent); video.removeEventListener('error', onError); };
+    const onEvent = () => { cleanup(); resolve(); };
+    const onError = () => { cleanup(); reject(new Error('无法读取视频首帧。')); };
+    video.addEventListener(eventName, onEvent, { once: true });
+    video.addEventListener('error', onError, { once: true });
+  }), 8000, timeoutMessage);
   try {
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('读取视频首帧超时。')), 8000);
-      const finish = error => { clearTimeout(timer); video.removeEventListener('loadeddata', onReady); video.removeEventListener('error', onError); error ? reject(error) : resolve(); };
-      const onReady = () => finish();
-      const onError = () => finish(new Error('无法读取视频首帧。'));
-      video.addEventListener('loadeddata', onReady, { once: true });
-      video.addEventListener('error', onError, { once: true });
-      video.load();
-    });
+    video.load();
+    if (video.readyState < HTMLMediaElement.HAVE_METADATA) await waitFor('loadedmetadata', '读取视频信息超时。');
+    if (Math.abs(video.currentTime) > .001) {
+      const seeked = waitFor('seeked', '定位视频首帧超时。');
+      video.currentTime = 0;
+      await seeked;
+    } else video.currentTime = 0;
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) await waitFor('loadeddata', '读取视频首帧超时。');
+    if (Math.abs(video.currentTime) > .001) {
+      const seeked = waitFor('seeked', '定位视频首帧超时。');
+      video.currentTime = 0;
+      await seeked;
+    }
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      await withTimeout(new Promise(resolve => video.requestVideoFrameCallback(() => resolve())), 1200, '等待视频首帧解码超时。').catch(() => {});
+    }
     if (!video.videoWidth || !video.videoHeight) return '';
     const canvas = document.createElement('canvas');
     canvas.width = 480; canvas.height = 270;
