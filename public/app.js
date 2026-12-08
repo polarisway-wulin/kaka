@@ -465,6 +465,40 @@ function readProjectIndex() {
   } catch { return []; }
 }
 
+function projectOutputDuration(project = {}) {
+  const sourceDuration = Math.max(0, Number(project.duration) || 0);
+  const rawRanges = Array.isArray(project.trimRanges) && project.trimRanges.length
+    ? project.trimRanges
+    : sourceDuration > 0 ? [{ startSec: project.trimStartSec ?? 0, endSec: project.trimEndSec ?? sourceDuration }] : [];
+  const ranges = rawRanges.map(range => ({ startSec: clamp(range.startSec, 0, sourceDuration), endSec: clamp(range.endSec, 0, sourceDuration) }))
+    .filter(range => range.endSec > range.startSec).sort((a, b) => a.startSec - b.startSec);
+  const speedSegments = (Array.isArray(project.speedSegments) ? project.speedSegments : [])
+    .map(segment => ({ startSec: Number(segment.startSec) || 0, endSec: Number(segment.endSec) || 0, rate: clamp(segment.rate, .1, 8) }))
+    .filter(segment => segment.endSec > segment.startSec).sort((a, b) => a.startSec - b.startSec);
+  let mainDuration = 0;
+  for (const range of ranges) {
+    let cursor = range.startSec;
+    for (const segment of speedSegments) {
+      const start = Math.max(cursor, range.startSec, segment.startSec);
+      const end = Math.min(range.endSec, segment.endSec);
+      if (end <= start) continue;
+      if (start > cursor) mainDuration += start - cursor;
+      mainDuration += (end - start) / segment.rate;
+      cursor = end;
+      if (cursor >= range.endSec) break;
+    }
+    if (cursor < range.endSec) mainDuration += range.endSec - cursor;
+  }
+  const freezes = Array.isArray(project.freezeFrames) ? project.freezeFrames : [];
+  mainDuration += freezes.reduce((sum, frame) => {
+    const time = Number(frame.time), duration = Number(frame.durationSec) || 0;
+    return ranges.some(range => time >= range.startSec && time < range.endSec) ? sum + Math.max(0, duration) : sum;
+  }, 0);
+  const introDuration = project.intro?.name ? Math.max(0, Number(project.intro.durationSec) || 0) : 0;
+  const outroDuration = project.outro?.name ? Math.max(0, Number(project.outro.durationSec) || 0) : 0;
+  return introDuration + mainDuration + outroDuration;
+}
+
 function writeProjectIndex(projects) {
   try { localStorage.setItem(PROJECT_INDEX_KEY, JSON.stringify(projects)); return true; }
   catch { toast('本机项目列表无法保存，请检查浏览器可用空间。', 'error'); return false; }
@@ -504,7 +538,7 @@ function updateProjectIndexEntry(projectId, project = snapshot()) {
   const previous = projects[index];
   const entry = {
     id: projectId, title: String(project.title || '未命名教程'), updatedAt: Date.now(),
-    videoName: String(project.videoName || ''), duration: Number(project.duration) || 0,
+    videoName: String(project.videoName || ''), duration: projectOutputDuration(project),
     size: (project.videoClips || []).reduce((sum, clip) => sum + (Number(clip.size) || 0), 0),
     cover: previous?.coverFrameVersion === PROJECT_COVER_FRAME_VERSION && previous?.coverClipId === firstClipId ? previous.cover : '',
     coverClipId: firstClipId,
@@ -512,6 +546,14 @@ function updateProjectIndexEntry(projectId, project = snapshot()) {
   };
   if (index >= 0) projects[index] = entry;
   else projects.push(entry);
+  writeProjectIndex(projects);
+}
+
+function saveProjectOutputDuration(projectId, duration) {
+  const projects = readProjectIndex();
+  const project = projects.find(item => item.id === projectId);
+  if (!project || Math.abs(project.duration - duration) < .05) return;
+  project.duration = duration;
   writeProjectIndex(projects);
 }
 
@@ -787,10 +829,21 @@ async function hydrateProjectCard(card, project, revision) {
     card.querySelector('[data-project-title]').textContent = `${saved.title || project.title || '未命名教程'}${project.id === state.projectId ? ' · 当前' : ''}`;
     const clips = Array.isArray(saved.videoClips) ? saved.videoClips : [];
     const size = clips.reduce((sum, clip) => sum + (Number(clip.size) || 0), 0) || project.size;
-    const duration = Number(saved.duration) || project.duration;
+    const duration = projectOutputDuration(saved);
+    saveProjectOutputDuration(project.id, duration);
     card.querySelector('[data-project-meta]').textContent = clips.length
       ? `${(size / 1048576).toFixed(1)} MB  ·  ${timeText(duration)}  ·  ${clips.length} 段视频`
       : '尚未导入视频';
+    let durationBadge = card.querySelector('[data-project-duration]');
+    if (duration > 0) {
+      if (!durationBadge) {
+        durationBadge = document.createElement('span');
+        durationBadge.className = 'project-cover-duration';
+        durationBadge.dataset.projectDuration = '';
+        card.querySelector('.project-cover-wrap').append(durationBadge);
+      }
+      durationBadge.textContent = timeText(duration);
+    } else durationBadge?.remove();
     const firstClip = clips[0];
     if (firstClip?.id && !project.cover) {
       try {
@@ -816,7 +869,7 @@ function renderProjectLibrary() {
       <div class="project-cover-wrap">
         <img data-project-cover alt="" ${project.cover ? `src="${esc(project.cover)}"` : 'hidden'}>
         <div class="project-cover-placeholder" ${project.cover ? 'hidden' : ''}><span class="project-cover-play" aria-hidden="true">▶</span><small>${project.videoName ? '正在读取封面' : '尚未导入视频'}</small></div>
-        ${project.duration ? `<span class="project-cover-duration">${timeText(project.duration)}</span>` : ''}
+        ${project.duration ? `<span class="project-cover-duration" data-project-duration>${timeText(project.duration)}</span>` : ''}
       </div>
       <div class="project-library-copy"><strong data-project-title>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><small data-project-meta>${project.size && project.duration ? `${(project.size / 1048576).toFixed(1)} MB  ·  ${timeText(project.duration)}` : project.videoName ? '正在读取视频信息' : '尚未导入视频'}</small><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
       <div class="project-card-actions"><button class="secondary-button project-open-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button><button class="danger-text-button project-delete-button" type="button" data-project-delete="${esc(project.id)}" title="删除前先切换到其他项目" ${projects.length <= 1 || project.id === state.projectId ? 'disabled' : ''}>删除</button></div>
