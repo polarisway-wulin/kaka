@@ -42,6 +42,8 @@ const INTRO_FONT_CHOICES = [
   ['Arial, sans-serif', 'Arial'],
 ];
 const DEFAULT_INTRO_FONT = INTRO_FONT_CHOICES[0][0];
+const DEFAULT_INTRO_CONTENT_FONT = INTRO_FONT_CHOICES[1][0];
+const INTRO_CONTENT_FONT_VERSION = 1;
 
 function readIntroTextSizeDefault() {
   try { return clamp(localStorage.getItem(INTRO_TEXT_SIZE_DEFAULT_KEY) ?? 72, 12, 160); }
@@ -50,6 +52,11 @@ function readIntroTextSizeDefault() {
 
 function normalizeIntroFontFamily(value) {
   return INTRO_FONT_CHOICES.some(([family]) => family === value) ? value : DEFAULT_INTRO_FONT;
+}
+
+function normalizeIntroContentFont(value, version) {
+  const family = normalizeIntroFontFamily(value ?? DEFAULT_INTRO_CONTENT_FONT);
+  return Number(version) >= INTRO_CONTENT_FONT_VERSION || family !== DEFAULT_INTRO_FONT ? family : DEFAULT_INTRO_CONTENT_FONT;
 }
 
 function normalizeIntroCardLayout(raw, fallback) {
@@ -129,9 +136,10 @@ function introSectionHasContent(section) {
 }
 
 function readIntroTextStyleDefault() {
-  const defaults = { textSize: readIntroTextSizeDefault(), textFontFamily: DEFAULT_INTRO_FONT, textItalic: true, textBold: true, textColor: '#5b4bb7', textX: 50, textY: 39, pointsTextSize: 28, pointsFontFamily: DEFAULT_INTRO_FONT, pointsColor: '#555b6c', pointsX: 50, pointsY: 62 };
+  const defaults = { textSize: readIntroTextSizeDefault(), textFontFamily: DEFAULT_INTRO_FONT, textItalic: true, textBold: true, textColor: '#5b4bb7', textX: 50, textY: 39, pointsTextSize: 28, pointsFontFamily: DEFAULT_INTRO_CONTENT_FONT, pointsFontVersion: INTRO_CONTENT_FONT_VERSION, pointsColor: '#555b6c', pointsX: 50, pointsY: 62 };
   try {
     const saved = JSON.parse(localStorage.getItem(INTRO_TEXT_STYLE_DEFAULT_KEY) || '{}');
+    const storedContentFont = normalizeIntroFontFamily(saved.pointsFontFamily ?? defaults.pointsFontFamily);
     return {
       textSize: clamp(saved.textSize ?? defaults.textSize, 12, 160),
       textFontFamily: normalizeIntroFontFamily(saved.textFontFamily ?? defaults.textFontFamily),
@@ -141,7 +149,10 @@ function readIntroTextStyleDefault() {
       textX: clamp(saved.textX ?? defaults.textX, 10, 90),
       textY: clamp(saved.textY ?? defaults.textY, 8, 92),
       pointsTextSize: clamp(saved.pointsTextSize ?? defaults.pointsTextSize, 14, 80),
-      pointsFontFamily: normalizeIntroFontFamily(saved.pointsFontFamily ?? defaults.pointsFontFamily),
+      pointsFontFamily: Number(saved.pointsFontVersion) >= INTRO_CONTENT_FONT_VERSION
+        ? storedContentFont
+        : storedContentFont === DEFAULT_INTRO_FONT ? DEFAULT_INTRO_CONTENT_FONT : storedContentFont,
+      pointsFontVersion: INTRO_CONTENT_FONT_VERSION,
       pointsColor: /^#[0-9a-fA-F]{6}$/.test(saved.pointsColor || '') ? saved.pointsColor : defaults.pointsColor,
       pointsX: clamp(saved.pointsX ?? defaults.pointsX, 10, 90),
       pointsY: clamp(saved.pointsY ?? defaults.pointsY, 42, 88),
@@ -826,7 +837,7 @@ function drawProjectCoverModules(context, project, imageWidth, imageHeight) {
     context.fill(); context.strokeStyle = 'rgba(222,226,236,.96)'; context.lineWidth = Math.max(1, imageWidth / 1088); context.stroke();
     drawContent(x, y, width, height, Number(style.fontSize) || 28, style.color || '#555b6c'); context.restore();
   };
-  const family = normalizeIntroFontFamily(project.intro?.pointsFontFamily);
+  const family = normalizeIntroContentFont(project.intro?.pointsFontFamily, project.intro?.pointsFontVersion);
   for (const section of sections) {
     if (section.type === 'flow') {
       const steps = (Array.isArray(section.steps) ? section.steps : []).filter(step => String(step.title || '').trim() || String(step.detail || '').trim());
@@ -1218,7 +1229,7 @@ async function restoreCachedVideoClips(expectedIds, revision) {
 function snapshot() {
   return {
     version: 3, projectId: state.projectId, title: state.title, titleManuallyEdited: state.titleManuallyEdited, videoName: state.videoName, videoClips: state.videoClips.map(({ id, name, size, durationSec, width, height, importOrder }) => ({ id, name, size, durationSec, width, height, importOrder })), duration: state.duration, currentTime: state.currentTime, previewTime: state.previewTime, previewMode: state.previewMode, trimStartSec: state.trimStartSec, trimEndSec: state.trimEndSec, trimRanges: state.trimRanges, trimUndoStack: state.trimUndoStack, width: state.width, height: state.height, stillImagesExplicitlyApplied: state.stillImagesExplicitlyApplied,
-    intro: { name: state.intro.name, durationSec: state.intro.durationSec, text: state.intro.text, textSize: state.intro.textSize, textItalic: state.intro.textItalic, textBold: state.intro.textBold, textColor: state.intro.textColor, textFontFamily: state.intro.textFontFamily, textX: state.intro.textX, textY: state.intro.textY, sections: state.intro.sections, pointsTextSize: state.intro.pointsTextSize, pointsFontFamily: state.intro.pointsFontFamily, pointsColor: state.intro.pointsColor, defaultImageApplied: state.intro.defaultImageApplied }, outro: { name: state.outro.name, durationSec: state.outro.durationSec, defaultImageApplied: state.outro.defaultImageApplied },
+    intro: { name: state.intro.name, durationSec: state.intro.durationSec, text: state.intro.text, textSize: state.intro.textSize, textItalic: state.intro.textItalic, textBold: state.intro.textBold, textColor: state.intro.textColor, textFontFamily: state.intro.textFontFamily, textX: state.intro.textX, textY: state.intro.textY, sections: state.intro.sections, pointsTextSize: state.intro.pointsTextSize, pointsFontFamily: state.intro.pointsFontFamily, pointsFontVersion: INTRO_CONTENT_FONT_VERSION, pointsColor: state.intro.pointsColor, defaultImageApplied: state.intro.defaultImageApplied }, outro: { name: state.outro.name, durationSec: state.outro.durationSec, defaultImageApplied: state.outro.defaultImageApplied },
     manualGuide: state.manualGuide, transcript: state.transcript, visualSteps: state.visualSteps, visualStepsSource: state.visualStepsSource, reviewNotes: state.reviewNotes,
     steps: state.steps, stepAudioNames: Object.fromEntries([...new Map([...state.stepAudioNames, ...[...state.stepAudioFiles].map(([id, file]) => [id, file.name])])]), globalAudioName: state.globalAudioFile?.name || state.globalAudioName || '',
     voiceSegments: state.voiceSegments.map(({ id, text, textStartSec, audioStartSec, audioDurationSec, audioName, voiceId, audioVoiceId, audioVoiceName, audioText, audioEngine, engine }) => ({ id, text, textStartSec, audioStartSec, audioDurationSec, audioName, voiceId, audioVoiceId, audioVoiceName, audioText, audioEngine, engine })), voiceSettings: { voiceId: state.voiceId },
@@ -4795,7 +4806,8 @@ function loadProject(project, { showRestore = false } = {}) {
     textFontFamily: normalizeIntroFontFamily(project.intro?.textFontFamily ?? state.introTextStyleDefault.textFontFamily),
     textX: clamp(project.intro?.textX ?? state.introTextStyleDefault.textX, 10, 90), textY: clamp(project.intro?.textY ?? state.introTextStyleDefault.textY, 8, 92),
     pointsTextSize: clamp(project.intro?.pointsTextSize ?? state.introTextStyleDefault.pointsTextSize, 14, 80),
-    pointsFontFamily: normalizeIntroFontFamily(project.intro?.pointsFontFamily ?? state.introTextStyleDefault.pointsFontFamily),
+    pointsFontFamily: normalizeIntroContentFont(project.intro?.pointsFontFamily ?? state.introTextStyleDefault.pointsFontFamily, project.intro?.pointsFontVersion),
+    pointsFontVersion: INTRO_CONTENT_FONT_VERSION,
     pointsColor: /^#[0-9a-fA-F]{6}$/.test(project.intro?.pointsColor || '') ? project.intro.pointsColor : state.introTextStyleDefault.pointsColor,
     pointsX: clamp(project.intro?.pointsX ?? state.introTextStyleDefault.pointsX, 10, 90),
     pointsY: clamp(project.intro?.pointsY ?? state.introTextStyleDefault.pointsY, 42, 88),
@@ -5074,6 +5086,7 @@ function registerEvents() {
       textY: clamp($('#intro-text-y').value, 8, 92),
       pointsTextSize: clamp($('#intro-points-size').value, 14, 80),
       pointsFontFamily: normalizeIntroFontFamily($('#intro-points-font').value),
+      pointsFontVersion: INTRO_CONTENT_FONT_VERSION,
       pointsColor: /^#[0-9a-fA-F]{6}$/.test($('#intro-points-color').value) ? $('#intro-points-color').value : '#555b6c',
       pointsX: state.introTextStyleDefault.pointsX,
       pointsY: state.introTextStyleDefault.pointsY,
