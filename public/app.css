@@ -679,6 +679,8 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .still-color-field { display: grid; gap: 4px; color: var(--muted); font-size: 10px; }
 .still-color-field input { width: 54px; height: 34px; box-sizing: border-box; padding: 3px; }
 .still-title-color-row { display: flex; align-items: end; gap: 10px; }
+.intro-title-range-style { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.intro-title-range-style .field-hint { align-self: center; }
 .still-text-position-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .still-position-control { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 7px; }
 .still-position-control label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; color: var(--muted); font-size: 10px; }

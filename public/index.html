@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=103">
+    <link rel="stylesheet" href="./app.css?v=104">
   </head>
   <body>
     <template id="access-gate-template">
@@ -533,6 +533,7 @@
             <button id="intro-image-clear" class="danger-text-button" type="button">移除</button>
           </div>
           <label class="still-text-field">标题文字<textarea id="intro-text" rows="2" maxlength="80" placeholder="输入片头标题"></textarea></label>
+          <div class="intro-title-range-style"><label class="still-color-field">选中文字颜色<input id="intro-text-range-color" type="color" value="#2867d9"></label><button id="intro-text-range-apply" class="tiny-text-button" type="button">应用到选中文字</button><span id="intro-text-range-hint" class="field-hint">在标题文字中选中一段，再应用颜色。</span></div>
           <div class="still-text-style-row">
             <label class="still-duration-field">字号（px）<input id="intro-text-size" type="number" min="12" max="160" step="1" value="72"></label>
             <button id="intro-text-style-default" class="tiny-text-button" type="button">设为默认值</button>
@@ -596,6 +597,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=181"></script>
+    <script type="module" src="./app.js?v=183"></script>
   </body>
 </html>

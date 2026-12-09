@@ -6,7 +6,7 @@ const STORAGE_KEY = 'multikee-tutorial-studio-project-v1';
 const PROJECT_INDEX_KEY = 'multikee-tutorial-studio-project-index-v1';
 const ACTIVE_PROJECT_KEY = 'multikee-tutorial-studio-active-project-v1';
 const PROJECT_SNAPSHOT_PREFIX = 'multikee-tutorial-studio-project-v1:';
-const PROJECT_COVER_FRAME_VERSION = 6;
+const PROJECT_COVER_FRAME_VERSION = 7;
 const TYPOGRAPHY_KEY = 'multikee-tutorial-studio-typography-v1';
 const MASK_RADIUS_DEFAULT_KEY = 'multikee-tutorial-studio-mask-radius-default-v1';
 const CARD_WIDTH_DEFAULT_KEY = 'multikee-tutorial-studio-card-width-default-v1';
@@ -58,6 +58,68 @@ function normalizeIntroFontFamily(value) {
 function normalizeIntroContentFont(value, version) {
   const family = normalizeIntroFontFamily(value ?? DEFAULT_INTRO_CONTENT_FONT);
   return Number(version) >= INTRO_CONTENT_FONT_VERSION || family !== DEFAULT_INTRO_FONT ? family : DEFAULT_INTRO_CONTENT_FONT;
+}
+
+function normalizeIntroTitleColorRanges(raw, text) {
+  const length = String(text || '').length;
+  return (Array.isArray(raw) ? raw : []).map(range => ({
+    start: clamp(Math.floor(Number(range.start) || 0), 0, length),
+    end: clamp(Math.floor(Number(range.end) || 0), 0, length),
+    color: /^#[0-9a-fA-F]{6}$/.test(range.color || '') ? range.color : '',
+  })).filter(range => range.end > range.start && range.color).sort((a, b) => a.start - b.start)
+    .reduce((merged, range) => {
+      const previous = merged.at(-1);
+      if (previous && range.start < previous.end) range.start = previous.end;
+      if (range.end <= range.start) return merged;
+      if (previous && range.start === previous.end && range.color === previous.color) previous.end = range.end;
+      else merged.push(range);
+      return merged;
+    }, []);
+}
+
+function updateIntroTitleColorRangesAfterEdit(oldText, newText, ranges) {
+  let prefix = 0;
+  while (prefix < oldText.length && prefix < newText.length && oldText[prefix] === newText[prefix]) prefix += 1;
+  let suffix = 0;
+  while (suffix < oldText.length - prefix && suffix < newText.length - prefix && oldText[oldText.length - 1 - suffix] === newText[newText.length - 1 - suffix]) suffix += 1;
+  const oldChangeEnd = oldText.length - suffix, newChangeEnd = newText.length - suffix, delta = newText.length - oldText.length;
+  const mapStart = position => position <= prefix ? position : position >= oldChangeEnd ? position + delta : prefix;
+  const mapEnd = position => position <= prefix ? position : position >= oldChangeEnd ? position + delta : newChangeEnd;
+  return normalizeIntroTitleColorRanges(ranges.map(range => ({ ...range, start: mapStart(range.start), end: mapEnd(range.end) })), newText);
+}
+
+function applyIntroTitleColorRange(ranges, start, end, color, text) {
+  const next = [];
+  for (const range of normalizeIntroTitleColorRanges(ranges, text)) {
+    if (range.end <= start || range.start >= end) next.push(range);
+    else {
+      if (range.start < start) next.push({ ...range, end: start });
+      if (range.end > end) next.push({ ...range, start: end });
+    }
+  }
+  next.push({ start, end, color });
+  return normalizeIntroTitleColorRanges(next, text);
+}
+
+function introTitleMarkup(text, ranges, baseColor) {
+  const value = String(text || ''), colors = normalizeIntroTitleColorRanges(ranges, value);
+  if (!colors.length) return esc(value);
+  const boundaries = [...new Set([0, value.length, ...colors.flatMap(range => [range.start, range.end])])].sort((a, b) => a - b);
+  return boundaries.slice(0, -1).map((start, index) => {
+    const end = boundaries[index + 1], color = colors.find(range => start >= range.start && start < range.end)?.color;
+    const part = esc(value.slice(start, end));
+    return color ? `<span style="color:${esc(color)}">${part}</span>` : `<span style="color:${esc(baseColor)}">${part}</span>`;
+  }).join('');
+}
+
+function introTitleColorRuns(text, ranges, baseColor) {
+  const value = String(text || ''), colors = normalizeIntroTitleColorRanges(ranges, value);
+  if (!value) return [];
+  const boundaries = [...new Set([0, value.length, ...colors.flatMap(range => [range.start, range.end])])].sort((a, b) => a - b);
+  return boundaries.slice(0, -1).map((start, index) => ({
+    text: value.slice(start, boundaries[index + 1]),
+    color: colors.find(range => start >= range.start && start < range.end)?.color || baseColor,
+  })).filter(run => run.text);
 }
 
 function normalizeIntroCardLayout(raw, fallback) {
@@ -216,7 +278,7 @@ const state = {
   title: '未命名教程', titleManuallyEdited: false, videoFile: null, videoUrl: '', videoName: '', duration: 0, trimStartSec: 0, trimEndSec: 0, trimRanges: [], selectedTrimRangeId: '', width: 0, height: 0,
   videoClips: [], clipReorderId: '', videoRestoreRevision: 0, trimUndoStack: [], clipTimelineThumbnails: [], clipThumbnailRevision: 0, clipTimelineDrag: null,
   introTextStyleDefault: { ...DEFAULT_INTRO_TEXT_STYLE }, introCardDrag: null, introTitleDrag: null,
-  intro: { file: null, url: '', name: '', durationSec: DEFAULT_INTRO_DURATION_SEC, text: '', pointsText: '', sections: [], ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
+  intro: { file: null, url: '', name: '', durationSec: DEFAULT_INTRO_DURATION_SEC, text: '', textColorRanges: [], pointsText: '', sections: [], ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
   stillImageDefaults: readStillImageApplyDefaults(), defaultStillImages: { intro: null, outro: null }, stillImagesExplicitlyApplied: false, previewTime: 0, previewMode: 'main', outputPlaying: false, stillTimer: null, stillPlaybackRevision: 0,
   manualGuide: '', transcript: '', visualSteps: [], visualStepsSource: '', reviewNotes: [], frames: [], steps: [], activeStepId: '', currentTime: 0, videoClickPoints: [], videoTextNotes: [], selectedVideoTextId: '', videoTextDrag: null,
   videoTextStyleDefault: { fontFamily: 'PingFang SC', fontSize: 40, bold: true, italic: false, color: '#ffffff', backgroundColor: '#252936', backgroundOpacity: 82 },
@@ -844,6 +906,34 @@ function drawProjectCoverText(context, value, x, y, maxWidth, fontSize, color, f
   context.restore();
 }
 
+function drawProjectCoverRichTitle(context, text, ranges, x, y, maxWidth, fontSize, color, family, { bold = false, italic = false, lineHeight = 1.25 } = {}) {
+  const value = String(text || '');
+  if (!value.trim()) return;
+  context.save(); context.font = `${italic ? 'italic ' : 'normal '}${bold ? '700' : '400'} ${fontSize}px ${family}`; context.textBaseline = 'middle';
+  const colors = normalizeIntroTitleColorRanges(ranges, value), lines = [];
+  let lineStart = 0, line = '', lineWidth = 0, offset = 0;
+  for (const character of value) {
+    if (character === '\n') { lines.push({ start: lineStart, end: offset, width: lineWidth }); lineStart = offset + 1; line = ''; lineWidth = 0; offset += character.length; continue; }
+    const width = context.measureText(line + character).width;
+    if (line && width > maxWidth) { lines.push({ start: lineStart, end: offset, width: lineWidth }); lineStart = offset; line = character; lineWidth = context.measureText(character).width; }
+    else { line += character; lineWidth = width; }
+    offset += character.length;
+  }
+  lines.push({ start: lineStart, end: offset, width: lineWidth });
+  const totalHeight = fontSize * lineHeight * lines.length;
+  for (const [lineIndex, lineInfo] of lines.entries()) {
+    let cursorX = x - lineInfo.width / 2;
+    for (const character of value.slice(lineInfo.start, lineInfo.end)) {
+      const runColor = colors.find(range => lineInfo.start >= range.start && lineInfo.start < range.end)?.color || color;
+      context.fillStyle = runColor;
+      context.fillText(character, cursorX, y - totalHeight / 2 + fontSize * lineHeight * (lineIndex + .5));
+      cursorX += context.measureText(character).width;
+      lineInfo.start += character.length;
+    }
+  }
+  context.restore();
+}
+
 function drawProjectCoverModules(context, project, imageWidth, imageHeight) {
   const sections = Array.isArray(project.intro?.sections) ? project.intro.sections : [];
   const drawCard = (layout, style, kind, drawContent) => {
@@ -905,7 +995,7 @@ function renderProjectOutputCover(source, project, includeIntro) {
     context.save(); context.scale(scale, scale); context.translate(-crop.x, -crop.y);
     const intro = project.intro || {}, titleFamily = normalizeIntroFontFamily(intro.textFontFamily);
     const titleX = Number(intro.textX ?? 50) / 100 * sourceWidth, titleY = Number(intro.textY ?? 39) / 100 * sourceHeight;
-    drawProjectCoverText(context, intro.text, titleX, titleY, sourceWidth * .86, Number(intro.textSize) || 72, intro.textColor || '#5b4bb7', titleFamily, { bold: intro.textBold !== false, italic: intro.textItalic !== false, align: 'center' });
+    drawProjectCoverRichTitle(context, intro.text, intro.textColorRanges, titleX, titleY, sourceWidth * .86, Number(intro.textSize) || 72, intro.textColor || '#5b4bb7', titleFamily, { bold: intro.textBold !== false, italic: intro.textItalic !== false });
     drawProjectCoverModules(context, project, sourceWidth, sourceHeight);
     context.restore();
   }
@@ -1262,7 +1352,7 @@ async function restoreCachedVideoClips(expectedIds, revision) {
 function snapshot() {
   return {
     version: 3, projectId: state.projectId, title: state.title, titleManuallyEdited: state.titleManuallyEdited, videoName: state.videoName, videoClips: state.videoClips.map(({ id, name, size, durationSec, width, height, importOrder }) => ({ id, name, size, durationSec, width, height, importOrder })), duration: state.duration, currentTime: state.currentTime, previewTime: state.previewTime, previewMode: state.previewMode, trimStartSec: state.trimStartSec, trimEndSec: state.trimEndSec, trimRanges: state.trimRanges, trimUndoStack: state.trimUndoStack, width: state.width, height: state.height, stillImagesExplicitlyApplied: state.stillImagesExplicitlyApplied,
-    intro: { name: state.intro.name, durationSec: state.intro.durationSec, text: state.intro.text, textSize: state.intro.textSize, textItalic: state.intro.textItalic, textBold: state.intro.textBold, textColor: state.intro.textColor, textFontFamily: state.intro.textFontFamily, textX: state.intro.textX, textY: state.intro.textY, sections: state.intro.sections, pointsTextSize: state.intro.pointsTextSize, pointsFontFamily: state.intro.pointsFontFamily, pointsFontVersion: INTRO_CONTENT_FONT_VERSION, pointsColor: state.intro.pointsColor, defaultImageApplied: state.intro.defaultImageApplied }, outro: { name: state.outro.name, durationSec: state.outro.durationSec, defaultImageApplied: state.outro.defaultImageApplied },
+    intro: { name: state.intro.name, durationSec: state.intro.durationSec, text: state.intro.text, textColorRanges: state.intro.textColorRanges, textSize: state.intro.textSize, textItalic: state.intro.textItalic, textBold: state.intro.textBold, textColor: state.intro.textColor, textFontFamily: state.intro.textFontFamily, textX: state.intro.textX, textY: state.intro.textY, sections: state.intro.sections, pointsTextSize: state.intro.pointsTextSize, pointsFontFamily: state.intro.pointsFontFamily, pointsFontVersion: INTRO_CONTENT_FONT_VERSION, pointsColor: state.intro.pointsColor, defaultImageApplied: state.intro.defaultImageApplied }, outro: { name: state.outro.name, durationSec: state.outro.durationSec, defaultImageApplied: state.outro.defaultImageApplied },
     manualGuide: state.manualGuide, transcript: state.transcript, visualSteps: state.visualSteps, visualStepsSource: state.visualStepsSource, reviewNotes: state.reviewNotes,
     steps: state.steps, stepAudioNames: Object.fromEntries([...new Map([...state.stepAudioNames, ...[...state.stepAudioFiles].map(([id, file]) => [id, file.name])])]), globalAudioName: state.globalAudioFile?.name || state.globalAudioName || '',
     voiceSegments: state.voiceSegments.map(({ id, text, textStartSec, audioStartSec, audioDurationSec, audioName, voiceId, audioVoiceId, audioVoiceName, audioText, audioEngine, engine }) => ({ id, text, textStartSec, audioStartSec, audioDurationSec, audioName, voiceId, audioVoiceId, audioVoiceName, audioText, audioEngine, engine })), voiceSettings: { voiceId: state.voiceId },
@@ -2272,7 +2362,7 @@ function renderStillPreview(mode, position = state.previewTime) {
   el.stillPreviewImage.hidden = !still.url;
   if (still.url) el.stillPreviewImage.src = still.url;
   el.stillPreviewMissing.hidden = Boolean(still.url);
-  el.stillPreviewText.textContent = mode === 'intro' ? state.intro.text : '';
+  el.stillPreviewText.innerHTML = mode === 'intro' ? introTitleMarkup(state.intro.text, state.intro.textColorRanges, state.intro.textColor) : '';
   el.stillPreviewText.hidden = mode !== 'intro' || !state.intro.text.trim();
   renderStillPreviewSections(mode === 'intro' ? state.intro.sections : []);
   styleIntroPreviewText();
@@ -2386,6 +2476,7 @@ function syncStillSettingsDialog() {
   $('#intro-duration').value = state.intro.durationSec.toFixed(1);
   $('#outro-duration').value = state.outro.durationSec.toFixed(1);
   $('#intro-text').value = state.intro.text;
+  $('#intro-text-range-color').value = /^#[0-9a-fA-F]{6}$/.test(state.intro.textColorRanges.at(-1)?.color || '') ? state.intro.textColorRanges.at(-1).color : '#2867d9';
   $('#intro-text-size').value = String(state.intro.textSize);
   $('#intro-text-style-default').title = '将当前片头标题和封面内容文字样式保存为默认值';
   $('#intro-text-font').value = state.intro.textFontFamily;
@@ -4424,7 +4515,7 @@ function resetProject({ silent = false } = {}) {
   document.documentElement.classList.remove('restoring-video');
   clearStillTimer();
   for (const still of [state.intro, state.outro]) if (still.url) URL.revokeObjectURL(still.url);
-  state.intro = { file: null, url: '', name: '', durationSec: DEFAULT_INTRO_DURATION_SEC, text: '', pointsText: '', sections: [], ...state.introTextStyleDefault, defaultImageApplied: false };
+  state.intro = { file: null, url: '', name: '', durationSec: DEFAULT_INTRO_DURATION_SEC, text: '', textColorRanges: [], pointsText: '', sections: [], ...state.introTextStyleDefault, defaultImageApplied: false };
   state.outro = { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false };
   state.stillImagesExplicitlyApplied = false;
   state.previewTime = 0; state.previewMode = 'main'; state.outputPlaying = false;
@@ -4864,7 +4955,7 @@ function loadProject(project, { showRestore = false } = {}) {
   for (const still of [state.intro, state.outro]) if (still.url) URL.revokeObjectURL(still.url);
   state.intro = {
     file: null, url: '', name: String(project.intro?.name || ''), defaultImageApplied: project.intro?.defaultImageApplied === true,
-    durationSec: clamp(project.intro?.durationSec ?? DEFAULT_INTRO_DURATION_SEC, .1, 60), text: String(project.intro?.text || '').slice(0, 80), pointsText: '', sections: normalizeIntroSections(project.intro?.sections, project.intro?.pointsText, Math.max(46, Number(project.intro?.textY ?? state.introTextStyleDefault.textY) + 8), { ...state.introTextStyleDefault, pointsTextSize: project.intro?.pointsTextSize ?? state.introTextStyleDefault.pointsTextSize, pointsColor: project.intro?.pointsColor || state.introTextStyleDefault.pointsColor, pointsFontFamily: normalizeIntroContentFont(project.intro?.pointsFontFamily ?? state.introTextStyleDefault.pointsFontFamily, project.intro?.pointsFontVersion) }),
+    durationSec: clamp(project.intro?.durationSec ?? DEFAULT_INTRO_DURATION_SEC, .1, 60), text: String(project.intro?.text || '').slice(0, 80), textColorRanges: normalizeIntroTitleColorRanges(project.intro?.textColorRanges, String(project.intro?.text || '').slice(0, 80)), pointsText: '', sections: normalizeIntroSections(project.intro?.sections, project.intro?.pointsText, Math.max(46, Number(project.intro?.textY ?? state.introTextStyleDefault.textY) + 8), { ...state.introTextStyleDefault, pointsTextSize: project.intro?.pointsTextSize ?? state.introTextStyleDefault.pointsTextSize, pointsColor: project.intro?.pointsColor || state.introTextStyleDefault.pointsColor, pointsFontFamily: normalizeIntroContentFont(project.intro?.pointsFontFamily ?? state.introTextStyleDefault.pointsFontFamily, project.intro?.pointsFontVersion) }),
     textSize: clamp(project.intro?.textSize ?? state.introTextStyleDefault.textSize, 12, 160),
     textItalic: project.intro?.textItalic ?? state.introTextStyleDefault.textItalic,
     textBold: project.intro?.textBold ?? state.introTextStyleDefault.textBold,
@@ -5108,9 +5199,24 @@ function registerEvents() {
     $(`#${mode}-duration`).addEventListener('change', event => updateStillDuration(mode, event.target.value));
   }
   $('#intro-text').addEventListener('input', event => {
-    state.intro.text = event.target.value.slice(0, 80);
+    const nextText = event.target.value.slice(0, 80);
+    state.intro.textColorRanges = updateIntroTitleColorRangesAfterEdit(state.intro.text, nextText, state.intro.textColorRanges);
+    state.intro.text = nextText;
     if (state.previewMode === 'intro') renderStillPreview('intro', state.previewTime);
     scheduleSave();
+  });
+  $('#intro-text-range-apply').addEventListener('click', () => {
+    const editor = $('#intro-text'), start = editor.selectionStart, end = editor.selectionEnd;
+    if (start == null || end == null || start === end) {
+      $('#intro-text-range-hint').textContent = '先在标题文字中选中需要变色的文字。';
+      editor.focus(); return;
+    }
+    const color = /^#[0-9a-fA-F]{6}$/.test($('#intro-text-range-color').value) ? $('#intro-text-range-color').value : '#2867d9';
+    state.intro.textColorRanges = applyIntroTitleColorRange(state.intro.textColorRanges, start, end, color, state.intro.text);
+    $('#intro-text-range-hint').textContent = `已将选中的 ${end - start} 个字符设为 ${color}。`;
+    if (state.previewMode === 'intro') renderStillPreview('intro', state.previewTime);
+    scheduleSave();
+    editor.focus(); editor.setSelectionRange(start, end);
   });
   el.stillPreviewText.addEventListener('pointerdown', event => {
     if (state.previewMode !== 'intro' || !state.intro.text.trim()) return;

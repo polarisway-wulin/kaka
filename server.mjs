@@ -291,7 +291,7 @@ window.renderStep=async spec=>{
 };
 window.renderIntroText=async spec=>{
   card.hidden=true;annotations.hidden=true;maskLayer.innerHTML='';videoText.innerHTML='';introSections.innerHTML='';
-  introText.textContent=String(spec.text||'');introText.style.fontSize=String(spec.size)+'px';introText.style.fontStyle=spec.italic?'italic':'normal';introText.style.fontWeight=spec.bold?'700':'400';introText.style.fontFamily=spec.fontFamily;introText.style.left=String(spec.x)+'%';introText.style.top=String(spec.y)+'%';introText.style.transform=spec.italic?'translate(-50%,-50%) skewX(-8deg)':'translate(-50%,-50%)';introText.style.color=spec.color;introText.hidden=!introText.textContent.trim();
+  introText.replaceChildren();for(const run of spec.textRuns||[{text:String(spec.text||''),color:spec.color}]){const span=document.createElement('span');span.textContent=String(run.text||'');span.style.color=String(run.color||spec.color);introText.append(span);}introText.style.fontSize=String(spec.size)+'px';introText.style.fontStyle=spec.italic?'italic':'normal';introText.style.fontWeight=spec.bold?'700':'400';introText.style.fontFamily=spec.fontFamily;introText.style.left=String(spec.x)+'%';introText.style.top=String(spec.y)+'%';introText.style.transform=spec.italic?'translate(-50%,-50%) skewX(-8deg)':'translate(-50%,-50%)';introText.style.color=spec.color;introText.hidden=!introText.textContent.trim();
   introSections.style.fontFamily=spec.contentFontFamily;
   const addText=(parent,tag,className,value)=>{const node=document.createElement(tag);node.className=className;node.textContent=String(value||'');parent.append(node);return node;};
   for(const section of spec.sections||[]){
@@ -939,6 +939,19 @@ function mapSourceTime(time, timeline) {
     : Math.max(0, Math.min(time, part.endSec) - part.startSec) / part.rate), 0);
 }
 
+function introTitleColorRuns(text, rawRanges, baseColor) {
+  const value = String(text || ''), ranges = (Array.isArray(rawRanges) ? rawRanges : []).map(range => ({
+    start: Math.max(0, Math.min(value.length, Math.floor(Number(range.start) || 0))),
+    end: Math.max(0, Math.min(value.length, Math.floor(Number(range.end) || 0))),
+    color: /^#[0-9a-fA-F]{6}$/.test(range.color || '') ? range.color : '',
+  })).filter(range => range.end > range.start && range.color).sort((a, b) => a.start - b.start);
+  const boundaries = [...new Set([0, value.length, ...ranges.flatMap(range => [range.start, range.end])])].sort((a, b) => a - b);
+  return boundaries.slice(0, -1).map((start, index) => ({
+    text: value.slice(start, boundaries[index + 1]),
+    color: ranges.find(range => start >= range.start && start < range.end)?.color || baseColor,
+  })).filter(run => run.text);
+}
+
 function dedupeClickPoints(points) {
   const kept = [];
   for (const point of points) {
@@ -1172,6 +1185,7 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
   if (String(project.intro?.text || '').trim() || introHasSectionContent) {
     const introSpec = {
       text: String(project.intro?.text || '').slice(0, 80),
+      textRuns: introTitleColorRuns(String(project.intro?.text || '').slice(0, 80), project.intro?.textColorRanges, /^#[0-9a-fA-F]{6}$/.test(project.intro?.textColor || '') ? project.intro.textColor : '#5b4bb7'),
       size: Math.max(12, Math.min(160, Number(project.intro.textSize) || 72)) / dpr,
       italic: project.intro.textItalic !== false,
       bold: project.intro.textBold !== false,
