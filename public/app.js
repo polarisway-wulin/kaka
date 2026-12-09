@@ -6,7 +6,7 @@ const STORAGE_KEY = 'multikee-tutorial-studio-project-v1';
 const PROJECT_INDEX_KEY = 'multikee-tutorial-studio-project-index-v1';
 const ACTIVE_PROJECT_KEY = 'multikee-tutorial-studio-active-project-v1';
 const PROJECT_SNAPSHOT_PREFIX = 'multikee-tutorial-studio-project-v1:';
-const PROJECT_COVER_FRAME_VERSION = 7;
+const PROJECT_COVER_FRAME_VERSION = 8;
 const TYPOGRAPHY_KEY = 'multikee-tutorial-studio-typography-v1';
 const MASK_RADIUS_DEFAULT_KEY = 'multikee-tutorial-studio-mask-radius-default-v1';
 const CARD_WIDTH_DEFAULT_KEY = 'multikee-tutorial-studio-card-width-default-v1';
@@ -878,7 +878,7 @@ function projectCoverCrop(imageWidth, imageHeight, canvasWidth, canvasHeight) {
     return { x: (imageWidth - sourceWidth) / 2, y: 0, width: sourceWidth, height: imageHeight };
   }
   const sourceHeight = imageWidth / aspect;
-  return { x: 0, y: Math.min(imageHeight - sourceHeight, imageHeight * .08), width: imageWidth, height: sourceHeight };
+  return { x: 0, y: 0, width: imageWidth, height: sourceHeight };
 }
 
 function wrapProjectCoverText(context, value, maxWidth) {
