@@ -87,10 +87,11 @@ function nextIntroCardY() {
 function createIntroSection(type) {
   const y = nextIntroCardY();
   const styleDefaults = { pointsTextSize: state.intro.pointsTextSize, pointsColor: state.intro.pointsColor, pointsFontFamily: state.intro.pointsFontFamily };
+  const savedTypeStyle = ['scene', 'reminder'].includes(type) ? state.introTextStyleDefault[`${type}CardStyle`] : null;
   const section = {
     id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', showHeading: false, body: '', steps: [], flowStyleVersion: type === 'flow' ? 1 : undefined,
     layout: normalizeIntroCardLayout(null, { x: 10, y, width: 80, height: type === 'scene' ? 9 : 8 }),
-    style: normalizeIntroCardStyle(null, styleDefaults),
+    style: normalizeIntroCardStyle(savedTypeStyle || null, styleDefaults),
   };
   if (type === 'flow') {
     delete section.layout;
@@ -122,12 +123,14 @@ function normalizeIntroSections(raw, legacyText = '', startY = 47, defaults = DE
     const defaultHeight = type === 'scene' ? 9 : type === 'reminder' ? 8 : 10;
     const layout = normalizeIntroCardLayout(section.layout, { x: 10, y: cursor, width: 80, height: defaultHeight });
     cursor = Math.max(cursor, layout.y + layout.height + 1);
+    const typeDefaultStyle = defaults[`${type}CardStyle`];
+    const typeStyleFallback = typeDefaultStyle ? { pointsTextSize: typeDefaultStyle.fontSize, pointsColor: typeDefaultStyle.color, pointsFontFamily: typeDefaultStyle.fontFamily } : defaultStyle;
     return {
       id: String(section.id || uid()), type,
       heading: String(section.heading ?? (type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : type === 'legacy' ? '操作要点' : '')).slice(0, 24),
       showHeading: section.showHeading === true || (section.showHeading == null && type === 'legacy'),
       body: String(section.body || '').slice(0, 1600),
-      steps: [], layout, style: normalizeIntroCardStyle(section.style, defaultStyle),
+      steps: [], layout, style: normalizeIntroCardStyle(section.style || typeDefaultStyle, typeStyleFallback),
     };
   });
 }
@@ -139,10 +142,20 @@ function introSectionHasContent(section) {
 }
 
 function readIntroTextStyleDefault() {
-  const defaults = { textSize: readIntroTextSizeDefault(), textFontFamily: DEFAULT_INTRO_FONT, textItalic: true, textBold: true, textColor: '#5b4bb7', textX: 50, textY: 39, pointsTextSize: 28, pointsFontFamily: DEFAULT_INTRO_CONTENT_FONT, pointsFontVersion: INTRO_CONTENT_FONT_VERSION, pointsColor: '#555b6c', pointsX: 50, pointsY: 62 };
+  const defaultCardStyle = () => ({ fontSize: 28, fontFamily: DEFAULT_INTRO_CONTENT_FONT, color: '#555b6c' });
+  const defaults = { textSize: readIntroTextSizeDefault(), textFontFamily: DEFAULT_INTRO_FONT, textItalic: true, textBold: true, textColor: '#5b4bb7', textX: 50, textY: 39, pointsTextSize: 28, pointsFontFamily: DEFAULT_INTRO_CONTENT_FONT, pointsFontVersion: INTRO_CONTENT_FONT_VERSION, pointsColor: '#555b6c', pointsX: 50, pointsY: 62, sceneCardStyle: defaultCardStyle(), reminderCardStyle: defaultCardStyle() };
   try {
     const saved = JSON.parse(localStorage.getItem(INTRO_TEXT_STYLE_DEFAULT_KEY) || '{}');
     const storedContentFont = normalizeIntroFontFamily(saved.pointsFontFamily ?? defaults.pointsFontFamily);
+    const normalizeTypeStyle = type => {
+      const style = saved[`${type}CardStyle`] || {};
+      const fallback = defaultCardStyle();
+      return {
+        fontSize: clamp(style.fontSize ?? fallback.fontSize, 12, 80),
+        fontFamily: normalizeIntroFontFamily(style.fontFamily ?? fallback.fontFamily),
+        color: /^#[0-9a-fA-F]{6}$/.test(style.color || '') ? style.color : fallback.color,
+      };
+    };
     return {
       textSize: clamp(saved.textSize ?? defaults.textSize, 12, 160),
       textFontFamily: normalizeIntroFontFamily(saved.textFontFamily ?? defaults.textFontFamily),
@@ -159,6 +172,8 @@ function readIntroTextStyleDefault() {
       pointsColor: /^#[0-9a-fA-F]{6}$/.test(saved.pointsColor || '') ? saved.pointsColor : defaults.pointsColor,
       pointsX: clamp(saved.pointsX ?? defaults.pointsX, 10, 90),
       pointsY: clamp(saved.pointsY ?? defaults.pointsY, 42, 88),
+      sceneCardStyle: normalizeTypeStyle('scene'),
+      reminderCardStyle: normalizeTypeStyle('reminder'),
     };
   } catch { return defaults; }
 }
@@ -856,6 +871,7 @@ function drawProjectCoverModules(context, project, imageWidth, imageHeight) {
     }
     const kind = section.type === 'scene' ? 'scene' : section.type === 'legacy' ? 'legacy' : 'reminder';
     if (!String(section.body || '').trim()) continue;
+    const family = INTRO_FONT_CHOICES.some(([fontFamily]) => fontFamily === section.style?.fontFamily) ? section.style.fontFamily : normalizeIntroContentFont(project.intro?.pointsFontFamily, project.intro?.pointsFontVersion);
     drawCard(section.layout, section.style, kind, (x, y, width, height, size, color) => {
       const padding = size * .72, headingVisible = section.showHeading && String(section.heading || '').trim();
       if (headingVisible) drawProjectCoverText(context, section.heading, x + padding, y + padding + size * .46, width - padding * 2, size * .92, color, family, { bold: true });
@@ -2210,7 +2226,7 @@ function renderStillPreviewSections(sections = state.intro.sections) {
     }
     const kind = section.type === 'scene' ? 'scene' : section.type === 'legacy' ? 'legacy' : 'reminder';
     const heading = section.heading;
-    return `<section class="still-cover-card still-cover-section ${kind}" data-intro-layout-id="${esc(section.id)}" style="left:${section.layout.x}%;top:${section.layout.y}%;width:${section.layout.width}%;height:${section.layout.height}%;font-size:${section.style.fontSize * scale}px;color:${esc(section.style.color)}">${section.showHeading && heading.trim() ? `<h3 class="still-cover-section-heading">${esc(heading)}</h3>` : ''}<p class="still-cover-section-body">${esc(section.body)}</p><span class="still-cover-resize-handle" data-intro-resize="${esc(section.id)}" aria-label="调整卡片大小"></span></section>`;
+    return `<section class="still-cover-card still-cover-section ${kind}" data-intro-layout-id="${esc(section.id)}" style="left:${section.layout.x}%;top:${section.layout.y}%;width:${section.layout.width}%;height:${section.layout.height}%;font-size:${section.style.fontSize * scale}px;color:${esc(section.style.color)};font-family:${esc(section.style.fontFamily)}">${section.showHeading && heading.trim() ? `<h3 class="still-cover-section-heading">${esc(heading)}</h3>` : ''}<p class="still-cover-section-body">${esc(section.body)}</p><span class="still-cover-resize-handle" data-intro-resize="${esc(section.id)}" aria-label="调整卡片大小"></span></section>`;
   }).join('');
   el.stillPreviewSections.innerHTML = markup;
   el.stillPreviewSections.hidden = !visibleSections.length;
@@ -2383,7 +2399,8 @@ function renderIntroSectionEditor() {
       return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${labels.flow} ${sectionIndex + 1}<small>（封面不显示模块标题）</small></strong>${remove}</header>${renderIntroFlowStyleControls(section)}<div class="intro-flow-editor-list">${rows}</div><button class="tiny-text-button intro-flow-add-step" type="button" data-intro-flow-add="${esc(section.id)}" ${section.steps.length >= 8 ? 'disabled' : ''}>+ 添加流程步骤</button></section>`;
     }
     const heading = section.heading;
-    return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${esc(labels[section.type])}模块</strong>${remove}</header><div class="intro-section-heading-fields"><label class="check-control"><input type="checkbox" data-intro-section-show-heading="${esc(section.id)}" ${section.showHeading ? 'checked' : ''}><span>封面显示名称</span></label><input type="text" maxlength="24" data-intro-section-heading="${esc(section.id)}" value="${esc(heading)}" placeholder="模块名称"></div><textarea maxlength="1600" data-intro-section-body="${esc(section.id)}" placeholder="填写${esc(labels[section.type])}内容；留空则不显示">${esc(section.body)}</textarea>${renderIntroCardControls(section.id, section.layout, section.style)}</section>`;
+    const defaultStyleAction = ['scene', 'reminder'].includes(section.type) ? `<button class="tiny-text-button" type="button" data-intro-type-style-default="${esc(section.type)}" data-intro-section-style-id="${esc(section.id)}">设为此类默认样式</button>` : '';
+    return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${esc(labels[section.type])}模块</strong>${remove}</header><div class="intro-section-heading-fields"><label class="check-control"><input type="checkbox" data-intro-section-show-heading="${esc(section.id)}" ${section.showHeading ? 'checked' : ''}><span>封面显示名称</span></label><input type="text" maxlength="24" data-intro-section-heading="${esc(section.id)}" value="${esc(heading)}" placeholder="模块名称"></div><textarea maxlength="1600" data-intro-section-body="${esc(section.id)}" placeholder="填写${esc(labels[section.type])}内容；留空则不显示">${esc(section.body)}</textarea>${renderIntroCardControls(section.id, section.layout, section.style)}${defaultStyleAction}</section>`;
   }).join('');
   for (const button of $$('#intro-section-add-actions [data-add-intro-section]')) button.disabled = state.intro.sections.length >= 12;
 }
@@ -4836,7 +4853,7 @@ function loadProject(project, { showRestore = false } = {}) {
   for (const still of [state.intro, state.outro]) if (still.url) URL.revokeObjectURL(still.url);
   state.intro = {
     file: null, url: '', name: String(project.intro?.name || ''), defaultImageApplied: project.intro?.defaultImageApplied === true,
-    durationSec: clamp(project.intro?.durationSec ?? 5, .1, 60), text: String(project.intro?.text || '').slice(0, 80), pointsText: '', sections: normalizeIntroSections(project.intro?.sections, project.intro?.pointsText, Math.max(46, Number(project.intro?.textY ?? state.introTextStyleDefault.textY) + 8), { pointsTextSize: project.intro?.pointsTextSize ?? state.introTextStyleDefault.pointsTextSize, pointsColor: project.intro?.pointsColor || state.introTextStyleDefault.pointsColor, pointsFontFamily: normalizeIntroContentFont(project.intro?.pointsFontFamily ?? state.introTextStyleDefault.pointsFontFamily, project.intro?.pointsFontVersion) }),
+    durationSec: clamp(project.intro?.durationSec ?? 5, .1, 60), text: String(project.intro?.text || '').slice(0, 80), pointsText: '', sections: normalizeIntroSections(project.intro?.sections, project.intro?.pointsText, Math.max(46, Number(project.intro?.textY ?? state.introTextStyleDefault.textY) + 8), { ...state.introTextStyleDefault, pointsTextSize: project.intro?.pointsTextSize ?? state.introTextStyleDefault.pointsTextSize, pointsColor: project.intro?.pointsColor || state.introTextStyleDefault.pointsColor, pointsFontFamily: normalizeIntroContentFont(project.intro?.pointsFontFamily ?? state.introTextStyleDefault.pointsFontFamily, project.intro?.pointsFontVersion) }),
     textSize: clamp(project.intro?.textSize ?? state.introTextStyleDefault.textSize, 12, 160),
     textItalic: project.intro?.textItalic ?? state.introTextStyleDefault.textItalic,
     textBold: project.intro?.textBold ?? state.introTextStyleDefault.textBold,
@@ -5228,6 +5245,17 @@ function registerEvents() {
     refreshIntroContent();
   });
   $('#intro-section-list').addEventListener('click', event => {
+    const saveTypeStyle = event.target.closest('[data-intro-type-style-default]');
+    if (saveTypeStyle) {
+      const section = state.intro.sections.find(item => item.id === saveTypeStyle.dataset.introSectionStyleId && item.type === saveTypeStyle.dataset.introTypeStyleDefault);
+      if (!section) return;
+      const key = `${section.type}CardStyle`;
+      state.introTextStyleDefault = { ...state.introTextStyleDefault, [key]: { ...section.style } };
+      try { localStorage.setItem(INTRO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.introTextStyleDefault)); }
+      catch { toast('模块默认字体样式无法保存到本机。', 'error'); return; }
+      toast(`已将${section.type === 'scene' ? '功能场景' : '关键提醒'}样式设为此类默认值。`, 'success');
+      return;
+    }
     const saveFlowStyle = event.target.closest('[data-intro-flow-style-default]');
     if (saveFlowStyle) {
       const section = state.intro.sections.find(item => item.id === saveFlowStyle.dataset.introFlowStyleDefault && item.type === 'flow');
