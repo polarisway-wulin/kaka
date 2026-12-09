@@ -2877,7 +2877,7 @@ function addSpeedSegment() {
   let startSec = clamp(state.currentTime, 0, state.duration - .1);
   for (const segment of ordered) if (startSec >= segment.startSec && startSec < segment.endSec) startSec = segment.endSec;
   const next = ordered.find(segment => segment.startSec > startSec);
-  let endSec = Math.min(state.duration, next?.startSec ?? startSec + 5);
+  let endSec = Math.min(state.duration, next?.startSec ?? startSec + 2);
   if (endSec - startSec < .1) { startSec = 0; endSec = Math.min(state.duration, ordered[0]?.startSec ?? 5); }
   if (endSec - startSec < .1) return toast('没有可用的未重叠时间段。', 'warn');
   state.speedSegments.push({ id: uid(), startSec, endSec, rate: 1.5 });
