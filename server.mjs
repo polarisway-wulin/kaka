@@ -297,13 +297,13 @@ window.renderIntroText=async spec=>{
   for(const section of spec.sections||[]){
     if(section.type==='flow'){
       const steps=(section.steps||[]).filter(step=>String(step.title||'').trim()||String(step.detail||'').trim());
-      steps.forEach((step,index)=>{const layout=step.layout||{x:17,y:58+index*7.3,width:73,height:6.5},style=step.style||{fontSize:spec.contentSize,color:spec.contentColor};const row=document.createElement('div');row.className='still-cover-card still-cover-flow-step';Object.assign(row.style,{left:String(layout.x)+'%',top:String(layout.y)+'%',width:String(layout.width)+'%',height:String(layout.height)+'%',fontSize:String(style.fontSize)+'px',color:style.color});addText(row,'span','still-cover-flow-number',String(index+1).padStart(2,'0'));const copy=document.createElement('div');copy.className='still-cover-flow-copy';if(String(step.title||'').trim())addText(copy,'div','still-cover-flow-title',step.title);if(String(step.detail||'').trim())addText(copy,'div','still-cover-flow-detail',step.detail);row.append(copy);introSections.append(row);});
+      steps.forEach((step,index)=>{const layout=step.layout||{x:17,y:58+index*7.3,width:73,height:6.5},style=step.style||section.style||{fontSize:spec.contentSize,color:spec.contentColor,fontFamily:spec.contentFontFamily};const row=document.createElement('div');row.className='still-cover-card still-cover-flow-step';Object.assign(row.style,{left:String(layout.x)+'%',top:String(layout.y)+'%',width:String(layout.width)+'%',height:String(layout.height)+'%',fontSize:String(style.fontSize)+'px',color:style.color,fontFamily:style.fontFamily});addText(row,'span','still-cover-flow-number',String(index+1).padStart(2,'0'));const copy=document.createElement('div');copy.className='still-cover-flow-copy';if(String(step.title||'').trim())addText(copy,'div','still-cover-flow-title',step.title);if(String(step.detail||'').trim())addText(copy,'div','still-cover-flow-detail',step.detail);row.append(copy);introSections.append(row);});
       continue;
     }
     const kind=section.type==='scene'?'scene':section.type==='legacy'?'legacy':'reminder';
     if(!String(section.body||'').trim())continue;
     const layout=section.layout||{x:10,y:48,width:80,height:9},style=section.style||{fontSize:spec.contentSize,color:spec.contentColor};
-    const block=document.createElement('section');block.className='still-cover-card still-cover-section '+kind;Object.assign(block.style,{left:String(layout.x)+'%',top:String(layout.y)+'%',width:String(layout.width)+'%',height:String(layout.height)+'%',fontSize:String(style.fontSize)+'px',color:style.color});if(section.showHeading&&String(section.heading||'').trim())addText(block,'h3','still-cover-section-heading',section.heading);addText(block,'p','still-cover-section-body',section.body);introSections.append(block);
+    const block=document.createElement('section');block.className='still-cover-card still-cover-section '+kind;Object.assign(block.style,{left:String(layout.x)+'%',top:String(layout.y)+'%',width:String(layout.width)+'%',height:String(layout.height)+'%',fontSize:String(style.fontSize)+'px',color:style.color,fontFamily:style.fontFamily});if(section.showHeading&&String(section.heading||'').trim())addText(block,'h3','still-cover-section-heading',section.heading);addText(block,'p','still-cover-section-body',section.body);introSections.append(block);
   }
   introSections.hidden=!introSections.childElementCount;
   await paint();
@@ -1153,6 +1153,7 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
   const coverStyle = style => ({
     fontSize: clampCover(style?.fontSize, 12, 80, Number(project.intro?.pointsTextSize) || 28) / dpr,
     color: /^#[0-9a-fA-F]{6}$/.test(style?.color || '') ? style.color : (/^#[0-9a-fA-F]{6}$/.test(project.intro?.pointsColor || '') ? project.intro.pointsColor : '#555b6c'),
+    fontFamily: INTRO_FONT_FAMILIES.has(style?.fontFamily) ? style.fontFamily : 'Songti SC, SimSun, serif',
   });
   const introSections = Array.isArray(project.intro?.sections)
     ? project.intro.sections.slice(0, 12).filter(section => section && typeof section === 'object').map(section => ({
@@ -1161,7 +1162,7 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
       layout: coverLayout(section.layout, { x: 10, y: 48, width: 80, height: 9 }), style: coverStyle(section.style),
       steps: Array.isArray(section.steps) ? section.steps.slice(0, 8).filter(step => step && typeof step === 'object').map((step, index) => ({
         title: String(step.title || '').slice(0, 80), detail: String(step.detail || '').slice(0, 240),
-        layout: coverLayout(step.layout, { x: 17, y: 58 + index * 7.3, width: 73, height: 6.5 }), style: coverStyle(step.style),
+        layout: coverLayout(step.layout, { x: 17, y: 58 + index * 7.3, width: 73, height: 6.5 }), style: coverStyle(section.type === 'flow' ? section.style || step.style : step.style),
       })) : [],
     }))
     : String(project.intro?.pointsText || '').trim() ? [{ type: 'legacy', heading: '操作要点', showHeading: true, body: String(project.intro.pointsText).slice(0, 300), layout: { x: 10, y: 48, width: 80, height: 12 }, style: coverStyle(null), steps: [] }] : [];

@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=101">
+    <link rel="stylesheet" href="./app.css?v=102">
   </head>
   <body>
     <template id="access-gate-template">
@@ -564,22 +564,7 @@
               <button class="secondary-button" type="button" data-add-intro-section="reminder">+ 关键提醒</button>
             </div>
             <div id="intro-section-list" class="intro-section-list"></div>
-            <div class="intro-content-style-heading"><strong>内容文字样式</strong><span>应用到场景、流程和提醒</span></div>
-            <div class="still-points-style-row">
-              <label class="still-duration-field">字号（px）<input id="intro-points-size" type="number" min="14" max="80" step="1" value="28"></label>
-              <button id="intro-points-size-default" class="tiny-text-button" type="button" title="将当前封面内容字号保存为默认值">设为默认值</button>
-              <label class="still-font-field">字体<select id="intro-points-font">
-                <option value="PingFang SC, Microsoft YaHei, sans-serif">苹方</option>
-                <option value="Songti SC, SimSun, serif">宋体</option>
-                <option value="Heiti SC, SimHei, sans-serif">黑体</option>
-                <option value="Microsoft YaHei, sans-serif">微软雅黑</option>
-                <option value="KaiTi, STKaiti, serif">楷体</option>
-                <option value="FangSong, STFangsong, serif">仿宋</option>
-                <option value="Arial, sans-serif">Arial</option>
-              </select></label>
-              <label class="still-color-field">内容颜色<input id="intro-points-color" type="color" value="#555b6c"></label>
-            </div>
-            <p class="still-settings-note">在画面预览中拖动标题或卡片可移动；卡片右下角可调整宽高，也可展开卡片设置精确输入位置、大小、字号和颜色。</p>
+            <p class="still-settings-note">在画面预览中拖动标题或卡片可移动；卡片右下角可调整宽高。流程模块可统一设置该模块全部步骤的文字样式。</p>
           </div>
         </section>
         <section class="still-settings-section">
@@ -611,6 +596,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=178"></script>
+    <script type="module" src="./app.js?v=179"></script>
   </body>
 </html>
