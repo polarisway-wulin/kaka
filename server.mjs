@@ -1362,7 +1362,7 @@ async function executeRenderJob(job) {
     if (!speedTimeline.length) throw new Error('没有可导出的视频片段。');
     const mapTime = sourceTime => mapSourceTime(sourceTime, speedTimeline);
     const mainOutputDuration = mapTime(fullDuration);
-    const introDuration = job.files.introImage ? Math.max(.1, Math.min(60, Number(project.intro?.durationSec) || 5)) : 0;
+    const introDuration = job.files.introImage ? Math.max(.1, Math.min(60, Number(project.intro?.durationSec) || 3.3)) : 0;
     const outroDuration = job.files.outroImage ? Math.max(.1, Math.min(60, Number(project.outro?.durationSec) || 3)) : 0;
     const hasStillSegments = introDuration > 0 || outroDuration > 0;
     const outputDuration = introDuration + mainOutputDuration + outroDuration;

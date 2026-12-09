@@ -44,6 +44,7 @@ const INTRO_FONT_CHOICES = [
 const DEFAULT_INTRO_FONT = INTRO_FONT_CHOICES[0][0];
 const DEFAULT_INTRO_CONTENT_FONT = INTRO_FONT_CHOICES[1][0];
 const INTRO_CONTENT_FONT_VERSION = 1;
+const DEFAULT_INTRO_DURATION_SEC = 3.3;
 
 function readIntroTextSizeDefault() {
   try { return clamp(localStorage.getItem(INTRO_TEXT_SIZE_DEFAULT_KEY) ?? 72, 12, 160); }
@@ -215,7 +216,7 @@ const state = {
   title: '未命名教程', titleManuallyEdited: false, videoFile: null, videoUrl: '', videoName: '', duration: 0, trimStartSec: 0, trimEndSec: 0, trimRanges: [], selectedTrimRangeId: '', width: 0, height: 0,
   videoClips: [], clipReorderId: '', videoRestoreRevision: 0, trimUndoStack: [], clipTimelineThumbnails: [], clipThumbnailRevision: 0, clipTimelineDrag: null,
   introTextStyleDefault: { ...DEFAULT_INTRO_TEXT_STYLE }, introCardDrag: null, introTitleDrag: null,
-  intro: { file: null, url: '', name: '', durationSec: 5, text: '', pointsText: '', sections: [], ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
+  intro: { file: null, url: '', name: '', durationSec: DEFAULT_INTRO_DURATION_SEC, text: '', pointsText: '', sections: [], ...DEFAULT_INTRO_TEXT_STYLE, defaultImageApplied: false }, outro: { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false },
   stillImageDefaults: readStillImageApplyDefaults(), defaultStillImages: { intro: null, outro: null }, stillImagesExplicitlyApplied: false, previewTime: 0, previewMode: 'main', outputPlaying: false, stillTimer: null, stillPlaybackRevision: 0,
   manualGuide: '', transcript: '', visualSteps: [], visualStepsSource: '', reviewNotes: [], frames: [], steps: [], activeStepId: '', currentTime: 0, videoClickPoints: [], videoTextNotes: [], selectedVideoTextId: '', videoTextDrag: null,
   videoTextStyleDefault: { fontFamily: 'PingFang SC', fontSize: 40, bold: true, italic: false, color: '#ffffff', backgroundColor: '#252936', backgroundOpacity: 82 },
@@ -4413,7 +4414,7 @@ function resetProject({ silent = false } = {}) {
   document.documentElement.classList.remove('restoring-video');
   clearStillTimer();
   for (const still of [state.intro, state.outro]) if (still.url) URL.revokeObjectURL(still.url);
-  state.intro = { file: null, url: '', name: '', durationSec: 5, text: '', pointsText: '', sections: [], ...state.introTextStyleDefault, defaultImageApplied: false };
+  state.intro = { file: null, url: '', name: '', durationSec: DEFAULT_INTRO_DURATION_SEC, text: '', pointsText: '', sections: [], ...state.introTextStyleDefault, defaultImageApplied: false };
   state.outro = { file: null, url: '', name: '', durationSec: 3, defaultImageApplied: false };
   state.stillImagesExplicitlyApplied = false;
   state.previewTime = 0; state.previewMode = 'main'; state.outputPlaying = false;
@@ -4853,7 +4854,7 @@ function loadProject(project, { showRestore = false } = {}) {
   for (const still of [state.intro, state.outro]) if (still.url) URL.revokeObjectURL(still.url);
   state.intro = {
     file: null, url: '', name: String(project.intro?.name || ''), defaultImageApplied: project.intro?.defaultImageApplied === true,
-    durationSec: clamp(project.intro?.durationSec ?? 5, .1, 60), text: String(project.intro?.text || '').slice(0, 80), pointsText: '', sections: normalizeIntroSections(project.intro?.sections, project.intro?.pointsText, Math.max(46, Number(project.intro?.textY ?? state.introTextStyleDefault.textY) + 8), { ...state.introTextStyleDefault, pointsTextSize: project.intro?.pointsTextSize ?? state.introTextStyleDefault.pointsTextSize, pointsColor: project.intro?.pointsColor || state.introTextStyleDefault.pointsColor, pointsFontFamily: normalizeIntroContentFont(project.intro?.pointsFontFamily ?? state.introTextStyleDefault.pointsFontFamily, project.intro?.pointsFontVersion) }),
+    durationSec: clamp(project.intro?.durationSec ?? DEFAULT_INTRO_DURATION_SEC, .1, 60), text: String(project.intro?.text || '').slice(0, 80), pointsText: '', sections: normalizeIntroSections(project.intro?.sections, project.intro?.pointsText, Math.max(46, Number(project.intro?.textY ?? state.introTextStyleDefault.textY) + 8), { ...state.introTextStyleDefault, pointsTextSize: project.intro?.pointsTextSize ?? state.introTextStyleDefault.pointsTextSize, pointsColor: project.intro?.pointsColor || state.introTextStyleDefault.pointsColor, pointsFontFamily: normalizeIntroContentFont(project.intro?.pointsFontFamily ?? state.introTextStyleDefault.pointsFontFamily, project.intro?.pointsFontVersion) }),
     textSize: clamp(project.intro?.textSize ?? state.introTextStyleDefault.textSize, 12, 160),
     textItalic: project.intro?.textItalic ?? state.introTextStyleDefault.textItalic,
     textBold: project.intro?.textBold ?? state.introTextStyleDefault.textBold,
