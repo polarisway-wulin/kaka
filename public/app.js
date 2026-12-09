@@ -852,8 +852,14 @@ function drawProjectCoverModules(context, project, imageWidth, imageHeight) {
     const width = Number(layout.width) / 100 * imageWidth, height = Number(layout.height) / 100 * imageHeight;
     if (width <= 0 || height <= 0) return;
     context.save(); context.beginPath(); context.roundRect(x, y, width, height, Math.min(width, height) * .06);
-    context.fillStyle = kind === 'scene' ? 'rgba(247,246,255,.94)' : kind === 'reminder' || kind === 'legacy' ? 'rgba(238,243,249,.96)' : 'rgba(255,255,255,.96)';
-    context.fill(); context.strokeStyle = 'rgba(222,226,236,.96)'; context.lineWidth = Math.max(1, imageWidth / 1088); context.stroke();
+    if (kind === 'flow') {
+      const gradient = context.createLinearGradient(x, y, x + width, y + height);
+      gradient.addColorStop(0, 'rgba(249,252,255,.98)'); gradient.addColorStop(.52, 'rgba(237,245,255,.96)'); gradient.addColorStop(1, 'rgba(255,255,255,.98)');
+      context.shadowColor = 'rgba(82,119,177,.13)'; context.shadowBlur = 18 * imageWidth / 1088; context.shadowOffsetY = 7 * imageWidth / 1088;
+      context.fillStyle = gradient;
+    } else context.fillStyle = kind === 'scene' ? 'rgba(247,246,255,.94)' : kind === 'reminder' || kind === 'legacy' ? 'rgba(238,243,249,.96)' : 'rgba(255,255,255,.96)';
+    context.fill(); context.shadowColor = 'transparent'; context.shadowBlur = 0; context.shadowOffsetY = 0;
+    context.strokeStyle = kind === 'flow' ? 'rgba(212,225,243,.98)' : 'rgba(222,226,236,.96)'; context.lineWidth = Math.max(1, imageWidth / 1088); context.stroke();
     drawContent(x, y, width, height, Number(style.fontSize) || 28, style.color || '#555b6c'); context.restore();
   };
   const family = normalizeIntroContentFont(project.intro?.pointsFontFamily, project.intro?.pointsFontVersion);
@@ -862,8 +868,12 @@ function drawProjectCoverModules(context, project, imageWidth, imageHeight) {
       const steps = (Array.isArray(section.steps) ? section.steps : []).filter(step => String(step.title || '').trim() || String(step.detail || '').trim());
       steps.forEach((step, index) => drawCard(step.layout, section.style || step.style, 'flow', (x, y, width, height, size, color) => {
         const circleRadius = size * 1.1, circleX = x - size * .1, circleY = y + height / 2;
-        context.beginPath(); context.arc(circleX, circleY, circleRadius, 0, Math.PI * 2); context.fillStyle = '#fff'; context.fill(); context.strokeStyle = '#6859db'; context.lineWidth = Math.max(2, size * .12); context.stroke();
-        drawProjectCoverText(context, String(index + 1).padStart(2, '0'), circleX, circleY, circleRadius * 1.7, size * .68, '#5d50c7', family, { bold: true, align: 'center' });
+        context.save(); context.beginPath(); context.arc(circleX, circleY, circleRadius, 0, Math.PI * 2);
+        const badgeGradient = context.createLinearGradient(circleX - circleRadius, circleY - circleRadius, circleX + circleRadius, circleY + circleRadius);
+        badgeGradient.addColorStop(0, '#2f6be9'); badgeGradient.addColorStop(.5, '#5362e8'); badgeGradient.addColorStop(1, '#9958dc');
+        context.fillStyle = badgeGradient; context.shadowColor = 'rgba(72,83,193,.3)'; context.shadowBlur = 9 * imageWidth / 1088; context.shadowOffsetY = 3 * imageWidth / 1088; context.fill();
+        context.shadowColor = 'transparent'; context.shadowBlur = 0; context.shadowOffsetY = 0; context.strokeStyle = '#575be0'; context.lineWidth = Math.max(2, size * .12); context.stroke(); context.restore();
+        drawProjectCoverText(context, String(index + 1).padStart(2, '0'), circleX, circleY, circleRadius * 1.7, size * .68, '#ffffff', family, { bold: true, align: 'center' });
         const textX = x + size * .76, maxWidth = Math.max(1, width - size * 1.05);
         if (String(step.title || '').trim()) drawProjectCoverText(context, step.title, textX, y + height * .36, maxWidth, size * .86, color, family, { bold: true });
         if (String(step.detail || '').trim()) drawProjectCoverText(context, step.detail, textX, y + height * .70, maxWidth, size * .72, color, family);
