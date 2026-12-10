@@ -551,7 +551,7 @@ function readProjectIndex() {
     return Array.isArray(value) ? value.filter(item => item?.id).map(item => ({
       id: String(item.id), title: String(item.title || '未命名教程'), updatedAt: Number(item.updatedAt) || 0,
       videoName: String(item.videoName || ''), duration: Number(item.duration) || 0, size: Number(item.size) || 0,
-      cover: Number(item.coverFrameVersion) === PROJECT_COVER_FRAME_VERSION && typeof item.cover === 'string' ? item.cover : '',
+      cover: typeof item.cover === 'string' ? item.cover : '',
       coverClipId: String(item.coverClipId || ''), coverFrameVersion: Number(item.coverFrameVersion) || 0,
     })) : [];
   } catch { return []; }
@@ -1071,7 +1071,8 @@ async function hydrateProjectCard(card, project, revision) {
       durationBadge.textContent = timeText(duration);
     } else durationBadge?.remove();
     const firstClip = clips[0];
-    if ((saved.intro?.name || firstClip?.id) && !project.cover) {
+    const coverNeedsRefresh = project.coverFrameVersion !== PROJECT_COVER_FRAME_VERSION || project.coverClipId !== String(firstClip?.id || '');
+    if ((saved.intro?.name || firstClip?.id) && (!project.cover || coverNeedsRefresh)) {
       try {
         let cover = '';
         if (saved.intro?.name) {
@@ -1098,7 +1099,7 @@ async function hydrateProjectCard(card, project, revision) {
         card.querySelector('.project-cover-placeholder').hidden = true;
         saveProjectCover(project.id, firstClip?.id || '', cover);
       } catch {
-        if (revision === projectLibraryRenderRevision && card.isConnected) setProjectCoverStatus(card, '封面读取失败，请打开项目检查素材');
+        if (!project.cover && revision === projectLibraryRenderRevision && card.isConnected) setProjectCoverStatus(card, '封面读取失败，请打开项目检查素材');
       }
     } else if (!project.cover && !clips.length) setProjectCoverStatus(card, '项目中没有视频素材');
   }
