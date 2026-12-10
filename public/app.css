@@ -232,7 +232,8 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .still-cover-section.reminder, .still-cover-section.legacy { background: rgba(238,243,249,.96); }
 .still-cover-section-heading { margin: 0 0 .18em; color: inherit; font-size: .92em; font-weight: 700; }
 .still-cover-section-body { margin: 0; color: inherit; font-size: .84em; white-space: pre-wrap; overflow-wrap: anywhere; }
-.still-cover-flow-step { z-index: 1; display: flex; align-items: center; overflow: visible; padding: .36em .56em .36em .76em; border: 1px solid #dbe5f2; background: linear-gradient(112deg, rgba(249,252,255,.98) 0%, rgba(237,245,255,.96) 52%, rgba(255,255,255,.98) 100%); box-shadow: 0 7px 18px rgba(82,119,177,.13), inset 0 1px 0 rgba(255,255,255,.95); }
+.still-cover-flow-step { z-index: 1; display: flex; align-items: center; overflow: visible; padding: .36em .56em .36em calc(1em + var(--flow-text-gap, 12px)); border: 1px solid #dbe5f2; background: linear-gradient(112deg, rgba(249,252,255,.98) 0%, rgba(237,245,255,.96) 52%, rgba(255,255,255,.98) 100%); box-shadow: 0 7px 18px rgba(82,119,177,.13), inset 0 1px 0 rgba(255,255,255,.95); }
+.still-cover-flow-step.is-text-centered .still-cover-flow-copy { position: absolute; top: 50%; right: .56em; left: calc(1em + var(--flow-text-gap, 12px)); transform: translateY(-50%); text-align: center; }
 .still-cover-flow-number { position: absolute; left: -1.2em; top: 50%; z-index: 2; display: grid; place-items: center; width: 2.2em; height: 2.2em; box-sizing: border-box; transform: translateY(-50%); border: 0; border-radius: 50%; background: linear-gradient(140deg, #5989ed 4%, #7581ed 50%, #ad79e3 100%); box-shadow: 0 3px 9px rgba(72,83,193,.22); color: #fff; font-size: .68em; font-weight: 700; }
 .still-cover-flow-copy { min-width: 0; overflow: hidden; }
 .still-cover-flow-title { color: inherit; font-size: .86em; font-weight: 700; overflow-wrap: anywhere; }
@@ -718,6 +719,11 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .intro-flow-common-style-heading strong { font-size: 10px; }
 .intro-flow-common-style-heading small { color: var(--muted); font-size: 9px; }
 .intro-flow-common-style-fields { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); align-items: end; gap: 6px; }
+.intro-flow-layout-fields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+.intro-flow-layout-fields label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 9px; }
+.intro-flow-layout-fields input, .intro-flow-layout-fields select { width: 100%; min-width: 0; height: 30px; box-sizing: border-box; padding: 4px 6px; font-size: 10px; }
+.intro-flow-step-gap { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 9px; }
+.intro-flow-step-gap input { width: 82px; min-width: 0; box-sizing: border-box; padding: 5px; font-size: 9px; }
 .intro-flow-common-style-fields label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 9px; }
 .intro-flow-common-style-fields input, .intro-flow-common-style-fields select { width: 100%; min-width: 0; height: 30px; box-sizing: border-box; padding: 4px 6px; font-size: 10px; }
 .intro-flow-common-style-fields input[type="color"] { padding: 3px; }

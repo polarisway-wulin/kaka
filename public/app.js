@@ -6,7 +6,7 @@ const STORAGE_KEY = 'multikee-tutorial-studio-project-v1';
 const PROJECT_INDEX_KEY = 'multikee-tutorial-studio-project-index-v1';
 const ACTIVE_PROJECT_KEY = 'multikee-tutorial-studio-active-project-v1';
 const PROJECT_SNAPSHOT_PREFIX = 'multikee-tutorial-studio-project-v1:';
-const PROJECT_COVER_FRAME_VERSION = 10;
+const PROJECT_COVER_FRAME_VERSION = 11;
 const TYPOGRAPHY_KEY = 'multikee-tutorial-studio-typography-v1';
 const MASK_RADIUS_DEFAULT_KEY = 'multikee-tutorial-studio-mask-radius-default-v1';
 const CARD_WIDTH_DEFAULT_KEY = 'multikee-tutorial-studio-card-width-default-v1';
@@ -152,7 +152,7 @@ function createIntroSection(type) {
   const styleDefaults = { pointsTextSize: state.intro.pointsTextSize, pointsColor: state.intro.pointsColor, pointsFontFamily: state.intro.pointsFontFamily };
   const savedTypeStyle = ['scene', 'reminder'].includes(type) ? state.introTextStyleDefault[`${type}CardStyle`] : null;
   const section = {
-    id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', showHeading: false, showBackground: true, body: '', steps: [], flowStyleVersion: type === 'flow' ? 1 : undefined,
+    id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', showHeading: false, showBackground: true, body: '', steps: [], textGap: 12, textAlign: 'left', flowStyleVersion: type === 'flow' ? 1 : undefined,
     layout: normalizeIntroCardLayout(null, { x: 10, y, width: 80, height: type === 'scene' ? 9 : 8 }),
     style: normalizeIntroCardStyle(savedTypeStyle || null, styleDefaults),
   };
@@ -175,13 +175,13 @@ function normalizeIntroSections(raw, legacyText = '', startY = 47, defaults = DE
     if (type === 'flow') {
       const steps = (Array.isArray(section.steps) ? section.steps : []).slice(0, 8).filter(step => step && typeof step === 'object').map(step => {
         const fallback = { x: 17, y: cursor, width: 73, height: 6.5 };
-        const normalized = { id: String(step.id || uid()), title: String(step.title || '').slice(0, 80), detail: String(step.detail || '').slice(0, 240), layout: normalizeIntroCardLayout(step.layout, fallback), style: normalizeIntroCardStyle(step.style, defaultStyle) };
+        const normalized = { id: String(step.id || uid()), title: String(step.title || '').slice(0, 80), detail: String(step.detail || '').slice(0, 240), textGap: step.textGap == null ? null : clamp(step.textGap, 0, 200), layout: normalizeIntroCardLayout(step.layout, fallback), style: normalizeIntroCardStyle(step.style, defaultStyle) };
         cursor = Math.max(cursor, normalized.layout.y + normalized.layout.height + .8);
         return normalized;
       });
       const oldStepStyle = section.steps?.find(step => step && typeof step === 'object')?.style;
       const style = normalizeIntroCardStyle(section.flowStyleVersion === 1 ? section.style : oldStepStyle || section.style, defaultStyle);
-      return { id: String(section.id || uid()), type, heading: '', body: '', steps, style, showBackground: section.showBackground !== false, flowStyleVersion: 1 };
+      return { id: String(section.id || uid()), type, heading: '', body: '', steps, style, showBackground: section.showBackground !== false, textGap: clamp(section.textGap ?? 12, 0, 200), textAlign: section.textAlign === 'center' ? 'center' : 'left', flowStyleVersion: 1 };
     }
     const defaultHeight = type === 'scene' ? 9 : type === 'reminder' ? 8 : 10;
     const layout = normalizeIntroCardLayout(section.layout, { x: 10, y: cursor, width: 80, height: defaultHeight });
@@ -976,9 +976,11 @@ function drawProjectCoverModules(context, project, imageWidth, imageHeight) {
         badgeGradient.addColorStop(0, '#5989ed'); badgeGradient.addColorStop(.5, '#7581ed'); badgeGradient.addColorStop(1, '#ad79e3');
         context.fillStyle = badgeGradient; context.shadowColor = 'rgba(72,83,193,.22)'; context.shadowBlur = 9 * imageWidth / 1088; context.shadowOffsetY = 3 * imageWidth / 1088; context.fill(); context.restore();
         drawProjectCoverText(context, String(index + 1).padStart(2, '0'), circleX, circleY, circleRadius * 1.7, size * .68, '#ffffff', family, { bold: true, align: 'center' });
-        const textX = x + size * .76, maxWidth = Math.max(1, width - size * 1.05);
-        if (String(step.title || '').trim()) drawProjectCoverText(context, step.title, textX, y + height * .36, maxWidth, size * .86, color, family, { bold: true });
-        if (String(step.detail || '').trim()) drawProjectCoverText(context, step.detail, textX, y + height * .70, maxWidth, size * .72, color, family);
+        const textLeft = x + size + clamp(step.textGap ?? section.textGap ?? 12, 0, 200), textRight = x + width - size * .56;
+        const centered = section.textAlign === 'center', textX = centered ? (textLeft + textRight) / 2 : textLeft;
+        const maxWidth = Math.max(1, textRight - textLeft), align = centered ? 'center' : 'left';
+        if (String(step.title || '').trim()) drawProjectCoverText(context, step.title, textX, y + height * .36, maxWidth, size * .86, color, family, { bold: true, align });
+        if (String(step.detail || '').trim()) drawProjectCoverText(context, step.detail, textX, y + height * .70, maxWidth, size * .72, color, family, { align });
       }, section.showBackground !== false));
       continue;
     }
@@ -2356,7 +2358,7 @@ function renderStillPreviewSections(sections = state.intro.sections) {
   const markup = visibleSections.map(section => {
     if (section.type === 'flow') {
       const steps = section.steps.filter(step => step.title.trim() || step.detail.trim());
-      return steps.map((step, index) => `<div class="still-cover-card still-cover-flow-step${section.showBackground === false ? ' is-plain' : ''}" data-intro-layout-id="${esc(step.id)}" style="left:${step.layout.x}%;top:${step.layout.y}%;width:${step.layout.width}%;height:${step.layout.height}%;font-size:${section.style.fontSize * scale}px;color:${esc(section.style.color)};font-family:${esc(section.style.fontFamily)}"><span class="still-cover-flow-number">${String(index + 1).padStart(2, '0')}</span><div class="still-cover-flow-copy">${step.title.trim() ? `<div class="still-cover-flow-title">${esc(step.title)}</div>` : ''}${step.detail.trim() ? `<div class="still-cover-flow-detail">${esc(step.detail)}</div>` : ''}</div><span class="still-cover-resize-handle" data-intro-resize="${esc(step.id)}" aria-label="调整卡片大小"></span></div>`).join('');
+      return steps.map((step, index) => `<div class="still-cover-card still-cover-flow-step${section.showBackground === false ? ' is-plain' : ''}${section.textAlign === 'center' ? ' is-text-centered' : ''}" data-intro-layout-id="${esc(step.id)}" style="--flow-text-gap:${(step.textGap ?? section.textGap) * scale}px;left:${step.layout.x}%;top:${step.layout.y}%;width:${step.layout.width}%;height:${step.layout.height}%;font-size:${section.style.fontSize * scale}px;color:${esc(section.style.color)};font-family:${esc(section.style.fontFamily)}"><span class="still-cover-flow-number">${String(index + 1).padStart(2, '0')}</span><div class="still-cover-flow-copy">${step.title.trim() ? `<div class="still-cover-flow-title">${esc(step.title)}</div>` : ''}${step.detail.trim() ? `<div class="still-cover-flow-detail">${esc(step.detail)}</div>` : ''}</div><span class="still-cover-resize-handle" data-intro-resize="${esc(step.id)}" aria-label="调整卡片大小"></span></div>`).join('');
     }
     const kind = section.type === 'scene' ? 'scene' : section.type === 'legacy' ? 'legacy' : 'reminder';
     const heading = section.heading;
@@ -2368,10 +2370,10 @@ function renderStillPreviewSections(sections = state.intro.sections) {
 
 function findIntroCardLayout(id) {
   for (const section of state.intro.sections) {
-    if (section.id === id && section.layout) return { layout: section.layout, style: section.style };
+    if (section.id === id && section.layout) return { layout: section.layout, style: section.style, section };
     if (section.type === 'flow') {
       const step = section.steps.find(item => item.id === id);
-      if (step) return { layout: step.layout, style: section.style };
+      if (step) return { layout: step.layout, style: section.style, section, step };
     }
   }
   return null;
@@ -2383,6 +2385,8 @@ function updateIntroCardPreview(id) {
   const { layout, style } = model, scale = state.width ? videoContentRect().width / state.width : 1;
   card.style.left = `${layout.x}%`; card.style.top = `${layout.y}%`; card.style.width = `${layout.width}%`; card.style.height = `${layout.height}%`;
   card.style.fontSize = `${style.fontSize * scale}px`; card.style.color = style.color; card.style.fontFamily = style.fontFamily;
+  if (model.step) card.style.setProperty('--flow-text-gap', `${(model.step.textGap ?? model.section.textGap) * scale}px`);
+  if (model.section?.type === 'flow') card.classList.toggle('is-text-centered', model.section.textAlign === 'center');
 }
 
 function renderStillPreview(mode, position = state.previewTime) {
@@ -2530,7 +2534,7 @@ function renderIntroSectionEditor() {
   container.innerHTML = state.intro.sections.map((section, sectionIndex) => {
     const remove = `<button class="intro-section-remove" type="button" data-intro-section-remove="${esc(section.id)}">删除模块</button>`;
     if (section.type === 'flow') {
-      const rows = section.steps.map((step, index) => `<div class="intro-flow-editor-step"><span class="intro-flow-editor-number">${String(index + 1).padStart(2, '0')}</span><div class="intro-flow-editor-fields"><input type="text" maxlength="80" data-intro-flow-field="title" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" value="${esc(step.title)}" placeholder="步骤标题（可留空）"><textarea maxlength="240" data-intro-flow-field="detail" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" placeholder="步骤说明（可留空）">${esc(step.detail)}</textarea>${renderIntroCardControls(step.id, step.layout, step.style, { includeTypography: false })}</div><button class="intro-flow-step-remove" type="button" data-intro-flow-remove="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" aria-label="删除此步骤">×</button></div>`).join('');
+      const rows = section.steps.map((step, index) => `<div class="intro-flow-editor-step"><span class="intro-flow-editor-number">${String(index + 1).padStart(2, '0')}</span><div class="intro-flow-editor-fields"><input type="text" maxlength="80" data-intro-flow-field="title" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" value="${esc(step.title)}" placeholder="步骤标题（可留空）"><textarea maxlength="240" data-intro-flow-field="detail" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" placeholder="步骤说明（可留空）">${esc(step.detail)}</textarea><label class="intro-flow-step-gap">本步骤文字间距（px）<input type="number" min="0" max="200" step="1" value="${step.textGap ?? ''}" placeholder="跟随统一值" data-intro-flow-step-gap="${esc(step.id)}"></label>${renderIntroCardControls(step.id, step.layout, step.style, { includeTypography: false })}</div><button class="intro-flow-step-remove" type="button" data-intro-flow-remove="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" aria-label="删除此步骤">×</button></div>`).join('');
       return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${labels.flow} ${sectionIndex + 1}<small>（封面不显示模块标题）</small></strong><label class="check-control"><input type="checkbox" data-intro-section-show-background="${esc(section.id)}" ${section.showBackground ? 'checked' : ''}><span>显示背景底框</span></label>${remove}</header>${renderIntroFlowStyleControls(section)}<div class="intro-flow-editor-list">${rows}</div><button class="tiny-text-button intro-flow-add-step" type="button" data-intro-flow-add="${esc(section.id)}" ${section.steps.length >= 8 ? 'disabled' : ''}>+ 添加流程步骤</button></section>`;
     }
     const heading = section.heading;
@@ -2552,7 +2556,7 @@ function renderIntroCardControls(id, layout, style, { includeTypography = true }
 
 function renderIntroFlowStyleControls(section) {
   const style = section.style;
-  return `<div class="intro-flow-common-style"><div class="intro-flow-common-style-heading"><strong>流程步骤统一文字样式</strong><small>应用到本模块的所有步骤卡</small></div><div class="intro-flow-common-style-fields"><label>字号（px）<input type="number" min="12" max="80" step="1" value="${Number(style.fontSize).toFixed(0)}" data-intro-flow-style="fontSize" data-intro-section-id="${esc(section.id)}"></label><label>字体<select data-intro-flow-style="fontFamily" data-intro-section-id="${esc(section.id)}">${INTRO_FONT_CHOICES.map(([family, name]) => `<option value="${esc(family)}" ${style.fontFamily === family ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></label><label>内容颜色<input type="color" value="${esc(style.color)}" data-intro-flow-style="color" data-intro-section-id="${esc(section.id)}"></label><button class="tiny-text-button" type="button" data-intro-flow-style-default="${esc(section.id)}">设为默认</button></div></div>`;
+  return `<div class="intro-flow-common-style"><div class="intro-flow-common-style-heading"><strong>流程步骤统一文字样式</strong><small>应用到本模块的所有步骤卡</small></div><div class="intro-flow-common-style-fields"><label>字号（px）<input type="number" min="12" max="80" step="1" value="${Number(style.fontSize).toFixed(0)}" data-intro-flow-style="fontSize" data-intro-section-id="${esc(section.id)}"></label><label>字体<select data-intro-flow-style="fontFamily" data-intro-section-id="${esc(section.id)}">${INTRO_FONT_CHOICES.map(([family, name]) => `<option value="${esc(family)}" ${style.fontFamily === family ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></label><label>内容颜色<input type="color" value="${esc(style.color)}" data-intro-flow-style="color" data-intro-section-id="${esc(section.id)}"></label><button class="tiny-text-button" type="button" data-intro-flow-style-default="${esc(section.id)}">设为默认</button></div><div class="intro-flow-layout-fields"><label>统一文字间距（px）<input type="number" min="0" max="200" step="1" value="${section.textGap}" data-intro-flow-layout="textGap" data-intro-section-id="${esc(section.id)}"></label><label>文字对齐<select data-intro-flow-layout="textAlign" data-intro-section-id="${esc(section.id)}"><option value="left" ${section.textAlign === 'left' ? 'selected' : ''}>左对齐</option><option value="center" ${section.textAlign === 'center' ? 'selected' : ''}>居中</option></select></label></div><small>每个步骤可留空并跟随统一间距，或单独设置。</small></div>`;
 }
 
 function updateIntroFlowStyleControl(input) {
@@ -2563,6 +2567,17 @@ function updateIntroFlowStyleControl(input) {
   else if (field === 'fontFamily') section.style.fontFamily = normalizeIntroFontFamily(input.value);
   else if (field === 'color' && /^#[0-9a-fA-F]{6}$/.test(input.value)) section.style.color = input.value;
   for (const step of section.steps) updateIntroCardPreview(step.id);
+  scheduleSave();
+}
+
+function updateIntroFlowLayoutControl(input) {
+  const section = state.intro.sections.find(item => item.id === input.dataset.introSectionId && item.type === 'flow');
+  const field = input.dataset.introFlowLayout;
+  if (!section || !field || (field === 'textGap' && input.value === '')) return;
+  if (field === 'textGap') section.textGap = clamp(input.value, 0, 200);
+  else if (field === 'textAlign') section.textAlign = input.value === 'center' ? 'center' : 'left';
+  for (const step of section.steps) updateIntroCardPreview(step.id);
+  markProjectCoverStale();
   scheduleSave();
 }
 
@@ -5348,6 +5363,15 @@ function registerEvents() {
   });
   $('#intro-section-list').addEventListener('input', event => {
     if (event.target.dataset.introFlowStyle) { updateIntroFlowStyleControl(event.target); return; }
+    if (event.target.dataset.introFlowLayout) { updateIntroFlowLayoutControl(event.target); return; }
+    const stepGapId = event.target.dataset.introFlowStepGap;
+    if (stepGapId) {
+      const section = state.intro.sections.find(item => item.type === 'flow' && item.steps.some(step => step.id === stepGapId));
+      const step = section?.steps.find(item => item.id === stepGapId);
+      if (!step) return;
+      step.textGap = event.target.value === '' ? null : clamp(event.target.value, 0, 200);
+      updateIntroCardPreview(stepGapId); markProjectCoverStale(); scheduleSave(); return;
+    }
     const cardId = event.target.dataset.introCardId;
     const cardField = event.target.dataset.introCardField;
     if (cardId && cardField) {
@@ -5385,6 +5409,7 @@ function registerEvents() {
     refreshIntroContent();
   });
   $('#intro-section-list').addEventListener('change', event => {
+    if (event.target.dataset.introFlowLayout === 'textAlign') updateIntroFlowLayoutControl(event.target);
     if (event.target.dataset.introFlowStyle === 'fontFamily') updateIntroFlowStyleControl(event.target);
   });
   $('#intro-section-list').addEventListener('change', event => {
