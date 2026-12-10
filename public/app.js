@@ -150,15 +150,21 @@ function nextIntroCardY() {
 function createIntroSection(type) {
   const y = nextIntroCardY();
   const styleDefaults = { pointsTextSize: state.intro.pointsTextSize, pointsColor: state.intro.pointsColor, pointsFontFamily: state.intro.pointsFontFamily };
+  const cardTemplate = state.introTextStyleDefault[`${type}CardTemplate`] || null;
   const savedTypeStyle = ['scene', 'reminder'].includes(type) ? state.introTextStyleDefault[`${type}CardStyle`] : null;
   const section = {
-    id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', showHeading: false, showBackground: true, showDivider: type === 'reminder', body: '', steps: [], textGap: 12, textAlign: 'left', flowStyleVersion: type === 'flow' ? 1 : undefined,
-    layout: normalizeIntroCardLayout(null, { x: 10, y, width: 80, height: type === 'scene' ? 9 : 8 }),
-    style: normalizeIntroCardStyle(savedTypeStyle || null, styleDefaults),
+    id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', showHeading: false, showBackground: true, showDivider: type === 'reminder', body: '', steps: [], textGap: type === 'flow' ? cardTemplate?.textGap ?? 12 : 12, textAlign: type === 'flow' ? cardTemplate?.textAlign || 'left' : 'left', flowStyleVersion: type === 'flow' ? 1 : undefined,
+    layout: normalizeIntroCardLayout(cardTemplate?.layout, { x: 10, y, width: 80, height: type === 'scene' ? 9 : 8 }),
+    style: normalizeIntroCardStyle(cardTemplate?.style || savedTypeStyle || null, styleDefaults),
   };
   if (type === 'flow') {
     delete section.layout;
-    section.steps.push({ id: uid(), title: '', detail: '', layout: normalizeIntroCardLayout(null, { x: 17, y, width: 73, height: 6.5 }), style: normalizeIntroCardStyle(null, styleDefaults) });
+    const templateLayouts = cardTemplate?.stepLayouts?.length ? cardTemplate.stepLayouts : [null];
+    section.steps = templateLayouts.map((layout, index) => ({
+      id: uid(), title: '', detail: '', textGap: cardTemplate?.stepTextGaps?.[index] ?? null,
+      layout: normalizeIntroCardLayout(layout, { x: 17, y: y + index * 7.3, width: 73, height: 6.5 }),
+      style: normalizeIntroCardStyle(cardTemplate?.style || null, styleDefaults),
+    }));
   }
   return section;
 }
@@ -208,7 +214,7 @@ function introSectionHasContent(section) {
 
 function readIntroTextStyleDefault() {
   const defaultCardStyle = () => ({ fontSize: 28, fontFamily: DEFAULT_INTRO_CONTENT_FONT, color: '#555b6c' });
-  const defaults = { textSize: readIntroTextSizeDefault(), textFontFamily: DEFAULT_INTRO_FONT, textItalic: true, textBold: true, textColor: '#5b4bb7', textX: 50, textY: 39, pointsTextSize: 28, pointsFontFamily: DEFAULT_INTRO_CONTENT_FONT, pointsFontVersion: INTRO_CONTENT_FONT_VERSION, pointsColor: '#555b6c', pointsX: 50, pointsY: 62, sceneCardStyle: defaultCardStyle(), reminderCardStyle: defaultCardStyle() };
+  const defaults = { textSize: readIntroTextSizeDefault(), textFontFamily: DEFAULT_INTRO_FONT, textItalic: true, textBold: true, textColor: '#5b4bb7', textX: 50, textY: 39, pointsTextSize: 28, pointsFontFamily: DEFAULT_INTRO_CONTENT_FONT, pointsFontVersion: INTRO_CONTENT_FONT_VERSION, pointsColor: '#555b6c', pointsX: 50, pointsY: 62, sceneCardStyle: defaultCardStyle(), reminderCardStyle: defaultCardStyle(), sceneCardTemplate: null, reminderCardTemplate: null, flowCardTemplate: null };
   try {
     const saved = JSON.parse(localStorage.getItem(INTRO_TEXT_STYLE_DEFAULT_KEY) || '{}');
     const storedContentFont = normalizeIntroFontFamily(saved.pointsFontFamily ?? defaults.pointsFontFamily);
@@ -219,6 +225,26 @@ function readIntroTextStyleDefault() {
         fontSize: clamp(style.fontSize ?? fallback.fontSize, 12, 80),
         fontFamily: normalizeIntroFontFamily(style.fontFamily ?? fallback.fontFamily),
         color: /^#[0-9a-fA-F]{6}$/.test(style.color || '') ? style.color : fallback.color,
+      };
+    };
+    const normalizeTemplateLayout = (layout, fallback) => layout && typeof layout === 'object' ? normalizeIntroCardLayout(layout, fallback) : null;
+    const normalizeTypeTemplate = type => {
+      const template = saved[`${type}CardTemplate`];
+      if (!template || typeof template !== 'object') return null;
+      const baseStyle = normalizeTypeStyle(type);
+      const rawStyle = template.style || {};
+      const style = {
+        fontSize: clamp(rawStyle.fontSize ?? baseStyle.fontSize, 12, 80),
+        fontFamily: normalizeIntroFontFamily(rawStyle.fontFamily ?? baseStyle.fontFamily),
+        color: /^#[0-9a-fA-F]{6}$/.test(rawStyle.color || '') ? rawStyle.color : baseStyle.color,
+      };
+      if (type !== 'flow') return { layout: normalizeTemplateLayout(template.layout, { x: 10, y: 50, width: 80, height: type === 'scene' ? 9 : 8 }), style };
+      return {
+        style,
+        textGap: clamp(template.textGap ?? 12, 0, 200),
+        textAlign: template.textAlign === 'center' ? 'center' : 'left',
+        stepLayouts: Array.isArray(template.stepLayouts) ? template.stepLayouts.slice(0, 8).map((layout, index) => normalizeTemplateLayout(layout, { x: 17, y: 58 + index * 7.3, width: 73, height: 6.5 })) : [],
+        stepTextGaps: Array.isArray(template.stepTextGaps) ? template.stepTextGaps.slice(0, 8).map(gap => gap == null ? null : clamp(gap, 0, 200)) : [],
       };
     };
     return {
@@ -239,6 +265,9 @@ function readIntroTextStyleDefault() {
       pointsY: clamp(saved.pointsY ?? defaults.pointsY, 42, 88),
       sceneCardStyle: normalizeTypeStyle('scene'),
       reminderCardStyle: normalizeTypeStyle('reminder'),
+      sceneCardTemplate: normalizeTypeTemplate('scene'),
+      reminderCardTemplate: normalizeTypeTemplate('reminder'),
+      flowCardTemplate: normalizeTypeTemplate('flow'),
     };
   } catch { return defaults; }
 }
@@ -5446,24 +5475,28 @@ function registerEvents() {
       const section = state.intro.sections.find(item => item.id === saveTypeStyle.dataset.introSectionStyleId && item.type === saveTypeStyle.dataset.introTypeStyleDefault);
       if (!section) return;
       const key = `${section.type}CardStyle`;
-      state.introTextStyleDefault = { ...state.introTextStyleDefault, [key]: { ...section.style } };
+      state.introTextStyleDefault = { ...state.introTextStyleDefault, [key]: { ...section.style }, [`${section.type}CardTemplate`]: { layout: { ...section.layout }, style: { ...section.style } } };
       try { localStorage.setItem(INTRO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.introTextStyleDefault)); }
-      catch { toast('模块默认字体样式无法保存到本机。', 'error'); return; }
-      toast(`已将${section.type === 'scene' ? '功能场景' : '关键提醒'}样式设为此类默认值。`, 'success');
+      catch { toast('模块默认样式无法保存到本机。', 'error'); return; }
+      toast(`已将${section.type === 'scene' ? '功能场景' : '关键提醒'}的位置、尺寸和文字样式设为新模块默认值。`, 'success');
       return;
     }
     const saveFlowStyle = event.target.closest('[data-intro-flow-style-default]');
     if (saveFlowStyle) {
       const section = state.intro.sections.find(item => item.id === saveFlowStyle.dataset.introFlowStyleDefault && item.type === 'flow');
       if (!section) return;
-      state.intro.pointsTextSize = section.style.fontSize;
-      state.intro.pointsFontFamily = section.style.fontFamily;
-      state.intro.pointsColor = section.style.color;
-      state.introTextStyleDefault = { ...state.introTextStyleDefault, pointsTextSize: section.style.fontSize, pointsFontFamily: section.style.fontFamily, pointsFontVersion: INTRO_CONTENT_FONT_VERSION, pointsColor: section.style.color };
+      state.introTextStyleDefault = {
+        ...state.introTextStyleDefault,
+        flowCardTemplate: {
+          style: { ...section.style }, textGap: section.textGap, textAlign: section.textAlign,
+          stepLayouts: section.steps.map(step => ({ ...step.layout })),
+          stepTextGaps: section.steps.map(step => step.textGap ?? null),
+        },
+      };
       try { localStorage.setItem(INTRO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.introTextStyleDefault)); }
-      catch { toast('流程文字默认样式无法保存到本机。', 'error'); return; }
-      toast('已将这组流程文字样式设为默认值。', 'success');
-      scheduleSave(); return;
+      catch { toast('流程步骤默认模板无法保存到本机。', 'error'); return; }
+      toast('已将流程步骤的位置、尺寸和文字样式设为新模块默认值。', 'success');
+      return;
     }
     const removeSection = event.target.closest('[data-intro-section-remove]');
     if (removeSection) {
@@ -5473,11 +5506,16 @@ function registerEvents() {
     const addStep = event.target.closest('[data-intro-flow-add]');
     if (addStep) {
       const section = state.intro.sections.find(item => item.id === addStep.dataset.introFlowAdd);
-      if (section && section.steps.length < 8) section.steps.push({
-        id: uid(), title: '', detail: '',
-        layout: normalizeIntroCardLayout(null, { x: 17, y: nextIntroCardY(), width: 73, height: 6.5 }),
-        style: normalizeIntroCardStyle(null, { pointsTextSize: state.intro.pointsTextSize, pointsColor: state.intro.pointsColor }),
-      });
+      if (section && section.steps.length < 8) {
+        const index = section.steps.length;
+        const template = state.introTextStyleDefault.flowCardTemplate;
+        const fallbackY = nextIntroCardY();
+        section.steps.push({
+          id: uid(), title: '', detail: '', textGap: template?.stepTextGaps?.[index] ?? null,
+          layout: normalizeIntroCardLayout(template?.stepLayouts?.[index], { x: 17, y: fallbackY, width: 73, height: 6.5 }),
+          style: normalizeIntroCardStyle(section.style, { pointsTextSize: state.intro.pointsTextSize, pointsColor: state.intro.pointsColor, pointsFontFamily: state.intro.pointsFontFamily }),
+        });
+      }
       renderIntroSectionEditor(); refreshIntroContent(); return;
     }
     const removeStep = event.target.closest('[data-intro-flow-remove]');
