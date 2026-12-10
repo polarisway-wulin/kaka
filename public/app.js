@@ -1004,7 +1004,7 @@ function renderProjectOutputCover(source, project, includeIntro) {
 
 async function captureProjectStillCover(file, project) {
   const url = URL.createObjectURL(file), image = new Image();
-  try { image.src = url; await image.decode(); return renderProjectOutputCover(image, project, true); }
+  try { image.src = url; await withTimeout(image.decode(), 8000, '读取片头封面图片超时。'); return renderProjectOutputCover(image, project, true); }
   finally { image.removeAttribute('src'); URL.revokeObjectURL(url); }
 }
 
@@ -1044,9 +1044,15 @@ async function captureProjectVideoCover(file, sourceTime = 0) {
 }
 
 async function hydrateProjectCard(card, project, revision) {
-  const saved = await getProjectSnapshot(project.id);
+  let saved;
+  try { saved = await withTimeout(getProjectSnapshot(project.id), 8000, '读取项目保存数据超时。'); }
+  catch { saved = null; }
   if (revision !== projectLibraryRenderRevision || !card.isConnected) return;
-  if (saved) {
+  if (!saved) {
+    setProjectCoverStatus(card, project.videoName ? '项目数据暂不可读取' : '尚未导入视频');
+    return;
+  }
+  {
     card.querySelector('[data-project-title]').textContent = `${saved.title || project.title || '未命名教程'}${project.id === state.projectId ? ' · 当前' : ''}`;
     const clips = Array.isArray(saved.videoClips) ? saved.videoClips : [];
     const size = clips.reduce((sum, clip) => sum + (Number(clip.size) || 0), 0) || project.size;
@@ -1070,27 +1076,41 @@ async function hydrateProjectCard(card, project, revision) {
       try {
         let cover = '';
         if (saved.intro?.name) {
-          let introFile = (await readProjectAsset(project.id, 'still', 'intro').catch(() => null))?.file || null;
+          let introFile = project.id === state.projectId ? state.intro.file : null;
+          introFile ||= (await withTimeout(readProjectAsset(project.id, 'still', 'intro'), 7000, '读取片头素材超时。').catch(() => null))?.file || null;
           if (!introFile && saved.intro.defaultImageApplied) {
-            introFile = (await readDefaultStillImages().catch(() => null))?.intro?.file || null;
+            introFile = (await withTimeout(readDefaultStillImages(), 7000, '读取固定片头超时。').catch(() => null))?.intro?.file || null;
           }
-          if (introFile) cover = await captureProjectStillCover(introFile, saved);
+          if (!introFile) throw new Error('片头图片缓存不可用。');
+          cover = await captureProjectStillCover(introFile, saved);
+          if (!cover) throw new Error('无法解码片头封面图片。');
         }
         if (revision !== projectLibraryRenderRevision || !card.isConnected) return;
-        if (!cover && firstClip?.id) {
-          const [cached] = await readCachedVideoClips([firstClip]);
-          if (!cached?.file) return;
+        if (!saved.intro?.name && firstClip?.id) {
+          const [cached] = await withTimeout(readCachedVideoClips([firstClip]), 7000, '读取本机视频缓存超时。');
+          if (!cached?.file) throw new Error('视频缓存已失效。');
           const firstSourceTime = Number(saved.trimRanges?.[0]?.startSec ?? saved.trimStartSec ?? 0) || 0;
           cover = await captureProjectVideoCover(cached.file, firstSourceTime);
         }
-        if (!cover || revision !== projectLibraryRenderRevision || !card.isConnected) return;
+        if (!cover) throw new Error('无法生成项目封面。');
+        if (revision !== projectLibraryRenderRevision || !card.isConnected) return;
         card.querySelector('[data-project-cover]').src = cover;
         card.querySelector('[data-project-cover]').hidden = false;
         card.querySelector('.project-cover-placeholder').hidden = true;
         saveProjectCover(project.id, firstClip?.id || '', cover);
-      } catch { /* If the local video cache is unavailable, keep the card placeholder visible. */ }
-    }
+      } catch {
+        if (revision === projectLibraryRenderRevision && card.isConnected) setProjectCoverStatus(card, '封面读取失败，请打开项目检查素材');
+      }
+    } else if (!project.cover && !clips.length) setProjectCoverStatus(card, '项目中没有视频素材');
   }
+}
+
+function setProjectCoverStatus(card, message) {
+  const placeholder = card.querySelector('.project-cover-placeholder');
+  if (!placeholder) return;
+  placeholder.hidden = false;
+  const status = placeholder.querySelector('[data-project-cover-status]');
+  if (status) status.textContent = message;
 }
 
 function renderProjectLibrary() {
@@ -1101,7 +1121,7 @@ function renderProjectLibrary() {
     <article class="project-library-card" data-library-project="${esc(project.id)}">
       <div class="project-cover-wrap">
         <img data-project-cover alt="" ${project.cover ? `src="${esc(project.cover)}"` : 'hidden'}>
-        <div class="project-cover-placeholder" ${project.cover ? 'hidden' : ''}><span class="project-cover-play" aria-hidden="true">▶</span><small>${project.videoName ? '正在读取封面' : '尚未导入视频'}</small></div>
+        <div class="project-cover-placeholder" ${project.cover ? 'hidden' : ''}><span class="project-cover-play" aria-hidden="true">▶</span><small data-project-cover-status>${project.videoName ? '正在读取封面' : '尚未导入视频'}</small></div>
         ${project.duration ? `<span class="project-cover-duration" data-project-duration>${timeText(project.duration)}</span>` : ''}
       </div>
       <div class="project-library-copy"><strong data-project-title>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><small data-project-meta>${project.size && project.duration ? `${(project.size / 1048576).toFixed(1)} MB  ·  ${timeText(project.duration)}` : project.videoName ? '正在读取视频信息' : '尚未导入视频'}</small><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
