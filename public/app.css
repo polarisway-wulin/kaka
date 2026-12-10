@@ -682,9 +682,11 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .still-italic-field input { width: 15px; height: 15px; accent-color: var(--accent); }
 .still-color-field { display: grid; gap: 4px; color: var(--muted); font-size: 10px; }
 .still-color-field input { width: 54px; height: 34px; box-sizing: border-box; padding: 3px; }
-.still-title-color-row { display: flex; align-items: end; gap: 10px; }
-.intro-title-range-style { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
-.intro-title-range-style .field-hint { align-self: center; }
+.intro-title-color-controls { display: grid; grid-template-columns: minmax(0,1.7fr) minmax(0,1fr); grid-template-areas: "selected title" "style style"; align-items: end; gap: 12px; }
+.still-title-color-row { grid-area: title; display: flex; align-items: end; gap: 10px; }
+.still-text-style-row { grid-area: style; }
+.intro-title-range-style { grid-area: selected; display: grid; grid-template-columns: auto auto minmax(0,1fr); align-items: end; gap: 8px; min-width: 0; }
+.intro-title-range-style .field-hint { align-self: center; min-width: 0; }
 .still-text-position-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .still-position-control { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 7px; }
 .still-position-control label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; color: var(--muted); font-size: 10px; }

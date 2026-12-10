@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=108">
+    <link rel="stylesheet" href="./app.css?v=109">
   </head>
   <body>
     <template id="access-gate-template">
@@ -533,6 +533,7 @@
             <button id="intro-image-clear" class="danger-text-button" type="button">移除</button>
           </div>
           <label class="still-text-field">标题文字<textarea id="intro-text" rows="2" maxlength="80" placeholder="输入片头标题"></textarea></label>
+          <div class="intro-title-color-controls">
           <div class="intro-title-range-style"><label class="still-color-field">选中文字颜色<input id="intro-text-range-color" type="color" value="#2867d9"></label><button id="intro-text-range-apply" class="tiny-text-button" type="button">应用到选中文字</button><span id="intro-text-range-hint" class="field-hint">在标题文字中选中一段，再应用颜色。</span></div>
           <div class="still-text-style-row">
             <label class="still-duration-field">字号（px）<input id="intro-text-size" type="number" min="12" max="160" step="1" value="72"></label>
@@ -552,6 +553,7 @@
           <div class="still-title-color-row">
             <label class="still-color-field">标题颜色<input id="intro-text-color" type="color" value="#5b4bb7"></label>
             <button id="intro-text-color-save-default" class="tiny-text-button" type="button" title="将当前标题颜色保存为新项目默认颜色">设为默认色</button>
+          </div>
           </div>
           <div class="still-text-position-row">
             <div class="still-position-control"><label>水平位置 <span id="intro-text-x-label">50%</span><input id="intro-text-x" type="range" min="10" max="90" step="1" value="50"></label><button id="intro-text-x-default" class="tiny-text-button" type="button">设为默认值</button></div>
