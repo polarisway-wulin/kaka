@@ -226,6 +226,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .still-cover-sections { position: absolute; z-index: 7; inset: 0; box-sizing: border-box; overflow: hidden; pointer-events: none; font-size: 14px; line-height: 1.35; }
 .still-cover-card { position: absolute; box-sizing: border-box; overflow: hidden; border: 1px solid rgba(222,226,236,.96); border-radius: .5em; padding: .42em .58em; background: rgba(255,255,255,.96); color: #555b6c; cursor: grab; pointer-events: auto; touch-action: none; user-select: none; }
 .still-cover-card.is-being-dragged { cursor: grabbing; outline: 1px solid rgba(101,87,220,.42); }
+.still-cover-card.is-plain { border-color: transparent !important; background: transparent !important; box-shadow: none !important; }
 .still-cover-section { padding: .55em .72em; }
 .still-cover-section.scene { background: rgba(247,246,255,.94); }
 .still-cover-section.reminder, .still-cover-section.legacy { background: rgba(238,243,249,.96); }

@@ -6,7 +6,7 @@ const STORAGE_KEY = 'multikee-tutorial-studio-project-v1';
 const PROJECT_INDEX_KEY = 'multikee-tutorial-studio-project-index-v1';
 const ACTIVE_PROJECT_KEY = 'multikee-tutorial-studio-active-project-v1';
 const PROJECT_SNAPSHOT_PREFIX = 'multikee-tutorial-studio-project-v1:';
-const PROJECT_COVER_FRAME_VERSION = 9;
+const PROJECT_COVER_FRAME_VERSION = 10;
 const TYPOGRAPHY_KEY = 'multikee-tutorial-studio-typography-v1';
 const MASK_RADIUS_DEFAULT_KEY = 'multikee-tutorial-studio-mask-radius-default-v1';
 const CARD_WIDTH_DEFAULT_KEY = 'multikee-tutorial-studio-card-width-default-v1';
@@ -152,7 +152,7 @@ function createIntroSection(type) {
   const styleDefaults = { pointsTextSize: state.intro.pointsTextSize, pointsColor: state.intro.pointsColor, pointsFontFamily: state.intro.pointsFontFamily };
   const savedTypeStyle = ['scene', 'reminder'].includes(type) ? state.introTextStyleDefault[`${type}CardStyle`] : null;
   const section = {
-    id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', showHeading: false, body: '', steps: [], flowStyleVersion: type === 'flow' ? 1 : undefined,
+    id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', showHeading: false, showBackground: true, body: '', steps: [], flowStyleVersion: type === 'flow' ? 1 : undefined,
     layout: normalizeIntroCardLayout(null, { x: 10, y, width: 80, height: type === 'scene' ? 9 : 8 }),
     style: normalizeIntroCardStyle(savedTypeStyle || null, styleDefaults),
   };
@@ -181,7 +181,7 @@ function normalizeIntroSections(raw, legacyText = '', startY = 47, defaults = DE
       });
       const oldStepStyle = section.steps?.find(step => step && typeof step === 'object')?.style;
       const style = normalizeIntroCardStyle(section.flowStyleVersion === 1 ? section.style : oldStepStyle || section.style, defaultStyle);
-      return { id: String(section.id || uid()), type, heading: '', body: '', steps, style, flowStyleVersion: 1 };
+      return { id: String(section.id || uid()), type, heading: '', body: '', steps, style, showBackground: section.showBackground !== false, flowStyleVersion: 1 };
     }
     const defaultHeight = type === 'scene' ? 9 : type === 'reminder' ? 8 : 10;
     const layout = normalizeIntroCardLayout(section.layout, { x: 10, y: cursor, width: 80, height: defaultHeight });
@@ -192,6 +192,7 @@ function normalizeIntroSections(raw, legacyText = '', startY = 47, defaults = DE
       id: String(section.id || uid()), type,
       heading: String(section.heading ?? (type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : type === 'legacy' ? '操作要点' : '')).slice(0, 24),
       showHeading: section.showHeading === true || (section.showHeading == null && type === 'legacy'),
+      showBackground: section.showBackground !== false,
       body: String(section.body || '').slice(0, 1600),
       steps: [], layout, style: normalizeIntroCardStyle(section.style || typeDefaultStyle, typeStyleFallback),
     };
@@ -632,9 +633,9 @@ function updateProjectIndexEntry(projectId, project = snapshot()) {
     id: projectId, title: String(project.title || '未命名教程'), updatedAt: Date.now(),
     videoName: String(project.videoName || ''), duration: projectOutputDuration(project),
     size: (project.videoClips || []).reduce((sum, clip) => sum + (Number(clip.size) || 0), 0),
-    cover: previous?.coverFrameVersion === PROJECT_COVER_FRAME_VERSION && previous?.coverClipId === firstClipId ? previous.cover : '',
+    cover: previous?.coverClipId === firstClipId ? previous.cover : '',
     coverClipId: firstClipId,
-    coverFrameVersion: previous?.coverFrameVersion === PROJECT_COVER_FRAME_VERSION && previous?.coverClipId === firstClipId ? PROJECT_COVER_FRAME_VERSION : 0,
+    coverFrameVersion: previous?.coverClipId === firstClipId ? Number(previous.coverFrameVersion) || 0 : 0,
   };
   if (index >= 0) projects[index] = entry;
   else projects.push(entry);
@@ -655,6 +656,14 @@ function saveProjectCover(projectId, clipId, cover) {
   if (!project || project.coverClipId !== clipId) return;
   project.cover = cover;
   project.coverFrameVersion = PROJECT_COVER_FRAME_VERSION;
+  writeProjectIndex(projects);
+}
+
+function markProjectCoverStale(projectId = state.projectId) {
+  const projects = readProjectIndex();
+  const project = projects.find(item => item.id === projectId);
+  if (!project) return;
+  project.coverFrameVersion = 0;
   writeProjectIndex(projects);
 }
 
@@ -936,20 +945,24 @@ function drawProjectCoverRichTitle(context, text, ranges, x, y, maxWidth, fontSi
 
 function drawProjectCoverModules(context, project, imageWidth, imageHeight) {
   const sections = Array.isArray(project.intro?.sections) ? project.intro.sections : [];
-  const drawCard = (layout, style, kind, drawContent) => {
+  const drawCard = (layout, style, kind, drawContent, showBackground = true) => {
     if (!layout || !style) return;
     const x = Number(layout.x) / 100 * imageWidth, y = Number(layout.y) / 100 * imageHeight;
     const width = Number(layout.width) / 100 * imageWidth, height = Number(layout.height) / 100 * imageHeight;
     if (width <= 0 || height <= 0) return;
     context.save(); context.beginPath(); context.roundRect(x, y, width, height, Math.min(width, height) * .06);
-    if (kind === 'flow') {
+    if (!showBackground) {
+      // Keep text placement and module geometry while omitting the card treatment.
+    } else if (kind === 'flow') {
       const gradient = context.createLinearGradient(x, y, x + width, y + height);
       gradient.addColorStop(0, 'rgba(249,252,255,.98)'); gradient.addColorStop(.52, 'rgba(237,245,255,.96)'); gradient.addColorStop(1, 'rgba(255,255,255,.98)');
       context.shadowColor = 'rgba(82,119,177,.13)'; context.shadowBlur = 18 * imageWidth / 1088; context.shadowOffsetY = 7 * imageWidth / 1088;
       context.fillStyle = gradient;
     } else context.fillStyle = kind === 'scene' ? 'rgba(247,246,255,.94)' : kind === 'reminder' || kind === 'legacy' ? 'rgba(238,243,249,.96)' : 'rgba(255,255,255,.96)';
-    context.fill(); context.shadowColor = 'transparent'; context.shadowBlur = 0; context.shadowOffsetY = 0;
-    context.strokeStyle = kind === 'flow' ? 'rgba(212,225,243,.98)' : 'rgba(222,226,236,.96)'; context.lineWidth = Math.max(1, imageWidth / 1088); context.stroke();
+    if (showBackground) {
+      context.fill(); context.shadowColor = 'transparent'; context.shadowBlur = 0; context.shadowOffsetY = 0;
+      context.strokeStyle = kind === 'flow' ? 'rgba(212,225,243,.98)' : 'rgba(222,226,236,.96)'; context.lineWidth = Math.max(1, imageWidth / 1088); context.stroke();
+    }
     drawContent(x, y, width, height, Number(style.fontSize) || 28, style.color || '#555b6c'); context.restore();
   };
   const family = normalizeIntroContentFont(project.intro?.pointsFontFamily, project.intro?.pointsFontVersion);
@@ -966,7 +979,7 @@ function drawProjectCoverModules(context, project, imageWidth, imageHeight) {
         const textX = x + size * .76, maxWidth = Math.max(1, width - size * 1.05);
         if (String(step.title || '').trim()) drawProjectCoverText(context, step.title, textX, y + height * .36, maxWidth, size * .86, color, family, { bold: true });
         if (String(step.detail || '').trim()) drawProjectCoverText(context, step.detail, textX, y + height * .70, maxWidth, size * .72, color, family);
-      }));
+      }, section.showBackground !== false));
       continue;
     }
     const kind = section.type === 'scene' ? 'scene' : section.type === 'legacy' ? 'legacy' : 'reminder';
@@ -977,7 +990,7 @@ function drawProjectCoverModules(context, project, imageWidth, imageHeight) {
       if (headingVisible) drawProjectCoverText(context, section.heading, x + padding, y + padding + size * .46, width - padding * 2, size * .92, color, family, { bold: true });
       const bodyCenter = y + (headingVisible ? padding + size * 1.55 : height / 2);
       drawProjectCoverText(context, section.body, x + padding, bodyCenter, width - padding * 2, size * .84, color, family);
-    });
+    }, section.showBackground !== false);
   }
 }
 
@@ -2343,11 +2356,11 @@ function renderStillPreviewSections(sections = state.intro.sections) {
   const markup = visibleSections.map(section => {
     if (section.type === 'flow') {
       const steps = section.steps.filter(step => step.title.trim() || step.detail.trim());
-      return steps.map((step, index) => `<div class="still-cover-card still-cover-flow-step" data-intro-layout-id="${esc(step.id)}" style="left:${step.layout.x}%;top:${step.layout.y}%;width:${step.layout.width}%;height:${step.layout.height}%;font-size:${section.style.fontSize * scale}px;color:${esc(section.style.color)};font-family:${esc(section.style.fontFamily)}"><span class="still-cover-flow-number">${String(index + 1).padStart(2, '0')}</span><div class="still-cover-flow-copy">${step.title.trim() ? `<div class="still-cover-flow-title">${esc(step.title)}</div>` : ''}${step.detail.trim() ? `<div class="still-cover-flow-detail">${esc(step.detail)}</div>` : ''}</div><span class="still-cover-resize-handle" data-intro-resize="${esc(step.id)}" aria-label="调整卡片大小"></span></div>`).join('');
+      return steps.map((step, index) => `<div class="still-cover-card still-cover-flow-step${section.showBackground === false ? ' is-plain' : ''}" data-intro-layout-id="${esc(step.id)}" style="left:${step.layout.x}%;top:${step.layout.y}%;width:${step.layout.width}%;height:${step.layout.height}%;font-size:${section.style.fontSize * scale}px;color:${esc(section.style.color)};font-family:${esc(section.style.fontFamily)}"><span class="still-cover-flow-number">${String(index + 1).padStart(2, '0')}</span><div class="still-cover-flow-copy">${step.title.trim() ? `<div class="still-cover-flow-title">${esc(step.title)}</div>` : ''}${step.detail.trim() ? `<div class="still-cover-flow-detail">${esc(step.detail)}</div>` : ''}</div><span class="still-cover-resize-handle" data-intro-resize="${esc(step.id)}" aria-label="调整卡片大小"></span></div>`).join('');
     }
     const kind = section.type === 'scene' ? 'scene' : section.type === 'legacy' ? 'legacy' : 'reminder';
     const heading = section.heading;
-    return `<section class="still-cover-card still-cover-section ${kind}" data-intro-layout-id="${esc(section.id)}" style="left:${section.layout.x}%;top:${section.layout.y}%;width:${section.layout.width}%;height:${section.layout.height}%;font-size:${section.style.fontSize * scale}px;color:${esc(section.style.color)};font-family:${esc(section.style.fontFamily)}">${section.showHeading && heading.trim() ? `<h3 class="still-cover-section-heading">${esc(heading)}</h3>` : ''}<p class="still-cover-section-body">${esc(section.body)}</p><span class="still-cover-resize-handle" data-intro-resize="${esc(section.id)}" aria-label="调整卡片大小"></span></section>`;
+    return `<section class="still-cover-card still-cover-section ${kind}${section.showBackground === false ? ' is-plain' : ''}" data-intro-layout-id="${esc(section.id)}" style="left:${section.layout.x}%;top:${section.layout.y}%;width:${section.layout.width}%;height:${section.layout.height}%;font-size:${section.style.fontSize * scale}px;color:${esc(section.style.color)};font-family:${esc(section.style.fontFamily)}">${section.showHeading && heading.trim() ? `<h3 class="still-cover-section-heading">${esc(heading)}</h3>` : ''}<p class="still-cover-section-body">${esc(section.body)}</p><span class="still-cover-resize-handle" data-intro-resize="${esc(section.id)}" aria-label="调整卡片大小"></span></section>`;
   }).join('');
   el.stillPreviewSections.innerHTML = markup;
   el.stillPreviewSections.hidden = !visibleSections.length;
@@ -2518,11 +2531,11 @@ function renderIntroSectionEditor() {
     const remove = `<button class="intro-section-remove" type="button" data-intro-section-remove="${esc(section.id)}">删除模块</button>`;
     if (section.type === 'flow') {
       const rows = section.steps.map((step, index) => `<div class="intro-flow-editor-step"><span class="intro-flow-editor-number">${String(index + 1).padStart(2, '0')}</span><div class="intro-flow-editor-fields"><input type="text" maxlength="80" data-intro-flow-field="title" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" value="${esc(step.title)}" placeholder="步骤标题（可留空）"><textarea maxlength="240" data-intro-flow-field="detail" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" placeholder="步骤说明（可留空）">${esc(step.detail)}</textarea>${renderIntroCardControls(step.id, step.layout, step.style, { includeTypography: false })}</div><button class="intro-flow-step-remove" type="button" data-intro-flow-remove="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" aria-label="删除此步骤">×</button></div>`).join('');
-      return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${labels.flow} ${sectionIndex + 1}<small>（封面不显示模块标题）</small></strong>${remove}</header>${renderIntroFlowStyleControls(section)}<div class="intro-flow-editor-list">${rows}</div><button class="tiny-text-button intro-flow-add-step" type="button" data-intro-flow-add="${esc(section.id)}" ${section.steps.length >= 8 ? 'disabled' : ''}>+ 添加流程步骤</button></section>`;
+      return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${labels.flow} ${sectionIndex + 1}<small>（封面不显示模块标题）</small></strong><label class="check-control"><input type="checkbox" data-intro-section-show-background="${esc(section.id)}" ${section.showBackground ? 'checked' : ''}><span>显示背景底框</span></label>${remove}</header>${renderIntroFlowStyleControls(section)}<div class="intro-flow-editor-list">${rows}</div><button class="tiny-text-button intro-flow-add-step" type="button" data-intro-flow-add="${esc(section.id)}" ${section.steps.length >= 8 ? 'disabled' : ''}>+ 添加流程步骤</button></section>`;
     }
     const heading = section.heading;
     const defaultStyleAction = ['scene', 'reminder'].includes(section.type) ? `<button class="tiny-text-button" type="button" data-intro-type-style-default="${esc(section.type)}" data-intro-section-style-id="${esc(section.id)}">设为此类默认样式</button>` : '';
-    return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${esc(labels[section.type])}模块</strong>${remove}</header><div class="intro-section-heading-fields"><label class="check-control"><input type="checkbox" data-intro-section-show-heading="${esc(section.id)}" ${section.showHeading ? 'checked' : ''}><span>封面显示名称</span></label><input type="text" maxlength="24" data-intro-section-heading="${esc(section.id)}" value="${esc(heading)}" placeholder="模块名称"></div><textarea maxlength="1600" data-intro-section-body="${esc(section.id)}" placeholder="填写${esc(labels[section.type])}内容；留空则不显示">${esc(section.body)}</textarea>${renderIntroCardControls(section.id, section.layout, section.style)}${defaultStyleAction}</section>`;
+    return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${esc(labels[section.type])}模块</strong><label class="check-control"><input type="checkbox" data-intro-section-show-background="${esc(section.id)}" ${section.showBackground ? 'checked' : ''}><span>显示背景底框</span></label>${remove}</header><div class="intro-section-heading-fields"><label class="check-control"><input type="checkbox" data-intro-section-show-heading="${esc(section.id)}" ${section.showHeading ? 'checked' : ''}><span>封面显示名称</span></label><input type="text" maxlength="24" data-intro-section-heading="${esc(section.id)}" value="${esc(heading)}" placeholder="模块名称"></div><textarea maxlength="1600" data-intro-section-body="${esc(section.id)}" placeholder="填写${esc(labels[section.type])}内容；留空则不显示">${esc(section.body)}</textarea>${renderIntroCardControls(section.id, section.layout, section.style)}${defaultStyleAction}</section>`;
   }).join('');
   for (const button of $$('#intro-section-add-actions [data-add-intro-section]')) button.disabled = state.intro.sections.length >= 12;
 }
@@ -5375,6 +5388,14 @@ function registerEvents() {
     if (event.target.dataset.introFlowStyle === 'fontFamily') updateIntroFlowStyleControl(event.target);
   });
   $('#intro-section-list').addEventListener('change', event => {
+    const backgroundSectionId = event.target.dataset.introSectionShowBackground;
+    if (backgroundSectionId) {
+      const section = state.intro.sections.find(item => item.id === backgroundSectionId);
+      if (section) section.showBackground = event.target.checked;
+      markProjectCoverStale();
+      refreshIntroContent();
+      return;
+    }
     const sectionId = event.target.dataset.introSectionShowHeading;
     if (!sectionId) return;
     const section = state.intro.sections.find(item => item.id === sectionId);
