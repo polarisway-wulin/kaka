@@ -6,7 +6,7 @@ const STORAGE_KEY = 'multikee-tutorial-studio-project-v1';
 const PROJECT_INDEX_KEY = 'multikee-tutorial-studio-project-index-v1';
 const ACTIVE_PROJECT_KEY = 'multikee-tutorial-studio-active-project-v1';
 const PROJECT_SNAPSHOT_PREFIX = 'multikee-tutorial-studio-project-v1:';
-const PROJECT_COVER_FRAME_VERSION = 11;
+const PROJECT_COVER_FRAME_VERSION = 12;
 const TYPOGRAPHY_KEY = 'multikee-tutorial-studio-typography-v1';
 const MASK_RADIUS_DEFAULT_KEY = 'multikee-tutorial-studio-mask-radius-default-v1';
 const CARD_WIDTH_DEFAULT_KEY = 'multikee-tutorial-studio-card-width-default-v1';
@@ -152,7 +152,7 @@ function createIntroSection(type) {
   const styleDefaults = { pointsTextSize: state.intro.pointsTextSize, pointsColor: state.intro.pointsColor, pointsFontFamily: state.intro.pointsFontFamily };
   const savedTypeStyle = ['scene', 'reminder'].includes(type) ? state.introTextStyleDefault[`${type}CardStyle`] : null;
   const section = {
-    id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', showHeading: false, showBackground: true, body: '', steps: [], textGap: 12, textAlign: 'left', flowStyleVersion: type === 'flow' ? 1 : undefined,
+    id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', showHeading: false, showBackground: true, showDivider: type === 'reminder', body: '', steps: [], textGap: 12, textAlign: 'left', flowStyleVersion: type === 'flow' ? 1 : undefined,
     layout: normalizeIntroCardLayout(null, { x: 10, y, width: 80, height: type === 'scene' ? 9 : 8 }),
     style: normalizeIntroCardStyle(savedTypeStyle || null, styleDefaults),
   };
@@ -193,6 +193,7 @@ function normalizeIntroSections(raw, legacyText = '', startY = 47, defaults = DE
       heading: String(section.heading ?? (type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : type === 'legacy' ? '操作要点' : '')).slice(0, 24),
       showHeading: section.showHeading === true || (section.showHeading == null && type === 'legacy'),
       showBackground: section.showBackground !== false,
+      showDivider: type === 'reminder' && section.showDivider !== false,
       body: String(section.body || '').slice(0, 1600),
       steps: [], layout, style: normalizeIntroCardStyle(section.style || typeDefaultStyle, typeStyleFallback),
     };
@@ -945,7 +946,7 @@ function drawProjectCoverRichTitle(context, text, ranges, x, y, maxWidth, fontSi
 
 function drawProjectCoverModules(context, project, imageWidth, imageHeight) {
   const sections = Array.isArray(project.intro?.sections) ? project.intro.sections : [];
-  const drawCard = (layout, style, kind, drawContent, showBackground = true) => {
+  const drawCard = (layout, style, kind, drawContent, showBackground = true, showDivider = false) => {
     if (!layout || !style) return;
     const x = Number(layout.x) / 100 * imageWidth, y = Number(layout.y) / 100 * imageHeight;
     const width = Number(layout.width) / 100 * imageWidth, height = Number(layout.height) / 100 * imageHeight;
@@ -962,6 +963,10 @@ function drawProjectCoverModules(context, project, imageWidth, imageHeight) {
     if (showBackground) {
       context.fill(); context.shadowColor = 'transparent'; context.shadowBlur = 0; context.shadowOffsetY = 0;
       context.strokeStyle = kind === 'flow' ? 'rgba(212,225,243,.98)' : 'rgba(222,226,236,.96)'; context.lineWidth = Math.max(1, imageWidth / 1088); context.stroke();
+    }
+    if (showDivider) {
+      context.beginPath(); context.moveTo(x + width * .05, y + height * .2); context.lineTo(x + width * .95, y + height * .2);
+      context.strokeStyle = 'rgba(212,220,232,.95)'; context.lineWidth = Math.max(1, imageWidth / 1088); context.stroke();
     }
     drawContent(x, y, width, height, Number(style.fontSize) || 28, style.color || '#555b6c'); context.restore();
   };
@@ -989,10 +994,10 @@ function drawProjectCoverModules(context, project, imageWidth, imageHeight) {
     const family = INTRO_FONT_CHOICES.some(([fontFamily]) => fontFamily === section.style?.fontFamily) ? section.style.fontFamily : normalizeIntroContentFont(project.intro?.pointsFontFamily, project.intro?.pointsFontVersion);
     drawCard(section.layout, section.style, kind, (x, y, width, height, size, color) => {
       const padding = size * .72, headingVisible = section.showHeading && String(section.heading || '').trim();
-      if (headingVisible) drawProjectCoverText(context, section.heading, x + padding, y + padding + size * .46, width - padding * 2, size * .92, color, family, { bold: true });
-      const bodyCenter = y + (headingVisible ? padding + size * 1.55 : height / 2);
+      if (headingVisible) drawProjectCoverText(context, section.heading, x + padding, y + (section.showDivider ? height * .38 : padding + size * .46), width - padding * 2, size * .92, color, family, { bold: true });
+      const bodyCenter = y + (headingVisible ? (section.showDivider ? height * .70 : padding + size * 1.55) : section.showDivider ? height * .6 : height / 2);
       drawProjectCoverText(context, section.body, x + padding, bodyCenter, width - padding * 2, size * .84, color, family);
-    }, section.showBackground !== false);
+    }, section.showBackground !== false, section.showDivider === true);
   }
 }
 
@@ -2362,7 +2367,7 @@ function renderStillPreviewSections(sections = state.intro.sections) {
     }
     const kind = section.type === 'scene' ? 'scene' : section.type === 'legacy' ? 'legacy' : 'reminder';
     const heading = section.heading;
-    return `<section class="still-cover-card still-cover-section ${kind}${section.showBackground === false ? ' is-plain' : ''}" data-intro-layout-id="${esc(section.id)}" style="left:${section.layout.x}%;top:${section.layout.y}%;width:${section.layout.width}%;height:${section.layout.height}%;font-size:${section.style.fontSize * scale}px;color:${esc(section.style.color)};font-family:${esc(section.style.fontFamily)}">${section.showHeading && heading.trim() ? `<h3 class="still-cover-section-heading">${esc(heading)}</h3>` : ''}<p class="still-cover-section-body">${esc(section.body)}</p><span class="still-cover-resize-handle" data-intro-resize="${esc(section.id)}" aria-label="调整卡片大小"></span></section>`;
+    return `<section class="still-cover-card still-cover-section ${kind}${section.showBackground === false ? ' is-plain' : ''}${section.showDivider ? ' has-divider' : ''}" data-intro-layout-id="${esc(section.id)}" style="left:${section.layout.x}%;top:${section.layout.y}%;width:${section.layout.width}%;height:${section.layout.height}%;font-size:${section.style.fontSize * scale}px;color:${esc(section.style.color)};font-family:${esc(section.style.fontFamily)}">${section.showHeading && heading.trim() ? `<h3 class="still-cover-section-heading">${esc(heading)}</h3>` : ''}<p class="still-cover-section-body">${esc(section.body)}</p><span class="still-cover-resize-handle" data-intro-resize="${esc(section.id)}" aria-label="调整卡片大小"></span></section>`;
   }).join('');
   el.stillPreviewSections.innerHTML = markup;
   el.stillPreviewSections.hidden = !visibleSections.length;
@@ -2539,7 +2544,7 @@ function renderIntroSectionEditor() {
     }
     const heading = section.heading;
     const defaultStyleAction = ['scene', 'reminder'].includes(section.type) ? `<button class="tiny-text-button" type="button" data-intro-type-style-default="${esc(section.type)}" data-intro-section-style-id="${esc(section.id)}">设为此类默认样式</button>` : '';
-    return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${esc(labels[section.type])}模块</strong><label class="check-control"><input type="checkbox" data-intro-section-show-background="${esc(section.id)}" ${section.showBackground ? 'checked' : ''}><span>显示背景底框</span></label>${remove}</header><div class="intro-section-heading-fields"><label class="check-control"><input type="checkbox" data-intro-section-show-heading="${esc(section.id)}" ${section.showHeading ? 'checked' : ''}><span>封面显示名称</span></label><input type="text" maxlength="24" data-intro-section-heading="${esc(section.id)}" value="${esc(heading)}" placeholder="模块名称"></div><textarea maxlength="1600" data-intro-section-body="${esc(section.id)}" placeholder="填写${esc(labels[section.type])}内容；留空则不显示">${esc(section.body)}</textarea>${renderIntroCardControls(section.id, section.layout, section.style)}${defaultStyleAction}</section>`;
+    return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${esc(labels[section.type])}模块</strong><label class="check-control"><input type="checkbox" data-intro-section-show-background="${esc(section.id)}" ${section.showBackground ? 'checked' : ''}><span>显示背景底框</span></label>${remove}</header><div class="intro-section-heading-fields"><label class="check-control"><input type="checkbox" data-intro-section-show-heading="${esc(section.id)}" ${section.showHeading ? 'checked' : ''}><span>封面显示名称</span></label>${section.type === 'reminder' ? `<label class="check-control"><input type="checkbox" data-intro-section-show-divider="${esc(section.id)}" ${section.showDivider ? 'checked' : ''}><span>显示上方分割线</span></label>` : ''}<input type="text" maxlength="24" data-intro-section-heading="${esc(section.id)}" value="${esc(heading)}" placeholder="模块名称"></div><textarea maxlength="1600" data-intro-section-body="${esc(section.id)}" placeholder="填写${esc(labels[section.type])}内容；留空则不显示">${esc(section.body)}</textarea>${renderIntroCardControls(section.id, section.layout, section.style)}${defaultStyleAction}</section>`;
   }).join('');
   for (const button of $$('#intro-section-add-actions [data-add-intro-section]')) button.disabled = state.intro.sections.length >= 12;
 }
@@ -5422,9 +5427,17 @@ function registerEvents() {
       return;
     }
     const sectionId = event.target.dataset.introSectionShowHeading;
-    if (!sectionId) return;
-    const section = state.intro.sections.find(item => item.id === sectionId);
-    if (section) section.showHeading = event.target.checked;
+    if (sectionId) {
+      const section = state.intro.sections.find(item => item.id === sectionId);
+      if (section) section.showHeading = event.target.checked;
+      refreshIntroContent();
+      return;
+    }
+    const dividerSectionId = event.target.dataset.introSectionShowDivider;
+    if (!dividerSectionId) return;
+    const section = state.intro.sections.find(item => item.id === dividerSectionId && item.type === 'reminder');
+    if (section) section.showDivider = event.target.checked;
+    markProjectCoverStale();
     refreshIntroContent();
   });
   $('#intro-section-list').addEventListener('click', event => {

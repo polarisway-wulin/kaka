@@ -228,6 +228,8 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .still-cover-card.is-being-dragged { cursor: grabbing; outline: 1px solid rgba(101,87,220,.42); }
 .still-cover-card.is-plain { border-color: transparent !important; background: transparent !important; box-shadow: none !important; }
 .still-cover-section { padding: .55em .72em; }
+.still-cover-section.has-divider { padding-top: 1.4em; }
+.still-cover-section.has-divider::before { position: absolute; top: .72em; right: .72em; left: .72em; border-top: 1px solid rgba(212,220,232,.95); content: ""; }
 .still-cover-section.scene { background: rgba(247,246,255,.94); }
 .still-cover-section.reminder, .still-cover-section.legacy { background: rgba(238,243,249,.96); }
 .still-cover-section-heading { margin: 0 0 .18em; color: inherit; font-size: .92em; font-weight: 700; }
