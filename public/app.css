@@ -735,6 +735,12 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .intro-flow-common-style-fields label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 9px; }
 .intro-flow-common-style-fields input, .intro-flow-common-style-fields select { width: 100%; min-width: 0; height: 30px; box-sizing: border-box; padding: 4px 6px; font-size: 10px; }
 .intro-flow-common-style-fields input[type="color"] { padding: 3px; }
+.intro-flow-default-fields { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.intro-flow-default-setting { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 9px; }
+.intro-flow-default-control { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.intro-flow-default-control input, .intro-flow-default-control select { flex: 1 1 auto; min-width: 0; }
+.intro-flow-default-control > .tiny-text-button { flex: 0 0 auto; padding: 3px 4px; font-size: 9px; white-space: nowrap; }
+.intro-flow-layout-fields.intro-flow-default-fields { grid-template-columns: repeat(2, minmax(0,1fr)); }
 .still-settings-note { color: var(--muted); font-size: 10px; line-height: 1.5; }
 .still-defaults-section { background: #fafbfe; }
 .export-name-field { display: grid; gap: 6px; color: var(--muted); font-size: 11px; }
