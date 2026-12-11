@@ -151,17 +151,18 @@ function createIntroSection(type) {
   const styleDefaults = { pointsTextSize: state.intro.pointsTextSize, pointsColor: state.intro.pointsColor, pointsFontFamily: state.intro.pointsFontFamily };
   const cardTemplate = state.introTextStyleDefault[`${type}CardTemplate`] || null;
   const savedTypeStyle = ['scene', 'reminder'].includes(type) ? state.introTextStyleDefault[`${type}CardStyle`] : null;
+  const flowLayoutSettings = type === 'flow' ? { x: 22, firstY: 36, cardGap: 9, width: 50, height: 5, ...(cardTemplate?.layoutSettings || {}) } : null;
   const section = {
-    id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', showHeading: false, showBackground: true, showDivider: type === 'reminder', body: '', steps: [], textGap: type === 'flow' ? cardTemplate?.textGap ?? 12 : 12, textAlign: type === 'flow' ? cardTemplate?.textAlign || 'left' : 'left', flowStyleVersion: type === 'flow' ? 1 : undefined,
+    id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', showHeading: false, showBackground: true, showDivider: type === 'reminder', body: '', steps: [], textGap: type === 'flow' ? cardTemplate?.textGap ?? 12 : 12, textAlign: type === 'flow' ? cardTemplate?.textAlign || 'left' : 'left', flowLayoutSettings, flowStyleVersion: type === 'flow' ? 1 : undefined,
     layout: normalizeIntroCardLayout(cardTemplate?.layout, { x: 10, y, width: 80, height: type === 'scene' ? 9 : 8 }),
     style: normalizeIntroCardStyle(cardTemplate?.style || savedTypeStyle || null, styleDefaults),
   };
   if (type === 'flow') {
     delete section.layout;
-    const templateLayouts = cardTemplate?.stepLayouts?.length ? cardTemplate.stepLayouts : [null];
-    section.steps = templateLayouts.map((layout, index) => ({
+    const stepCount = clamp(cardTemplate?.stepCount ?? cardTemplate?.stepLayouts?.length ?? 1, 1, 8);
+    section.steps = Array.from({ length: stepCount }, (_, index) => ({
       id: uid(), title: '', detail: '', textGap: cardTemplate?.stepTextGaps?.[index] ?? null,
-      layout: normalizeIntroCardLayout(layout, { x: 17, y: y + index * 7.3, width: 73, height: 6.5 }),
+      layout: normalizeIntroCardLayout(null, { x: flowLayoutSettings.x, y: flowLayoutSettings.firstY + index * (flowLayoutSettings.height + flowLayoutSettings.cardGap), width: flowLayoutSettings.width, height: flowLayoutSettings.height }),
       style: normalizeIntroCardStyle(cardTemplate?.style || null, styleDefaults),
     }));
   }
@@ -186,7 +187,21 @@ function normalizeIntroSections(raw, legacyText = '', startY = 47, defaults = DE
       });
       const oldStepStyle = section.steps?.find(step => step && typeof step === 'object')?.style;
       const style = normalizeIntroCardStyle(section.flowStyleVersion === 1 ? section.style : oldStepStyle || section.style, defaultStyle);
-      return { id: String(section.id || uid()), type, heading: '', body: '', steps, style, showBackground: section.showBackground !== false, textGap: clamp(section.textGap ?? 12, 0, 200), textAlign: section.textAlign === 'center' ? 'center' : 'left', flowStyleVersion: 1 };
+      const firstLayout = steps[0]?.layout || { x: 22, y: 36, width: 50, height: 5 };
+      const inferredGap = steps.length > 1 ? steps[1].layout.y - firstLayout.y - firstLayout.height : 9;
+      const rawFlowLayout = section.flowLayoutSettings || {};
+      return {
+        id: String(section.id || uid()), type, heading: '', body: '', steps, style, showBackground: section.showBackground !== false,
+        textGap: clamp(section.textGap ?? 12, 0, 200), textAlign: section.textAlign === 'center' ? 'center' : 'left',
+        flowLayoutSettings: {
+          x: clamp(rawFlowLayout.x ?? firstLayout.x ?? 22, 0, 95),
+          firstY: clamp(rawFlowLayout.firstY ?? firstLayout.y ?? 36, 0, 95),
+          cardGap: clamp(rawFlowLayout.cardGap ?? inferredGap, 0, 50),
+          width: clamp(rawFlowLayout.width ?? firstLayout.width ?? 50, 5, 100),
+          height: clamp(rawFlowLayout.height ?? firstLayout.height ?? 5, 3, 100),
+        },
+        flowStyleVersion: 1,
+      };
     }
     const defaultHeight = type === 'scene' ? 9 : type === 'reminder' ? 8 : 10;
     const layout = normalizeIntroCardLayout(section.layout, { x: 10, y: cursor, width: 80, height: defaultHeight });
@@ -238,10 +253,21 @@ function readIntroTextStyleDefault() {
         color: /^#[0-9a-fA-F]{6}$/.test(rawStyle.color || '') ? rawStyle.color : baseStyle.color,
       };
       if (type !== 'flow') return { layout: normalizeTemplateLayout(template.layout, { x: 10, y: 50, width: 80, height: type === 'scene' ? 9 : 8 }), style };
+      const firstLayout = template.stepLayouts?.[0] || { x: 22, y: 36, width: 50, height: 5 };
+      const secondLayout = template.stepLayouts?.[1];
+      const rawLayoutSettings = template.layoutSettings || { x: 22, firstY: 36, cardGap: 9, width: 50, height: 5 };
       return {
         style,
         textGap: clamp(template.textGap ?? 12, 0, 200),
         textAlign: template.textAlign === 'center' ? 'center' : 'left',
+        layoutSettings: {
+          x: clamp(rawLayoutSettings.x ?? firstLayout.x ?? 22, 0, 95),
+          firstY: clamp(rawLayoutSettings.firstY ?? firstLayout.y ?? 36, 0, 95),
+          cardGap: clamp(rawLayoutSettings.cardGap ?? (secondLayout ? secondLayout.y - firstLayout.y - firstLayout.height : 9), 0, 50),
+          width: clamp(rawLayoutSettings.width ?? firstLayout.width ?? 50, 5, 100),
+          height: clamp(rawLayoutSettings.height ?? firstLayout.height ?? 5, 3, 100),
+        },
+        stepCount: clamp(template.stepCount ?? template.stepLayouts?.length ?? 1, 1, 8),
         stepLayouts: Array.isArray(template.stepLayouts) ? template.stepLayouts.slice(0, 8).map((layout, index) => normalizeTemplateLayout(layout, { x: 17, y: 58 + index * 7.3, width: 73, height: 6.5 })) : [],
         stepTextGaps: Array.isArray(template.stepTextGaps) ? template.stepTextGaps.slice(0, 8).map(gap => gap == null ? null : clamp(gap, 0, 200)) : [],
       };
@@ -2516,7 +2542,12 @@ function renderIntroCardControls(id, layout, style, { includeTypography = true }
 
 function renderIntroFlowStyleControls(section) {
   const style = section.style;
-  return `<div class="intro-flow-common-style"><div class="intro-flow-common-style-heading"><strong>流程步骤统一文字样式</strong><small>应用到本模块的所有步骤卡</small></div><div class="intro-flow-common-style-fields"><label>字号（px）<input type="number" min="12" max="80" step="1" value="${Number(style.fontSize).toFixed(0)}" data-intro-flow-style="fontSize" data-intro-section-id="${esc(section.id)}"></label><label>字体<select data-intro-flow-style="fontFamily" data-intro-section-id="${esc(section.id)}">${INTRO_FONT_CHOICES.map(([family, name]) => `<option value="${esc(family)}" ${style.fontFamily === family ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></label><label>内容颜色<input type="color" value="${esc(style.color)}" data-intro-flow-style="color" data-intro-section-id="${esc(section.id)}"></label><button class="tiny-text-button" type="button" data-intro-flow-style-default="${esc(section.id)}">设为默认</button></div><div class="intro-flow-layout-fields"><label>统一文字间距（px）<input type="number" min="0" max="200" step="1" value="${section.textGap}" data-intro-flow-layout="textGap" data-intro-section-id="${esc(section.id)}"></label><label>文字对齐<select data-intro-flow-layout="textAlign" data-intro-section-id="${esc(section.id)}"><option value="left" ${section.textAlign === 'left' ? 'selected' : ''}>左对齐</option><option value="center" ${section.textAlign === 'center' ? 'selected' : ''}>居中</option></select></label></div><small>每个步骤可留空并跟随统一间距，或单独设置。</small></div>`;
+  const layout = section.flowLayoutSettings;
+  const layoutFields = [
+    ['x', '水平位置', layout.x, 0, 95], ['firstY', '首张卡片垂直位置', layout.firstY, 0, 95],
+    ['cardGap', '每张卡片间距', layout.cardGap, 0, 50], ['width', '宽度', layout.width, 5, 100], ['height', '高度', layout.height, 3, 100],
+  ].map(([field, label, value, min, max]) => `<label>${label}（%）<input type="number" min="${min}" max="${max}" step="1" value="${Number(value).toFixed(0)}" data-intro-flow-layout="${field}" data-intro-section-id="${esc(section.id)}"></label>`).join('');
+  return `<div class="intro-flow-common-style"><div class="intro-flow-common-style-heading"><strong>流程步骤统一文字样式</strong><small>应用到本模块的所有步骤卡</small></div><div class="intro-flow-common-style-fields"><label>字号（px）<input type="number" min="12" max="80" step="1" value="${Number(style.fontSize).toFixed(0)}" data-intro-flow-style="fontSize" data-intro-section-id="${esc(section.id)}"></label><label>字体<select data-intro-flow-style="fontFamily" data-intro-section-id="${esc(section.id)}">${INTRO_FONT_CHOICES.map(([family, name]) => `<option value="${esc(family)}" ${style.fontFamily === family ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></label><label>内容颜色<input type="color" value="${esc(style.color)}" data-intro-flow-style="color" data-intro-section-id="${esc(section.id)}"></label><button class="tiny-text-button" type="button" data-intro-flow-style-default="${esc(section.id)}">设为默认</button></div><div class="intro-flow-layout-fields intro-flow-card-layout-defaults">${layoutFields}</div><div class="intro-flow-layout-fields"><label>统一文字间距（px）<input type="number" min="0" max="200" step="1" value="${section.textGap}" data-intro-flow-layout="textGap" data-intro-section-id="${esc(section.id)}"></label><label>文字对齐<select data-intro-flow-layout="textAlign" data-intro-section-id="${esc(section.id)}"><option value="left" ${section.textAlign === 'left' ? 'selected' : ''}>左对齐</option><option value="center" ${section.textAlign === 'center' ? 'selected' : ''}>居中</option></select></label></div><small>可统一设置所有卡片；每张卡片下方的位置和大小面板仍可单独调整。</small></div>`;
 }
 
 function updateIntroFlowStyleControl(input) {
@@ -2536,6 +2567,25 @@ function updateIntroFlowLayoutControl(input) {
   if (!section || !field || (field === 'textGap' && input.value === '')) return;
   if (field === 'textGap') section.textGap = clamp(input.value, 0, 200);
   else if (field === 'textAlign') section.textAlign = input.value === 'center' ? 'center' : 'left';
+  else if (['x', 'firstY', 'cardGap', 'width', 'height'].includes(field)) {
+    if (input.value === '') return;
+    const bounds = { x: [0, 95], firstY: [0, 95], cardGap: [0, 50], width: [5, 100], height: [3, 100] }[field];
+    section.flowLayoutSettings[field] = clamp(input.value, bounds[0], bounds[1]);
+    const layout = section.flowLayoutSettings;
+    for (const [index, step] of section.steps.entries()) {
+      step.layout = normalizeIntroCardLayout({
+        x: layout.x, y: layout.firstY + index * (layout.height + layout.cardGap), width: layout.width, height: layout.height,
+      }, { x: layout.x, y: layout.firstY, width: layout.width, height: layout.height });
+      updateIntroCardPreview(step.id);
+      for (const fieldInput of $$('#intro-section-list [data-intro-card-id]')) {
+        if (fieldInput.dataset.introCardId === step.id && fieldInput.dataset.introCardField in step.layout) {
+          fieldInput.value = String(Math.round(step.layout[fieldInput.dataset.introCardField]));
+        }
+      }
+    }
+    scheduleSave();
+    return;
+  }
   for (const step of section.steps) updateIntroCardPreview(step.id);
   scheduleSave();
 }
@@ -5412,6 +5462,7 @@ function registerEvents() {
         ...state.introTextStyleDefault,
         flowCardTemplate: {
           style: { ...section.style }, textGap: section.textGap, textAlign: section.textAlign,
+          layoutSettings: { ...section.flowLayoutSettings }, stepCount: section.steps.length,
           stepLayouts: section.steps.map(step => ({ ...step.layout })),
           stepTextGaps: section.steps.map(step => step.textGap ?? null),
         },
@@ -5432,10 +5483,10 @@ function registerEvents() {
       if (section && section.steps.length < 8) {
         const index = section.steps.length;
         const template = state.introTextStyleDefault.flowCardTemplate;
-        const fallbackY = nextIntroCardY();
+        const layout = section.flowLayoutSettings;
         section.steps.push({
           id: uid(), title: '', detail: '', textGap: template?.stepTextGaps?.[index] ?? null,
-          layout: normalizeIntroCardLayout(template?.stepLayouts?.[index], { x: 17, y: fallbackY, width: 73, height: 6.5 }),
+          layout: normalizeIntroCardLayout(null, { x: layout.x, y: layout.firstY + index * (layout.height + layout.cardGap), width: layout.width, height: layout.height }),
           style: normalizeIntroCardStyle(section.style, { pointsTextSize: state.intro.pointsTextSize, pointsColor: state.intro.pointsColor, pointsFontFamily: state.intro.pointsFontFamily }),
         });
       }

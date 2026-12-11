@@ -724,6 +724,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .intro-flow-common-style-heading small { color: var(--muted); font-size: 9px; }
 .intro-flow-common-style-fields { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); align-items: end; gap: 6px; }
 .intro-flow-layout-fields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+.intro-flow-card-layout-defaults { grid-template-columns: repeat(3, minmax(0,1fr)); }
 .intro-flow-layout-fields label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 9px; }
 .intro-flow-layout-fields input, .intro-flow-layout-fields select { width: 100%; min-width: 0; height: 30px; box-sizing: border-box; padding: 4px 6px; font-size: 10px; }
 .intro-flow-step-gap { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 9px; }
