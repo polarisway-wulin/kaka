@@ -151,6 +151,7 @@ function createIntroSection(type) {
   const styleDefaults = { pointsTextSize: state.intro.pointsTextSize, pointsColor: state.intro.pointsColor, pointsFontFamily: state.intro.pointsFontFamily };
   const cardTemplate = state.introTextStyleDefault[`${type}CardTemplate`] || null;
   const savedTypeStyle = ['scene', 'reminder'].includes(type) ? state.introTextStyleDefault[`${type}CardStyle`] : null;
+  const reminderFields = type === 'reminder' ? state.introTextStyleDefault.reminderCardFieldDefaults : null;
   const flowDefaults = cardTemplate?.fieldDefaults || {};
   const flowLayoutSettings = type === 'flow' ? {
     x: flowDefaults.x ?? cardTemplate?.layoutSettings?.x ?? 22,
@@ -160,7 +161,7 @@ function createIntroSection(type) {
     height: flowDefaults.height ?? cardTemplate?.layoutSettings?.height ?? 5,
   } : null;
   const section = {
-    id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', showHeading: false, showBackground: true, showDivider: type === 'reminder', indentStart: type === 'scene', body: '', steps: [], textGap: type === 'flow' ? flowDefaults.textGap ?? cardTemplate?.textGap ?? 12 : 12, textAlign: type === 'flow' ? flowDefaults.textAlign || cardTemplate?.textAlign || 'left' : 'left', flowLayoutSettings, flowStyleVersion: type === 'flow' ? 1 : undefined,
+    id: uid(), type, heading: type === 'scene' ? '功能场景' : type === 'reminder' ? '关键提醒' : '', showHeading: type === 'reminder' ? reminderFields.showHeading : false, showBackground: type === 'reminder' ? reminderFields.showBackground : true, showDivider: type === 'reminder' ? reminderFields.showDivider : false, indentStart: type === 'scene', body: '', steps: [], textGap: type === 'flow' ? flowDefaults.textGap ?? cardTemplate?.textGap ?? 12 : 12, textAlign: type === 'flow' ? flowDefaults.textAlign || cardTemplate?.textAlign || 'left' : 'left', flowLayoutSettings, flowStyleVersion: type === 'flow' ? 1 : undefined,
     layout: normalizeIntroCardLayout(cardTemplate?.layout, { x: 10, y, width: 80, height: type === 'scene' ? 9 : 8 }),
     style: normalizeIntroCardStyle(cardTemplate?.style || savedTypeStyle || null, styleDefaults),
   };
@@ -176,6 +177,19 @@ function createIntroSection(type) {
       fontSize: fields.fontSize ?? legacyStyle.fontSize ?? 51,
       fontFamily: fields.fontFamily ?? legacyStyle.fontFamily ?? DEFAULT_INTRO_CONTENT_FONT,
       color: fields.color ?? legacyStyle.color ?? '#000000',
+    }, styleDefaults);
+  }
+  if (type === 'reminder') {
+    const oldLayout = cardTemplate?.layout || {};
+    const oldStyle = cardTemplate?.style || savedTypeStyle || {};
+    section.layout = normalizeIntroCardLayout({
+      x: reminderFields.x ?? oldLayout.x ?? 10, y: reminderFields.y ?? oldLayout.y ?? 86,
+      width: reminderFields.width ?? oldLayout.width ?? 80, height: reminderFields.height ?? oldLayout.height ?? 8,
+    }, { x: 10, y, width: 80, height: 8 });
+    section.style = normalizeIntroCardStyle({
+      fontSize: reminderFields.fontSize ?? oldStyle.fontSize ?? 28,
+      fontFamily: reminderFields.fontFamily ?? oldStyle.fontFamily ?? DEFAULT_INTRO_CONTENT_FONT,
+      color: reminderFields.color ?? oldStyle.color ?? '#555b6c',
     }, styleDefaults);
   }
   if (type === 'flow') {
@@ -250,7 +264,7 @@ function introSectionHasContent(section) {
 
 function readIntroTextStyleDefault() {
   const defaultCardStyle = (fontSize = 28, color = '#555b6c') => ({ fontSize, fontFamily: DEFAULT_INTRO_CONTENT_FONT, color });
-  const defaults = { textSize: readIntroTextSizeDefault(), textFontFamily: DEFAULT_INTRO_FONT, textItalic: true, textBold: true, textColor: '#5b4bb7', textX: 50, textY: 39, pointsTextSize: 28, pointsFontFamily: DEFAULT_INTRO_CONTENT_FONT, pointsFontVersion: INTRO_CONTENT_FONT_VERSION, pointsColor: '#555b6c', pointsX: 50, pointsY: 62, sceneCardStyle: defaultCardStyle(51, '#000000'), reminderCardStyle: defaultCardStyle(), sceneCardFieldDefaults: { x: 10, y: 25, width: 79, height: 7, fontSize: 51, fontFamily: DEFAULT_INTRO_CONTENT_FONT, color: '#000000' }, sceneCardTemplate: null, reminderCardTemplate: null, flowCardTemplate: null };
+  const defaults = { textSize: readIntroTextSizeDefault(), textFontFamily: DEFAULT_INTRO_FONT, textItalic: true, textBold: true, textColor: '#5b4bb7', textX: 50, textY: 39, pointsTextSize: 28, pointsFontFamily: DEFAULT_INTRO_CONTENT_FONT, pointsFontVersion: INTRO_CONTENT_FONT_VERSION, pointsColor: '#555b6c', pointsX: 50, pointsY: 62, sceneCardStyle: defaultCardStyle(51, '#000000'), reminderCardStyle: defaultCardStyle(), sceneCardFieldDefaults: { x: 10, y: 25, width: 79, height: 7, fontSize: 51, fontFamily: DEFAULT_INTRO_CONTENT_FONT, color: '#000000' }, reminderCardFieldDefaults: { x: 10, y: 86, width: 80, height: 8, fontSize: 28, fontFamily: DEFAULT_INTRO_CONTENT_FONT, color: '#555b6c', showBackground: true, showHeading: false, showDivider: true }, sceneCardTemplate: null, reminderCardTemplate: null, flowCardTemplate: null };
   try {
     const saved = JSON.parse(localStorage.getItem(INTRO_TEXT_STYLE_DEFAULT_KEY) || '{}');
     const storedContentFont = normalizeIntroFontFamily(saved.pointsFontFamily ?? defaults.pointsFontFamily);
@@ -265,6 +279,9 @@ function readIntroTextStyleDefault() {
     };
     const oldSceneStyle = saved.sceneCardTemplate?.style || saved.sceneCardStyle || {};
     const sceneFieldDefaults = saved.sceneCardFieldDefaults || {};
+    const oldReminderLayout = saved.reminderCardTemplate?.layout || {};
+    const oldReminderStyle = saved.reminderCardTemplate?.style || saved.reminderCardStyle || {};
+    const reminderFieldDefaults = saved.reminderCardFieldDefaults || {};
     const normalizeTemplateLayout = (layout, fallback) => layout && typeof layout === 'object' ? normalizeIntroCardLayout(layout, fallback) : null;
     const normalizeTypeTemplate = type => {
       const template = saved[`${type}CardTemplate`];
@@ -334,6 +351,18 @@ function readIntroTextStyleDefault() {
         fontSize: clamp(sceneFieldDefaults.fontSize ?? defaults.sceneCardFieldDefaults.fontSize, 12, 80),
         fontFamily: normalizeIntroFontFamily(sceneFieldDefaults.fontFamily ?? oldSceneStyle.fontFamily ?? defaults.sceneCardFieldDefaults.fontFamily),
         color: /^#[0-9a-fA-F]{6}$/.test(sceneFieldDefaults.color || oldSceneStyle.color || '') ? (sceneFieldDefaults.color || oldSceneStyle.color) : defaults.sceneCardFieldDefaults.color,
+      },
+      reminderCardFieldDefaults: {
+        x: clamp(reminderFieldDefaults.x ?? oldReminderLayout.x ?? defaults.reminderCardFieldDefaults.x, 0, 95),
+        y: clamp(reminderFieldDefaults.y ?? oldReminderLayout.y ?? defaults.reminderCardFieldDefaults.y, 0, 95),
+        width: clamp(reminderFieldDefaults.width ?? oldReminderLayout.width ?? defaults.reminderCardFieldDefaults.width, 5, 100),
+        height: clamp(reminderFieldDefaults.height ?? oldReminderLayout.height ?? defaults.reminderCardFieldDefaults.height, 3, 100),
+        fontSize: clamp(reminderFieldDefaults.fontSize ?? oldReminderStyle.fontSize ?? defaults.reminderCardFieldDefaults.fontSize, 12, 80),
+        fontFamily: normalizeIntroFontFamily(reminderFieldDefaults.fontFamily ?? oldReminderStyle.fontFamily ?? defaults.reminderCardFieldDefaults.fontFamily),
+        color: /^#[0-9a-fA-F]{6}$/.test(reminderFieldDefaults.color || oldReminderStyle.color || '') ? (reminderFieldDefaults.color || oldReminderStyle.color) : defaults.reminderCardFieldDefaults.color,
+        showBackground: reminderFieldDefaults.showBackground ?? defaults.reminderCardFieldDefaults.showBackground,
+        showHeading: reminderFieldDefaults.showHeading ?? defaults.reminderCardFieldDefaults.showHeading,
+        showDivider: reminderFieldDefaults.showDivider ?? defaults.reminderCardFieldDefaults.showDivider,
       },
       sceneCardTemplate: normalizeTypeTemplate('scene'),
       reminderCardTemplate: normalizeTypeTemplate('reminder'),
@@ -2571,14 +2600,24 @@ function renderIntroSectionEditor() {
     }
     const heading = section.heading;
     const indentToggle = section.type === 'scene' ? `<label class="check-control"><input type="checkbox" data-intro-section-indent="${esc(section.id)}" ${section.indentStart ? 'checked' : ''}><span>开头空两格</span></label>` : '';
-    const defaultStyleAction = section.type === 'reminder' ? `<button class="tiny-text-button" type="button" data-intro-type-style-default="${esc(section.type)}" data-intro-section-style-id="${esc(section.id)}">设为此类默认样式</button>` : '';
-    return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${esc(labels[section.type])}模块</strong><label class="check-control"><input type="checkbox" data-intro-section-show-background="${esc(section.id)}" ${section.showBackground ? 'checked' : ''}><span>显示背景底框</span></label>${remove}</header><div class="intro-section-heading-fields"><label class="check-control"><input type="checkbox" data-intro-section-show-heading="${esc(section.id)}" ${section.showHeading ? 'checked' : ''}><span>封面显示名称</span></label>${section.type === 'reminder' ? `<label class="check-control"><input type="checkbox" data-intro-section-show-divider="${esc(section.id)}" ${section.showDivider ? 'checked' : ''}><span>显示上方分割线</span></label>` : ''}${indentToggle}<input type="text" maxlength="24" data-intro-section-heading="${esc(section.id)}" value="${esc(heading)}" placeholder="模块名称"></div><textarea maxlength="1600" data-intro-section-body="${esc(section.id)}" placeholder="填写${esc(labels[section.type])}内容；留空则不显示">${esc(section.body)}</textarea>${renderIntroCardControls(section.id, section.layout, section.style, { includeDefaultButtons: section.type === 'scene' })}${defaultStyleAction}</section>`;
+    const reminderFlag = (field, label, checked) => {
+      const attr = { showBackground: 'show-background', showHeading: 'show-heading', showDivider: 'show-divider' }[field];
+      return `<div class="intro-reminder-flag-default"><label class="check-control"><input type="checkbox" data-intro-section-${attr}="${esc(section.id)}" ${checked ? 'checked' : ''}><span>${label}</span></label><button class="tiny-text-button" type="button" data-intro-section-flag-default="${field}" data-intro-section-id="${esc(section.id)}">设为默认</button></div>`;
+    };
+    const backgroundControl = section.type === 'reminder'
+      ? reminderFlag('showBackground', '显示背景底框', section.showBackground)
+      : `<label class="check-control"><input type="checkbox" data-intro-section-show-background="${esc(section.id)}" ${section.showBackground ? 'checked' : ''}><span>显示背景底框</span></label>`;
+    const headingControl = section.type === 'reminder'
+      ? reminderFlag('showHeading', '封面显示名称', section.showHeading)
+      : `<label class="check-control"><input type="checkbox" data-intro-section-show-heading="${esc(section.id)}" ${section.showHeading ? 'checked' : ''}><span>封面显示名称</span></label>`;
+    const dividerControl = section.type === 'reminder' ? reminderFlag('showDivider', '显示上方分割线', section.showDivider) : '';
+    return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${esc(labels[section.type])}模块</strong>${backgroundControl}${remove}</header><div class="intro-section-heading-fields">${headingControl}${dividerControl}${indentToggle}<input type="text" maxlength="24" data-intro-section-heading="${esc(section.id)}" value="${esc(heading)}" placeholder="模块名称"></div><textarea maxlength="1600" data-intro-section-body="${esc(section.id)}" placeholder="填写${esc(labels[section.type])}内容；留空则不显示">${esc(section.body)}</textarea>${renderIntroCardControls(section.id, section.layout, section.style, { includeDefaultButtons: ['scene', 'reminder'].includes(section.type), defaultType: section.type })}</section>`;
   }).join('');
   for (const button of $$('#intro-section-add-actions [data-add-intro-section]')) button.disabled = state.intro.sections.length >= 12;
 }
 
-function renderIntroCardControls(id, layout, style, { includeTypography = true, includeDefaultButtons = false } = {}) {
-  const inputWithDefault = (field, input) => `<div class="intro-card-default-field">${input}${includeDefaultButtons ? `<button class="tiny-text-button" type="button" data-intro-card-default="${esc(field)}" data-intro-card-default-id="${esc(id)}">设为默认</button>` : ''}</div>`;
+function renderIntroCardControls(id, layout, style, { includeTypography = true, includeDefaultButtons = false, defaultType = 'scene' } = {}) {
+  const inputWithDefault = (field, input) => `<div class="intro-card-default-field">${input}${includeDefaultButtons ? `<button class="tiny-text-button" type="button" data-intro-card-default="${esc(field)}" data-intro-card-default-type="${esc(defaultType)}" data-intro-card-default-id="${esc(id)}">设为默认</button>` : ''}</div>`;
   const setting = (field, label, input, inputId) => `<div class="intro-card-setting"><label for="${inputId}">${label}</label>${inputWithDefault(field, input)}</div>`;
   const fields = [
     ['x', '水平位置', layout.x, 0, 95], ['y', '垂直位置', layout.y, 0, 95],
@@ -5511,6 +5550,21 @@ function registerEvents() {
     refreshIntroContent();
   });
   $('#intro-section-list').addEventListener('click', event => {
+    const saveReminderFlagDefault = event.target.closest('[data-intro-section-flag-default]');
+    if (saveReminderFlagDefault) {
+      const section = state.intro.sections.find(item => item.id === saveReminderFlagDefault.dataset.introSectionId && item.type === 'reminder');
+      const field = saveReminderFlagDefault.dataset.introSectionFlagDefault;
+      if (!section || !['showBackground', 'showHeading', 'showDivider'].includes(field)) return;
+      state.introTextStyleDefault = {
+        ...state.introTextStyleDefault,
+        reminderCardFieldDefaults: { ...state.introTextStyleDefault.reminderCardFieldDefaults, [field]: section[field] },
+      };
+      try { localStorage.setItem(INTRO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.introTextStyleDefault)); }
+      catch { toast('该关键提醒默认选项无法保存到本机。', 'error'); return; }
+      const labels = { showBackground: '背景框', showHeading: '封面名称', showDivider: '上方分割线' };
+      toast(`已将关键提醒${labels[field]}选项设为新模块默认值。`, 'success');
+      return;
+    }
     const saveFlowFieldDefault = event.target.closest('[data-intro-flow-field-default]');
     if (saveFlowFieldDefault) {
       const section = state.intro.sections.find(item => item.id === saveFlowFieldDefault.dataset.introSectionId && item.type === 'flow');
@@ -5541,28 +5595,19 @@ function registerEvents() {
     const saveSceneFieldDefault = event.target.closest('[data-intro-card-default]');
     if (saveSceneFieldDefault) {
       const model = findIntroCardLayout(saveSceneFieldDefault.dataset.introCardDefaultId);
-      const section = state.intro.sections.find(item => item.id === saveSceneFieldDefault.dataset.introCardDefaultId && item.type === 'scene');
+      const type = saveSceneFieldDefault.dataset.introCardDefaultType;
+      const section = state.intro.sections.find(item => item.id === saveSceneFieldDefault.dataset.introCardDefaultId && item.type === type && ['scene', 'reminder'].includes(type));
       const field = saveSceneFieldDefault.dataset.introCardDefault;
       if (!model || !section || !['x', 'y', 'width', 'height', 'fontSize', 'fontFamily', 'color'].includes(field)) return;
       const value = field in model.layout ? model.layout[field] : model.style[field];
+      const defaultsKey = `${type}CardFieldDefaults`;
       state.introTextStyleDefault = {
         ...state.introTextStyleDefault,
-        sceneCardFieldDefaults: { ...state.introTextStyleDefault.sceneCardFieldDefaults, [field]: value },
+        [defaultsKey]: { ...state.introTextStyleDefault[defaultsKey], [field]: value },
       };
       try { localStorage.setItem(INTRO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.introTextStyleDefault)); }
       catch { toast('该项默认值无法保存到本机。', 'error'); return; }
-      toast(`已将功能场景${({ x: '水平位置', y: '垂直位置', width: '宽度', height: '高度', fontSize: '字号', fontFamily: '字体', color: '字体颜色' })[field]}设为新模块默认值。`, 'success');
-      return;
-    }
-    const saveTypeStyle = event.target.closest('[data-intro-type-style-default]');
-    if (saveTypeStyle) {
-      const section = state.intro.sections.find(item => item.id === saveTypeStyle.dataset.introSectionStyleId && item.type === saveTypeStyle.dataset.introTypeStyleDefault);
-      if (!section) return;
-      const key = `${section.type}CardStyle`;
-      state.introTextStyleDefault = { ...state.introTextStyleDefault, [key]: { ...section.style }, [`${section.type}CardTemplate`]: { layout: { ...section.layout }, style: { ...section.style } } };
-      try { localStorage.setItem(INTRO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.introTextStyleDefault)); }
-      catch { toast('模块默认样式无法保存到本机。', 'error'); return; }
-      toast(`已将${section.type === 'scene' ? '功能场景' : '关键提醒'}的位置、尺寸和文字样式设为新模块默认值。`, 'success');
+      toast(`已将${type === 'scene' ? '功能场景' : '关键提醒'}${({ x: '水平位置', y: '垂直位置', width: '宽度', height: '高度', fontSize: '字号', fontFamily: '字体', color: '字体颜色' })[field]}设为新模块默认值。`, 'success');
       return;
     }
     const removeSection = event.target.closest('[data-intro-section-remove]');

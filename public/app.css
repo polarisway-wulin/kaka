@@ -702,6 +702,8 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .intro-section-editor-card > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .intro-section-editor-card > header strong { font-size: 10px; }
 .intro-section-heading-fields { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 6px; }
+.intro-reminder-flag-default { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.intro-reminder-flag-default > .tiny-text-button { padding: 3px 4px; font-size: 9px; white-space: nowrap; }
 .intro-section-heading-fields input[type="text"] { min-width: 0; box-sizing: border-box; padding: 6px; font-size: 10px; }
 .intro-section-editor-card textarea { min-height: 48px; resize: vertical; }
 .intro-flow-editor-list { display: grid; gap: 6px; }
