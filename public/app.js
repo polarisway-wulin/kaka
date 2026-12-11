@@ -6,7 +6,6 @@ const STORAGE_KEY = 'multikee-tutorial-studio-project-v1';
 const PROJECT_INDEX_KEY = 'multikee-tutorial-studio-project-index-v1';
 const ACTIVE_PROJECT_KEY = 'multikee-tutorial-studio-active-project-v1';
 const PROJECT_SNAPSHOT_PREFIX = 'multikee-tutorial-studio-project-v1:';
-const PROJECT_COVER_FRAME_VERSION = 12;
 const TYPOGRAPHY_KEY = 'multikee-tutorial-studio-typography-v1';
 const MASK_RADIUS_DEFAULT_KEY = 'multikee-tutorial-studio-mask-radius-default-v1';
 const CARD_WIDTH_DEFAULT_KEY = 'multikee-tutorial-studio-card-width-default-v1';
@@ -582,8 +581,6 @@ function readProjectIndex() {
     return Array.isArray(value) ? value.filter(item => item?.id).map(item => ({
       id: String(item.id), title: String(item.title || '未命名教程'), updatedAt: Number(item.updatedAt) || 0,
       videoName: String(item.videoName || ''), duration: Number(item.duration) || 0, size: Number(item.size) || 0,
-      cover: typeof item.cover === 'string' ? item.cover : '',
-      coverClipId: String(item.coverClipId || ''), coverFrameVersion: Number(item.coverFrameVersion) || 0,
     })) : [];
   } catch { return []; }
 }
@@ -657,19 +654,20 @@ async function initializeProjectLibrary() {
 function updateProjectIndexEntry(projectId, project = snapshot()) {
   const projects = readProjectIndex();
   const index = projects.findIndex(item => item.id === projectId);
-  const firstClipId = String(project.videoClips?.[0]?.id || '');
-  const previous = projects[index];
   const entry = {
     id: projectId, title: String(project.title || '未命名教程'), updatedAt: Date.now(),
     videoName: String(project.videoName || ''), duration: projectOutputDuration(project),
     size: (project.videoClips || []).reduce((sum, clip) => sum + (Number(clip.size) || 0), 0),
-    cover: previous?.coverClipId === firstClipId ? previous.cover : '',
-    coverClipId: firstClipId,
-    coverFrameVersion: previous?.coverClipId === firstClipId ? Number(previous.coverFrameVersion) || 0 : 0,
   };
   if (index >= 0) projects[index] = entry;
   else projects.push(entry);
   writeProjectIndex(projects);
+  const card = [...$('#project-library-list').querySelectorAll('[data-library-project]')].find(item => item.dataset.libraryProject === projectId);
+  if (card) {
+    const title = entry.title || '未命名教程';
+    card.querySelector('[data-project-cover-title]').textContent = title;
+    card.querySelector('[data-project-title]').textContent = `${title}${projectId === state.projectId ? ' · 当前' : ''}`;
+  }
 }
 
 function saveProjectOutputDuration(projectId, duration) {
@@ -677,23 +675,6 @@ function saveProjectOutputDuration(projectId, duration) {
   const project = projects.find(item => item.id === projectId);
   if (!project || Math.abs(project.duration - duration) < .05) return;
   project.duration = duration;
-  writeProjectIndex(projects);
-}
-
-function saveProjectCover(projectId, clipId, cover) {
-  const projects = readProjectIndex();
-  const project = projects.find(item => item.id === projectId);
-  if (!project || project.coverClipId !== clipId) return;
-  project.cover = cover;
-  project.coverFrameVersion = PROJECT_COVER_FRAME_VERSION;
-  writeProjectIndex(projects);
-}
-
-function markProjectCoverStale(projectId = state.projectId) {
-  const projects = readProjectIndex();
-  const project = projects.find(item => item.id === projectId);
-  if (!project) return;
-  project.coverFrameVersion = 0;
   writeProjectIndex(projects);
 }
 
@@ -1096,82 +1077,27 @@ async function hydrateProjectCard(card, project, revision) {
   try { saved = await withTimeout(getProjectSnapshot(project.id), 8000, '读取项目保存数据超时。'); }
   catch { saved = null; }
   if (revision !== projectLibraryRenderRevision || !card.isConnected) return;
-  if (!saved) {
-    setProjectCoverStatus(card, project.videoName ? '项目数据暂不可读取' : '尚未导入视频');
-    return;
-  }
-  {
-    card.querySelector('[data-project-title]').textContent = `${saved.title || project.title || '未命名教程'}${project.id === state.projectId ? ' · 当前' : ''}`;
-    const clips = Array.isArray(saved.videoClips) ? saved.videoClips : [];
-    const size = clips.reduce((sum, clip) => sum + (Number(clip.size) || 0), 0) || project.size;
-    const duration = projectOutputDuration(saved);
-    saveProjectOutputDuration(project.id, duration);
-    card.querySelector('[data-project-meta]').textContent = clips.length
-      ? `${(size / 1048576).toFixed(1)} MB  ·  ${timeText(duration)}  ·  ${clips.length} 段视频`
-      : '尚未导入视频';
-    let durationBadge = card.querySelector('[data-project-duration]');
-    if (duration > 0) {
-      if (!durationBadge) {
-        durationBadge = document.createElement('span');
-        durationBadge.className = 'project-cover-duration';
-        durationBadge.dataset.projectDuration = '';
-        card.querySelector('.project-cover-wrap').append(durationBadge);
-      }
-      durationBadge.textContent = timeText(duration);
-    } else durationBadge?.remove();
-    const firstClip = clips[0];
-    const coverNeedsRefresh = project.coverFrameVersion !== PROJECT_COVER_FRAME_VERSION || project.coverClipId !== String(firstClip?.id || '');
-    if ((saved.intro?.name || firstClip?.id) && (!project.cover || coverNeedsRefresh)) {
-      try {
-        let cover = '';
-        if (saved.intro?.name) {
-          let introFile = project.id === state.projectId ? state.intro.file : null;
-          introFile ||= (await withTimeout(readProjectAsset(project.id, 'still', 'intro'), 7000, '读取片头素材超时。').catch(() => null))?.file || null;
-          if (!introFile && saved.intro.defaultImageApplied) {
-            introFile = (await withTimeout(readDefaultStillImages(), 7000, '读取固定片头超时。').catch(() => null))?.intro?.file || null;
-          }
-          if (!introFile) throw new Error('片头图片缓存不可用。');
-          cover = await captureProjectStillCover(introFile, saved);
-          if (!cover) throw new Error('无法解码片头封面图片。');
-        }
-        if (revision !== projectLibraryRenderRevision || !card.isConnected) return;
-        if (!saved.intro?.name && firstClip?.id) {
-          const [cached] = await withTimeout(readCachedVideoClips([firstClip]), 7000, '读取本机视频缓存超时。');
-          if (!cached?.file) throw new Error('视频缓存已失效。');
-          const firstSourceTime = Number(saved.trimRanges?.[0]?.startSec ?? saved.trimStartSec ?? 0) || 0;
-          cover = await captureProjectVideoCover(cached.file, firstSourceTime);
-        }
-        if (!cover) throw new Error('无法生成项目封面。');
-        if (revision !== projectLibraryRenderRevision || !card.isConnected) return;
-        card.querySelector('[data-project-cover]').src = cover;
-        card.querySelector('[data-project-cover]').hidden = false;
-        card.querySelector('.project-cover-placeholder').hidden = true;
-        saveProjectCover(project.id, firstClip?.id || '', cover);
-      } catch {
-        if (!project.cover && revision === projectLibraryRenderRevision && card.isConnected) setProjectCoverStatus(card, '封面读取失败，请打开项目检查素材');
-      }
-    } else if (!project.cover && !clips.length) setProjectCoverStatus(card, '项目中没有视频素材');
-  }
-}
-
-function setProjectCoverStatus(card, message) {
-  const placeholder = card.querySelector('.project-cover-placeholder');
-  if (!placeholder) return;
-  placeholder.hidden = false;
-  const status = placeholder.querySelector('[data-project-cover-status]');
-  if (status) status.textContent = message;
+  const title = String(saved?.title || project.title || '未命名教程');
+  card.querySelector('[data-project-cover-title]').textContent = title;
+  card.querySelector('[data-project-title]').textContent = `${title}${project.id === state.projectId ? ' · 当前' : ''}`;
+  const clips = Array.isArray(saved?.videoClips) ? saved.videoClips : [];
+  const size = clips.reduce((sum, clip) => sum + (Number(clip.size) || 0), 0) || project.size;
+  const duration = saved ? projectOutputDuration(saved) : Number(project.duration) || 0;
+  card.querySelector('[data-project-meta]').textContent = clips.length
+    ? `${(size / 1048576).toFixed(1)} MB  ·  ${timeText(duration)}  ·  ${clips.length} 段视频`
+    : project.videoName ? `${(size / 1048576).toFixed(1)} MB  ·  ${timeText(duration)}` : '尚未导入视频';
+  if (saved) saveProjectOutputDuration(project.id, duration);
 }
 
 function renderProjectLibrary() {
   const revision = ++projectLibraryRenderRevision;
   const projects = readProjectIndex().sort((a, b) => b.updatedAt - a.updatedAt);
+  writeProjectIndex(projects);
   const list = $('#project-library-list');
   list.innerHTML = projects.map(project => `
     <article class="project-library-card" data-library-project="${esc(project.id)}">
       <div class="project-cover-wrap">
-        <img data-project-cover alt="" ${project.cover ? `src="${esc(project.cover)}"` : 'hidden'}>
-        <div class="project-cover-placeholder" ${project.cover ? 'hidden' : ''}><span class="project-cover-play" aria-hidden="true">▶</span><small data-project-cover-status>${project.videoName ? '正在读取封面' : '尚未导入视频'}</small></div>
-        ${project.duration ? `<span class="project-cover-duration" data-project-duration>${timeText(project.duration)}</span>` : ''}
+        <div class="project-cover-title" data-project-cover-title>${esc(project.title || '未命名教程')}</div>
       </div>
       <div class="project-library-copy"><strong data-project-title>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><small data-project-meta>${project.size && project.duration ? `${(project.size / 1048576).toFixed(1)} MB  ·  ${timeText(project.duration)}` : project.videoName ? '正在读取视频信息' : '尚未导入视频'}</small><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
       <div class="project-card-actions"><button class="secondary-button project-open-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button><button class="danger-text-button project-delete-button" type="button" data-project-delete="${esc(project.id)}" title="删除前先切换到其他项目" ${projects.length <= 1 || project.id === state.projectId ? 'disabled' : ''}>删除</button></div>
@@ -2611,7 +2537,6 @@ function updateIntroFlowLayoutControl(input) {
   if (field === 'textGap') section.textGap = clamp(input.value, 0, 200);
   else if (field === 'textAlign') section.textAlign = input.value === 'center' ? 'center' : 'left';
   for (const step of section.steps) updateIntroCardPreview(step.id);
-  markProjectCoverStale();
   scheduleSave();
 }
 
@@ -5404,7 +5329,7 @@ function registerEvents() {
       const step = section?.steps.find(item => item.id === stepGapId);
       if (!step) return;
       step.textGap = event.target.value === '' ? null : clamp(event.target.value, 0, 200);
-      updateIntroCardPreview(stepGapId); markProjectCoverStale(); scheduleSave(); return;
+      updateIntroCardPreview(stepGapId); scheduleSave(); return;
     }
     const cardId = event.target.dataset.introCardId;
     const cardField = event.target.dataset.introCardField;
@@ -5451,7 +5376,6 @@ function registerEvents() {
     if (backgroundSectionId) {
       const section = state.intro.sections.find(item => item.id === backgroundSectionId);
       if (section) section.showBackground = event.target.checked;
-      markProjectCoverStale();
       refreshIntroContent();
       return;
     }
@@ -5466,7 +5390,6 @@ function registerEvents() {
     if (!dividerSectionId) return;
     const section = state.intro.sections.find(item => item.id === dividerSectionId && item.type === 'reminder');
     if (section) section.showDivider = event.target.checked;
-    markProjectCoverStale();
     refreshIntroContent();
   });
   $('#intro-section-list').addEventListener('click', event => {
