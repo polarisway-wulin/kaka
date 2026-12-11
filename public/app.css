@@ -713,7 +713,10 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .intro-card-controls { grid-column: 1 / -1; border-top: 1px solid #e8e9ef; padding-top: 5px; }
 .intro-card-controls summary { color: var(--accent); font-size: 9px; cursor: pointer; }
 .intro-card-layout-fields { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5px; margin-top: 6px; }
-.intro-card-layout-fields label { display: grid; gap: 3px; min-width: 0; color: var(--muted); font-size: 8px; }
+.intro-card-setting { display: grid; gap: 3px; min-width: 0; color: var(--muted); font-size: 8px; }
+.intro-card-default-field { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.intro-card-default-field > input, .intro-card-default-field > select { flex: 1 1 auto; min-width: 0; }
+.intro-card-default-field > .tiny-text-button { flex: 0 0 auto; padding: 2px 3px; font-size: 8px; white-space: nowrap; }
 .intro-card-layout-fields input { width: 100%; min-width: 0; box-sizing: border-box; padding: 5px; font-size: 9px; }
 .intro-card-layout-fields input[type="color"] { height: 28px; padding: 2px; }
 .intro-section-remove, .intro-flow-step-remove { border: 0; border-radius: 4px; padding: 4px; color: var(--red); background: transparent; cursor: pointer; }
