@@ -6028,7 +6028,6 @@ function registerEvents() {
   $('#record-clicks').addEventListener('click', () => { void toggleClickRecording(); });
   $('#choose-export-directory').addEventListener('click', chooseExportDirectory);
   $('#cancel-export').addEventListener('click', cancelExport);
-  $('#close-export-success').addEventListener('click', () => { $('#export-modal').hidden = true; });
   $('#fullscreen-preview').addEventListener('click', togglePreviewFullscreen);
   $('#fullscreen-exit').addEventListener('click', exitPreviewFullscreen);
   el.stepOverlay.addEventListener('pointerdown', beginCardDrag);
@@ -6451,6 +6450,13 @@ function showStudio() {
     });
   }
 }
+
+document.addEventListener('click', event => {
+  if (!event.target.closest?.('#close-export-success')) return;
+  event.preventDefault();
+  const modal = $('#export-modal');
+  if (modal) modal.hidden = true;
+}, true);
 
 let studioInitialized = false;
 async function startStudio() {
