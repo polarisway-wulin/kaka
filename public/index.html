@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=116">
+    <link rel="stylesheet" href="./app.css?v=117">
   </head>
   <body>
     <template id="access-gate-template">
@@ -493,7 +493,14 @@
       <div class="modal-content">
         <div class="modal-header"><h2>本机项目</h2><button id="project-manager-close" class="close-button" type="button" aria-label="关闭">×</button></div>
         <p>项目进度和素材保存在这台 Mac 的当前浏览器中，可随时切换继续剪辑。</p>
-        <button id="project-create" class="primary-button project-create-button" type="button">+ 新建项目</button>
+        <div class="project-library-toolbar">
+          <label class="project-library-control project-search-control"><span>搜索项目</span><input id="project-search" type="search" placeholder="输入项目名称，支持模糊搜索"></label>
+          <label class="project-library-control"><span>项目统计</span><select id="project-count-period"><option value="total">总数</option><option value="month">本月新增</option><option value="year">本年新增</option></select></label>
+          <strong id="project-count-value" class="project-count-value" aria-live="polite">0 个项目</strong>
+          <label class="project-library-control"><span>状态筛选</span><select id="project-status-filter"><option value="all">全部状态</option><option value="completed">已完成</option><option value="editing">剪辑中</option><option value="pending">待剪辑</option></select></label>
+          <div class="project-view-toggle" role="group" aria-label="项目显示方式"><button class="secondary-button is-active" type="button" data-project-view="grid" aria-pressed="true">卡片</button><button class="secondary-button" type="button" data-project-view="list" aria-pressed="false">列表</button></div>
+          <button id="project-create" class="primary-button project-create-button" type="button">+ 新建项目</button>
+        </div>
         <div id="project-library-list" class="project-library-list"></div>
       </div>
     </dialog>
@@ -599,6 +606,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=200"></script>
+    <script type="module" src="./app.js?v=201"></script>
   </body>
 </html>

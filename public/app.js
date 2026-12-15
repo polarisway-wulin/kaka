@@ -5,6 +5,8 @@ const $$ = selector => [...document.querySelectorAll(selector)];
 const STORAGE_KEY = 'multikee-tutorial-studio-project-v1';
 const PROJECT_INDEX_KEY = 'multikee-tutorial-studio-project-index-v1';
 const ACTIVE_PROJECT_KEY = 'multikee-tutorial-studio-active-project-v1';
+const PROJECT_LIBRARY_VIEW_KEY = 'multikee-tutorial-studio-project-library-view-v1';
+const PROJECT_LIBRARY_COUNT_KEY = 'multikee-tutorial-studio-project-library-count-v1';
 const PROJECT_SNAPSHOT_PREFIX = 'multikee-tutorial-studio-project-v1:';
 const TYPOGRAPHY_KEY = 'multikee-tutorial-studio-typography-v1';
 const MASK_RADIUS_DEFAULT_KEY = 'multikee-tutorial-studio-mask-radius-default-v1';
@@ -25,6 +27,7 @@ const PROJECT_STORE = 'projects';
 const PROJECT_ASSET_STORE = 'project-assets';
 const VIDEO_TEXT_STYLE_DEFAULT_KEY = 'multikee-tutorial-studio-video-text-style-default-v1';
 const STILL_IMAGE_DEFAULTS_KEY = 'multikee-tutorial-still-image-defaults-v1';
+const PROJECT_STATUS_OPTIONS = [['completed', '已完成'], ['editing', '剪辑中'], ['pending', '待剪辑']];
 const API_BASE_URL = String(window.APP_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
 const DEFAULT_TYPOGRAPHY = { fontFamily: 'PingFang SC', titleSize: 23, descriptionSize: 16 };
 const LIGHTER_BACKGROUND_PRESETS = new Map([
@@ -675,11 +678,16 @@ function withTimeout(promise, milliseconds, message) {
   ]).finally(() => clearTimeout(timer));
 }
 
+function normalizeProjectStatus(value) {
+  return PROJECT_STATUS_OPTIONS.some(([status]) => status === value) ? value : 'pending';
+}
+
 function readProjectIndex() {
   try {
     const value = JSON.parse(localStorage.getItem(PROJECT_INDEX_KEY) || '[]');
     return Array.isArray(value) ? value.filter(item => item?.id).map(item => ({
       id: String(item.id), title: String(item.title || '未命名教程'), updatedAt: Number(item.updatedAt) || 0,
+      createdAt: Number(item.createdAt) || Number(item.updatedAt) || Date.now(), status: normalizeProjectStatus(item.status),
       videoName: String(item.videoName || ''), duration: Number(item.duration) || 0, size: Number(item.size) || 0,
     })) : [];
   } catch { return []; }
@@ -733,7 +741,8 @@ async function initializeProjectLibrary() {
     let legacy = null;
     try { legacy = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch {}
     activeId = uid();
-    projects = [{ id: activeId, title: String(legacy?.title || '未命名教程'), updatedAt: Date.now() }];
+    const createdAt = Date.now();
+    projects = [{ id: activeId, title: String(legacy?.title || '未命名教程'), createdAt, updatedAt: createdAt, status: 'pending' }];
     if (legacy) {
       try { localStorage.setItem(`${PROJECT_SNAPSHOT_PREFIX}${activeId}`, JSON.stringify(legacy)); } catch {}
       migrationRecord = { id: activeId, title: projects[0].title, updatedAt: projects[0].updatedAt, project: legacy };
@@ -754,8 +763,9 @@ async function initializeProjectLibrary() {
 function updateProjectIndexEntry(projectId, project = snapshot()) {
   const projects = readProjectIndex();
   const index = projects.findIndex(item => item.id === projectId);
+  const previous = projects[index];
   const entry = {
-    id: projectId, title: String(project.title || '未命名教程'), updatedAt: Date.now(),
+    id: projectId, title: String(project.title || '未命名教程'), createdAt: previous?.createdAt || previous?.updatedAt || Date.now(), updatedAt: Date.now(), status: previous?.status || 'pending',
     videoName: String(project.videoName || ''), duration: projectOutputDuration(project),
     size: (project.videoClips || []).reduce((sum, clip) => sum + (Number(clip.size) || 0), 0),
   };
@@ -1193,13 +1203,19 @@ function renderProjectLibrary() {
   const revision = ++projectLibraryRenderRevision;
   const projects = readProjectIndex().sort((a, b) => b.updatedAt - a.updatedAt);
   writeProjectIndex(projects);
+  let countPeriod = 'total';
+  try {
+    const savedPeriod = localStorage.getItem(PROJECT_LIBRARY_COUNT_KEY);
+    if (['total', 'month', 'year'].includes(savedPeriod)) countPeriod = savedPeriod;
+  } catch {}
+  $('#project-count-period').value = countPeriod;
   const list = $('#project-library-list');
   list.innerHTML = projects.map(project => `
     <article class="project-library-card" data-library-project="${esc(project.id)}">
       <div class="project-cover-wrap">
         <div class="project-cover-title" data-project-cover-title>${esc(project.title || '未命名教程')}</div>
       </div>
-      <div class="project-library-copy"><strong data-project-title>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><small data-project-meta>${project.size && project.duration ? `${(project.size / 1048576).toFixed(1)} MB  ·  ${timeText(project.duration)}` : project.videoName ? '正在读取视频信息' : '尚未导入视频'}</small><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
+      <div class="project-library-copy"><strong data-project-title>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><label class="project-status-control" data-status="${normalizeProjectStatus(project.status)}"><span class="project-status-dot" aria-hidden="true"></span><select data-project-status="${esc(project.id)}" aria-label="设置项目${esc(project.title)}状态">${PROJECT_STATUS_OPTIONS.map(([status, label]) => `<option value="${status}" ${normalizeProjectStatus(project.status) === status ? 'selected' : ''}>${label}</option>`).join('')}</select></label><small data-project-meta>${project.size && project.duration ? `${(project.size / 1048576).toFixed(1)} MB  ·  ${timeText(project.duration)}` : project.videoName ? '正在读取视频信息' : '尚未导入视频'}</small><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
       <div class="project-card-actions"><button class="secondary-button project-open-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button><button class="danger-text-button project-delete-button" type="button" data-project-delete="${esc(project.id)}" title="删除前先切换到其他项目" ${projects.length <= 1 || project.id === state.projectId ? 'disabled' : ''}>删除</button></div>
     </article>`).join('');
 
@@ -1218,6 +1234,37 @@ function renderProjectLibrary() {
       if (project) void hydrateProjectCard(card, project, revision);
     }
   }
+  applyProjectLibraryFilters(projects);
+}
+
+function applyProjectLibraryFilters(projects = readProjectIndex()) {
+  const list = $('#project-library-list');
+  if (!list) return;
+  const query = ($('#project-search')?.value || '').trim().toLocaleLowerCase().replace(/\s+/g, '');
+  const statusFilter = $('#project-status-filter')?.value || 'all';
+  const period = $('#project-count-period')?.value || 'total';
+  let view = 'grid';
+  try { view = localStorage.getItem(PROJECT_LIBRARY_VIEW_KEY) === 'list' ? 'list' : 'grid'; } catch {}
+  list.classList.toggle('is-list', view === 'list');
+  for (const button of $$('[data-project-view]')) {
+    const active = button.dataset.projectView === view;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+  const matching = projects.filter(project => {
+    const name = String(project.title || '').toLocaleLowerCase().replace(/\s+/g, '');
+    return (!query || name.includes(query)) && (statusFilter === 'all' || normalizeProjectStatus(project.status) === statusFilter);
+  });
+  const now = new Date();
+  const count = matching.filter(project => {
+    const created = new Date(project.createdAt || project.updatedAt || 0);
+    if (period === 'month') return created.getFullYear() === now.getFullYear() && created.getMonth() === now.getMonth();
+    if (period === 'year') return created.getFullYear() === now.getFullYear();
+    return true;
+  }).length;
+  $('#project-count-value').textContent = `${count} 个项目`;
+  const matchingIds = new Set(matching.map(project => project.id));
+  for (const card of list.querySelectorAll('[data-library-project]')) card.hidden = !matchingIds.has(card.dataset.libraryProject);
 }
 
 async function switchProject(projectId) {
@@ -1243,7 +1290,8 @@ async function createProject() {
   const id = uid();
   const title = `新项目 ${new Date().toLocaleString()}`;
   const projects = readProjectIndex();
-  projects.unshift({ id, title, updatedAt: Date.now() });
+  const createdAt = Date.now();
+  projects.unshift({ id, title, createdAt, updatedAt: createdAt, status: 'pending' });
   writeProjectIndex(projects);
   state.projectId = id;
   try { localStorage.setItem(ACTIVE_PROJECT_KEY, id); } catch {}
@@ -5291,11 +5339,34 @@ function registerEvents() {
   $('#project-manager-open').addEventListener('click', () => { renderProjectLibrary(); projectDialog.showModal(); });
   $('#project-manager-close').addEventListener('click', () => projectDialog.close());
   $('#project-create').addEventListener('click', () => { void createProject(); });
+  $('#project-search').addEventListener('input', () => applyProjectLibraryFilters());
+  $('#project-status-filter').addEventListener('change', () => applyProjectLibraryFilters());
+  $('#project-count-period').addEventListener('change', () => {
+    try { localStorage.setItem(PROJECT_LIBRARY_COUNT_KEY, $('#project-count-period').value); } catch {}
+    applyProjectLibraryFilters();
+  });
+  $$('#project-manager-dialog [data-project-view]').forEach(button => button.addEventListener('click', () => {
+    try { localStorage.setItem(PROJECT_LIBRARY_VIEW_KEY, button.dataset.projectView); } catch {}
+    applyProjectLibraryFilters();
+  }));
   $('#project-library-list').addEventListener('click', event => {
     const open = event.target.closest('[data-project-open]');
     if (open) { void switchProject(open.dataset.projectOpen); return; }
     const remove = event.target.closest('[data-project-delete]');
     if (remove && !remove.disabled) void deleteProject(remove.dataset.projectDelete);
+  });
+  $('#project-library-list').addEventListener('change', event => {
+    const statusSelect = event.target.closest('[data-project-status]');
+    if (!statusSelect) return;
+    const projects = readProjectIndex();
+    const project = projects.find(item => item.id === statusSelect.dataset.projectStatus);
+    if (!project) return;
+    project.status = normalizeProjectStatus(statusSelect.value);
+    project.updatedAt = Date.now();
+    writeProjectIndex(projects);
+    const statusControl = statusSelect.closest('.project-status-control');
+    if (statusControl) statusControl.dataset.status = project.status;
+    applyProjectLibraryFilters(projects);
   });
   let videoPickerMode = 'append';
   $('#left-tab-video').addEventListener('click', () => setLeftWorkflowTab('video'));
