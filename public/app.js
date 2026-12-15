@@ -3056,7 +3056,7 @@ function normalizeSpeedSegments(rawSegments = [], duration = state.duration) {
 function normalizeFreezeFrames(rawFrames = [], duration = state.duration) {
   const limit = Number.isFinite(duration) && duration > 0 ? duration : Number.MAX_SAFE_INTEGER;
   const sorted = (Array.isArray(rawFrames) ? rawFrames : []).map(frame => ({
-    id: frame.id || uid(), time: Number(frame.time), durationSec: clamp(frame.durationSec ?? 5, .1, 60),
+    id: frame.id || uid(), time: Number(frame.time), durationSec: clamp(frame.durationSec ?? 3, .1, 60),
   })).filter(frame => Number.isFinite(frame.time)).sort((a, b) => a.time - b.time);
   let lastTime = -Infinity;
   return sorted.flatMap(frame => {
@@ -3147,7 +3147,7 @@ function addFreezeFrame() {
   const time = clamp(nextRetainedFreezeTime(playhead), 0, Math.max(0, state.duration - .02));
   if (state.freezeFrames.some(frame => Math.abs(frame.time - time) < .08)) return toast('这个时间点附近已有定格帧。', 'warn');
   if (state.outputPlaying) { state.outputPlaying = false; clearStillTimer(); el.videoPlayer.pause(); setOutputPlaying(false); }
-  const frame = { id: uid(), time, durationSec: 5 };
+  const frame = { id: uid(), time, durationSec: 3 };
   state.freezeFrames.push(frame);
   state.freezeFrames = normalizeFreezeFrames(state.freezeFrames, state.duration);
   renderSpeedSegments(); seekSourceTime(time); scheduleSave();
