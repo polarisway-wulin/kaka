@@ -3041,7 +3041,7 @@ function normalizeSpeedSegments(rawSegments = [], duration = state.duration) {
   const allowed = [.5, 1, 1.5, 2];
   const sorted = rawSegments.map(segment => ({
     id: segment.id || uid(), startSec: Number(segment.startSec), endSec: Number(segment.endSec),
-    rate: allowed.includes(Number(segment.rate)) ? Number(segment.rate) : 1.5,
+    rate: allowed.includes(Number(segment.rate)) ? Number(segment.rate) : .5,
   })).filter(segment => Number.isFinite(segment.startSec) && Number.isFinite(segment.endSec) && segment.endSec > segment.startSec).sort((a, b) => a.startSec - b.startSec);
   let cursor = 0;
   return sorted.flatMap(segment => {
@@ -3119,7 +3119,7 @@ function addSpeedSegment() {
   let endSec = Math.min(state.duration, next?.startSec ?? startSec + 2);
   if (endSec - startSec < .1) { startSec = 0; endSec = Math.min(state.duration, ordered[0]?.startSec ?? 5); }
   if (endSec - startSec < .1) return toast('没有可用的未重叠时间段。', 'warn');
-  state.speedSegments.push({ id: uid(), startSec, endSec, rate: 1.5 });
+  state.speedSegments.push({ id: uid(), startSec, endSec, rate: .5 });
   state.speedSegments.sort((a, b) => a.startSec - b.startSec);
   renderSpeedSegments(); scheduleSave();
 }
