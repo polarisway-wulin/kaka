@@ -4965,8 +4965,12 @@ async function exportVideo(outputName = defaultExportName()) {
   const normalizedName = safeName(String(outputName || defaultExportName()).trim().replace(/\.(mp4|mov|m4v)$/i, ''));
   state.exportCancelRequested = false;
   state.exportJobId = '';
+  let exportSucceeded = false;
   el.stageLoading.hidden = false;
   $('#export-modal').hidden = false;
+  $('#export-label').firstChild.textContent = '正在导出视频 ';
+  $('#cancel-export').hidden = false;
+  $('#close-export-success').hidden = true;
   setExportProgress(0, '正在准备视频');
   $('#export-video').disabled = true;
   const form = new FormData();
@@ -5005,13 +5009,18 @@ async function exportVideo(outputName = defaultExportName()) {
       toast(`视频已保存到“${state.exportDirectoryHandle.name}”。`);
     } else downloadBlob(blob, filename);
     setExportProgress(100, '导出完成');
+    exportSucceeded = true;
+    $('#export-label').firstChild.textContent = '导出成功 ';
+    $('#export-detail').textContent = `视频“${filename}”已保存，可关闭此提示继续操作。`;
+    $('#cancel-export').hidden = true;
+    $('#close-export-success').hidden = false;
     statusText(el.renderStatus, 'MP4 已导出。', 'success');
   } catch (error) {
     if (error.name === 'AbortError' || state.exportCancelRequested) statusText(el.renderStatus, '已取消导出。', '');
     else statusText(el.renderStatus, `导出失败：${error.message}`, 'error');
   } finally {
     state.exportXhr = null; state.exportJobId = ''; state.exportCancelRequested = false;
-    setTimeout(() => { $('#export-modal').hidden = true; }, 500);
+    if (!exportSucceeded) setTimeout(() => { $('#export-modal').hidden = true; }, 500);
     el.stageLoading.hidden = true; updateActions();
   }
 }
@@ -5945,6 +5954,7 @@ function registerEvents() {
   $('#record-clicks').addEventListener('click', () => { void toggleClickRecording(); });
   $('#choose-export-directory').addEventListener('click', chooseExportDirectory);
   $('#cancel-export').addEventListener('click', cancelExport);
+  $('#close-export-success').addEventListener('click', () => { $('#export-modal').hidden = true; });
   $('#fullscreen-preview').addEventListener('click', togglePreviewFullscreen);
   $('#fullscreen-exit').addEventListener('click', exitPreviewFullscreen);
   el.stepOverlay.addEventListener('pointerdown', beginCardDrag);
