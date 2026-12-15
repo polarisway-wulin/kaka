@@ -1282,6 +1282,7 @@ async function restoreProjectAssets(projectId, project) {
       still.file = asset.file;
       still.url = URL.createObjectURL(asset.file);
       still.name = asset.name || still.name;
+      void preloadStillPreviewImage(still.url);
     }
   }
   state.stepAudioFiles.clear();
@@ -2393,6 +2394,24 @@ function positionStillPreview() {
   el.stillPreview.style.height = `${video.height}px`;
 }
 
+const stillPreviewImageLoads = new Map();
+function preloadStillPreviewImage(url) {
+  if (!url) return Promise.resolve(false);
+  if (stillPreviewImageLoads.has(url)) return stillPreviewImageLoads.get(url);
+  const image = new Image();
+  image.src = url;
+  const pending = (typeof image.decode === 'function'
+    ? image.decode()
+    : new Promise((resolve, reject) => {
+      if (image.complete) return image.naturalWidth ? resolve() : reject(new Error('图片解码失败'));
+      image.addEventListener('load', resolve, { once: true });
+      image.addEventListener('error', () => reject(new Error('图片解码失败')), { once: true });
+    })).then(() => true).catch(() => false);
+  stillPreviewImageLoads.set(url, pending);
+  if (stillPreviewImageLoads.size > 12) stillPreviewImageLoads.delete(stillPreviewImageLoads.keys().next().value);
+  return pending;
+}
+
 function styleIntroPreviewText() {
   const scale = state.width ? videoContentRect().width / state.width : 1;
   el.stillPreviewText.style.fontSize = `${state.intro.textSize * scale}px`;
@@ -2457,9 +2476,23 @@ function renderStillPreview(mode, position = state.previewTime) {
   state.previewTime = position;
   el.stillPreview.hidden = false;
   positionStillPreview();
-  el.stillPreviewImage.hidden = !still.url;
-  if (still.url) el.stillPreviewImage.src = still.url;
-  el.stillPreviewMissing.hidden = Boolean(still.url);
+  if (still.url) {
+    const imageUrl = still.url;
+    const sourceChanged = el.stillPreviewImage.src !== imageUrl;
+    if (sourceChanged) {
+      el.stillPreviewImage.hidden = true;
+      el.stillPreviewImage.src = imageUrl;
+    }
+    el.stillPreviewMissing.hidden = true;
+    void preloadStillPreviewImage(imageUrl).then(ready => {
+      if (state.previewMode !== mode || still.url !== imageUrl || el.stillPreview.hidden) return;
+      el.stillPreviewImage.hidden = !ready;
+      el.stillPreviewMissing.hidden = ready;
+    });
+  } else {
+    el.stillPreviewImage.hidden = true;
+    el.stillPreviewMissing.hidden = false;
+  }
   el.stillPreviewText.innerHTML = mode === 'intro' ? introTitleMarkup(state.intro.text, state.intro.textColorRanges, state.intro.textColor) : '';
   el.stillPreviewText.hidden = mode !== 'intro' || !state.intro.text.trim();
   renderStillPreviewSections(mode === 'intro' ? state.intro.sections : []);
@@ -2726,6 +2759,7 @@ function setStillImage(mode, file, { fromDefault = false } = {}) {
   if (file.size > 30 * 1024 * 1024) return toast('单张片头或片尾图片不能超过 30 MB。', 'warn');
   if (still.url) URL.revokeObjectURL(still.url);
   still.file = file; still.name = file.name; still.url = URL.createObjectURL(file); still.defaultImageApplied = fromDefault;
+  void preloadStillPreviewImage(still.url);
   syncStillSettingsDialog();
   void writeProjectAsset(state.projectId, 'still', mode, file, file.name).catch(() => toast('片头片尾图片暂存失败，切换项目后可能需要重新选择。', 'warn'));
   if (state.videoFile && ((mode === 'intro' && state.previewTime < .05) || state.previewMode === mode)) {
@@ -5989,7 +6023,7 @@ function registerEvents() {
         else {
           const lastEnd = state.trimRanges.at(-1)?.endSec ?? state.duration;
           const wasRecording = state.clickRecording;
-          el.videoPlayer.pause(); el.videoPlayer.currentTime = lastEnd; state.currentTime = lastEnd;
+          el.videoPlayer.pause(); state.currentTime = lastEnd;
           if (state.clickRecording) finishClickRecording(false);
           state.previewTime = introDuration() + mainOutputDuration();
           if (state.outro.name && !wasRecording) { renderStillPreview('outro', state.previewTime); startStillPlayback('outro'); }
@@ -5999,7 +6033,7 @@ function registerEvents() {
         if (nextRange) { el.videoPlayer.currentTime = nextRange.startSec; state.currentTime = nextRange.startSec; }
         else {
           const wasRecording = state.clickRecording;
-          el.videoPlayer.pause(); el.videoPlayer.currentTime = range.endSec; state.currentTime = range.endSec;
+          el.videoPlayer.pause(); state.currentTime = range.endSec;
           if (state.clickRecording) finishClickRecording(false);
           state.previewTime = introDuration() + mainOutputDuration();
           if (state.outro.name && !wasRecording) { renderStillPreview('outro', state.previewTime); startStillPlayback('outro'); }
