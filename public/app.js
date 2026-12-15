@@ -2414,6 +2414,9 @@ function updateTransportReadout() {
   el.seekBar.min = '0'; el.fullscreenSeek.min = '0';
   el.seekBar.max = String(total); el.fullscreenSeek.max = String(total);
   el.seekBar.value = String(state.previewTime); el.fullscreenSeek.value = String(state.previewTime);
+  const progress = total > 0 ? `${clamp(state.previewTime / total * 100, 0, 100)}%` : '0%';
+  el.seekBar.style.setProperty('--seek-progress', progress);
+  el.fullscreenSeek.style.setProperty('--seek-progress', progress);
 }
 
 function updateTransportDuration() {
