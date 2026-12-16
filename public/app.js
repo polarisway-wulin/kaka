@@ -6415,18 +6415,23 @@ async function initStudio() {
 }
 
 function alignProjectHeadingToPreview() {
-  const heading = $('.project-heading'), previewTitle = $('.preview-title'), actions = $('.top-actions');
-  if (!heading || !previewTitle || !actions) return;
+  const heading = $('.project-heading'), previewTitle = $('.preview-title'), actions = $('.top-actions'), brand = $('.brand');
+  if (!heading || !previewTitle || !actions || !brand) return;
   if (window.matchMedia('(max-width: 980px)').matches) {
     heading.style.removeProperty('transform');
     return;
   }
+  heading.style.removeProperty('transform');
   const headingRect = heading.getBoundingClientRect();
+  const brandRect = brand.getBoundingClientRect();
   const titleInputRect = $('#project-title').getBoundingClientRect();
   const actionsRect = actions.getBoundingClientRect();
   const targetLeft = previewTitle.getBoundingClientRect().left;
-  const maxShift = Math.max(0, actionsRect.left - 10 - titleInputRect.right);
-  heading.style.transform = `translateX(${Math.min(targetLeft - headingRect.left, maxShift)}px)`;
+  const minShift = brandRect.right + 12 - headingRect.left;
+  const maxShift = actionsRect.left - 10 - titleInputRect.right;
+  if (maxShift < minShift) return;
+  const shift = Math.max(minShift, Math.min(targetLeft - headingRect.left, maxShift));
+  heading.style.transform = `translateX(${shift}px)`;
 }
 
 function showAccessGate(message = '') {
