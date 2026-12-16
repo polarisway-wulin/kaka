@@ -1297,7 +1297,7 @@ async function createProject() {
   try { localStorage.setItem(ACTIVE_PROJECT_KEY, id); } catch {}
   $('#project-manager-dialog').close();
   resetProject({ silent: true });
-  state.title = title; state.titleManuallyEdited = true; el.projectTitle.value = title;
+  state.title = title; state.titleManuallyEdited = false; el.projectTitle.value = title;
   renderAll(); void queueProjectSnapshotSave(snapshot(), id); renderProjectLibrary();
   toast('已新建本机项目；导入视频后即可开始剪辑。');
 }
@@ -4448,6 +4448,13 @@ function firstImportedVideoName(clips = state.videoClips) {
   }, null)?.clip;
   return safeName(String(first?.name || '').replace(/\.(mp4|mov|m4v)$/i, '').trim());
 }
+function isGeneratedProjectTitle(title) {
+  const value = String(title || '').trim();
+  if (!value.startsWith('新项目 ')) return false;
+  const suffix = value.slice('新项目 '.length).trim();
+  return /^\d{4}[/-]\d{1,2}[/-]\d{1,2}(?:\b|\s)/.test(suffix)
+    || /^\d{1,2}[/-]\d{1,2}[/-]\d{4}(?:\b|\s|,)/.test(suffix);
+}
 function defaultExportName() {
   const projectName = safeName(String(state.title || '').trim());
   if (projectName && projectName !== '未命名教程') return projectName;
@@ -5198,7 +5205,7 @@ function loadProject(project, { showRestore = false } = {}) {
   state.videoClips = Array.isArray(project.videoClips) && project.videoClips.length
     ? project.videoClips.map((clip, index) => ({ id: clip.id || uid(), name: String(clip.name || ''), size: Number(clip.size || 0), durationSec: Number(clip.durationSec || 0), width: Number(clip.width || 0), height: Number(clip.height || 0), importOrder: Number.isFinite(Number(clip.importOrder)) ? Number(clip.importOrder) : index, file: null }))
     : state.videoName ? [{ id: uid(), name: state.videoName, size: 0, durationSec: Number(project.duration || 0), width: Number(project.width || 0), height: Number(project.height || 0), file: null }] : [];
-  state.titleManuallyEdited = project.titleManuallyEdited === true || (project.titleManuallyEdited == null && state.title !== '未命名教程');
+  state.titleManuallyEdited = !isGeneratedProjectTitle(state.title) && (project.titleManuallyEdited === true || (project.titleManuallyEdited == null && state.title !== '未命名教程'));
   if (!state.titleManuallyEdited && state.videoClips.length) state.title = firstImportedVideoName(state.videoClips) || state.title;
   state.clipReorderId = '';
   renderVideoClipList();
