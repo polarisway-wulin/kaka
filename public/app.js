@@ -3754,6 +3754,7 @@ function renderClickEffect() {
   const pausedMask = state.clickRecording && state.clickRecordingPausedForMask;
   $('#mask-record-controls').hidden = !pausedMask;
   $('#record-clicks').hidden = pausedMask;
+  $('.record-click-row').classList.toggle('is-recording', state.clickRecording && !pausedMask);
   $('#recording-playback-controls').hidden = !state.clickRecording || pausedMask;
   $('#pause-click-recording').textContent = el.videoPlayer.paused ? '▶　继续录制' : 'Ⅱ　暂停录制';
   const recordMaskPoint = allClickPoints().find(point => point.id === state.maskDrawTargetId);
@@ -4006,9 +4007,15 @@ async function continueClickRecording() {
 async function toggleClickRecordingPlayback() {
   if (!state.clickRecording || state.clickRecordingPausedForMask || state.maskDrawing) return;
   if (el.videoPlayer.paused) {
+    state.previewMode = 'main';
+    state.currentTime = clamp(el.videoPlayer.currentTime || state.currentTime, 0, Math.max(0, state.duration - .02));
+    state.previewTime = introDuration() + mainOutputAtSource(state.currentTime);
+    state.lastPlaybackSourceTime = state.currentTime;
     try { await el.videoPlayer.play(); }
     catch { toast('无法继续播放录屏，请检查视频文件。', 'error'); }
   } else {
+    state.outputPlaying = false;
+    setOutputPlaying(false);
     el.videoPlayer.pause();
   }
   renderClickEffect(); updateActions(); saveProjectImmediately();

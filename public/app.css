@@ -358,9 +358,10 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .effect-point-actions .secondary-button { flex: 1; }
 .effect-point-actions .secondary-button.is-on { color: #226b9d; background: #d9effd; }
 .record-click-row { margin-bottom: 7px; }
+.record-click-row.is-recording { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .record-click-row .secondary-button { width: 100%; }
 .record-click-row .secondary-button.is-recording { color: #a83342; background: #fff0f1; }
-.recording-playback-controls { margin: 0 0 7px; }
+.recording-playback-controls { min-width: 0; }
 .recording-playback-controls .secondary-button { width: 100%; }
 .card-width-control { display: grid; grid-template-columns: minmax(0,1fr) 58px; align-items: center; gap: 8px; }
 .card-width-control input[type="number"] { width: 58px; min-width: 0; padding: 5px 4px; text-align: center; font-variant-numeric: tabular-nums; }
