@@ -7,6 +7,7 @@ const PROJECT_INDEX_KEY = 'multikee-tutorial-studio-project-index-v1';
 const ACTIVE_PROJECT_KEY = 'multikee-tutorial-studio-active-project-v1';
 const PROJECT_LIBRARY_VIEW_KEY = 'multikee-tutorial-studio-project-library-view-v1';
 const PROJECT_LIBRARY_COUNT_KEY = 'multikee-tutorial-studio-project-library-count-v1';
+const EXPORT_HISTORY_KEY = 'multikee-tutorial-studio-export-history-v1';
 const PROJECT_SNAPSHOT_PREFIX = 'multikee-tutorial-studio-project-v1:';
 const TYPOGRAPHY_KEY = 'multikee-tutorial-studio-typography-v1';
 const MASK_RADIUS_DEFAULT_KEY = 'multikee-tutorial-studio-mask-radius-default-v1';
@@ -28,6 +29,7 @@ const PROJECT_ASSET_STORE = 'project-assets';
 const VIDEO_TEXT_STYLE_DEFAULT_KEY = 'multikee-tutorial-studio-video-text-style-default-v1';
 const STILL_IMAGE_DEFAULTS_KEY = 'multikee-tutorial-still-image-defaults-v1';
 const PROJECT_STATUS_OPTIONS = [['completed', '已完成'], ['editing', '剪辑中'], ['pending', '待剪辑']];
+const EXPORT_STATUS_OPTIONS = { success: '成功', failure: '失败', cancelled: '已取消' };
 const API_BASE_URL = String(window.APP_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
 const DEFAULT_TYPOGRAPHY = { fontFamily: 'PingFang SC', titleSize: 23, descriptionSize: 16 };
 const LIGHTER_BACKGROUND_PRESETS = new Map([
@@ -680,6 +682,39 @@ function withTimeout(promise, milliseconds, message) {
 
 function normalizeProjectStatus(value) {
   return PROJECT_STATUS_OPTIONS.some(([status]) => status === value) ? value : 'pending';
+}
+
+function readExportHistory() {
+  try {
+    const records = JSON.parse(localStorage.getItem(EXPORT_HISTORY_KEY) || '[]');
+    return Array.isArray(records) ? records.filter(item => item && item.id).map(item => ({
+      id: String(item.id), exportedAt: Number(item.exportedAt) || 0,
+      projectTitle: String(item.projectTitle || '未命名教程'), fileName: String(item.fileName || ''),
+      location: String(item.location || '浏览器默认下载位置'),
+      status: Object.hasOwn(EXPORT_STATUS_OPTIONS, item.status) ? item.status : 'failure',
+      detail: String(item.detail || ''),
+    })).sort((a, b) => b.exportedAt - a.exportedAt) : [];
+  } catch { return []; }
+}
+
+function saveExportHistoryRecord(record) {
+  const records = [record, ...readExportHistory()].slice(0, 100);
+  try { localStorage.setItem(EXPORT_HISTORY_KEY, JSON.stringify(records)); }
+  catch { toast('导出已结束，但本机导出记录无法保存。', 'warn'); }
+}
+
+function renderExportHistory() {
+  const records = readExportHistory();
+  const list = $('#export-history-list');
+  list.innerHTML = records.length ? records.map(record => `
+    <article class="export-history-row">
+      <div class="export-history-file"><strong>${esc(record.fileName || '未命名视频.mp4')}</strong><small>${esc(record.projectTitle)}</small></div>
+      <time datetime="${new Date(record.exportedAt).toISOString()}">${new Date(record.exportedAt).toLocaleString()}</time>
+      <span class="export-history-location" title="${esc(record.location)}">${esc(record.location)}</span>
+      <span class="export-history-status is-${record.status}">${EXPORT_STATUS_OPTIONS[record.status]}</span>
+      ${record.detail ? `<small class="export-history-detail" title="${esc(record.detail)}">${esc(record.detail)}</small>` : ''}
+    </article>`).join('') : '<p class="export-history-empty">还没有导出记录。</p>';
+  $('#export-history-dialog').showModal();
 }
 
 function readProjectIndex() {
@@ -5028,6 +5063,9 @@ async function exportVideo(outputName = defaultExportName()) {
   if (state.clickRecording) finishClickRecording(true);
   if (!state.videoFile) return;
   const normalizedName = safeName(String(outputName || defaultExportName()).trim().replace(/\.(mp4|mov|m4v)$/i, ''));
+  const projectTitle = String(state.title || '未命名教程');
+  const exportLocation = state.exportDirectoryHandle?.name ? `所选文件夹：${state.exportDirectoryHandle.name}` : '浏览器默认下载位置';
+  let exportStatus = 'failure', exportDetail = '';
   state.exportCancelRequested = false;
   state.exportJobId = '';
   let exportSucceeded = false;
@@ -5079,12 +5117,19 @@ async function exportVideo(outputName = defaultExportName()) {
     $('#export-detail').textContent = `视频“${filename}”已保存，可关闭此提示继续操作。`;
     $('#cancel-export').hidden = true;
     $('#close-export-success').hidden = false;
+    exportStatus = 'success';
     statusText(el.renderStatus, 'MP4 已导出。', 'success');
   } catch (error) {
-    if (error.name === 'AbortError' || state.exportCancelRequested) statusText(el.renderStatus, '已取消导出。', '');
-    else statusText(el.renderStatus, `导出失败：${error.message}`, 'error');
+    if (error.name === 'AbortError' || state.exportCancelRequested) {
+      exportStatus = 'cancelled'; exportDetail = '导出任务已取消。';
+      statusText(el.renderStatus, '已取消导出。', '');
+    } else {
+      exportStatus = 'failure'; exportDetail = String(error.message || '导出失败。');
+      statusText(el.renderStatus, `导出失败：${error.message}`, 'error');
+    }
   } finally {
     state.exportXhr = null; state.exportJobId = ''; state.exportCancelRequested = false;
+    saveExportHistoryRecord({ id: uid(), exportedAt: Date.now(), projectTitle, fileName: `${normalizedName}.mp4`, location: exportLocation, status: exportStatus, detail: exportDetail });
     if (!exportSucceeded) setTimeout(() => { $('#export-modal').hidden = true; }, 500);
     el.stageLoading.hidden = true; updateActions();
   }
@@ -6039,6 +6084,8 @@ function registerEvents() {
   });
   $('#export-name-cancel').addEventListener('click', () => $('#export-name-dialog').close());
   $('#export-name-close').addEventListener('click', () => $('#export-name-dialog').close());
+  $('#export-history-open').addEventListener('click', renderExportHistory);
+  $('#export-history-close').addEventListener('click', () => $('#export-history-dialog').close());
   $('#record-clicks').addEventListener('click', () => { void toggleClickRecording(); });
   $('#choose-export-directory').addEventListener('click', chooseExportDirectory);
   $('#cancel-export').addEventListener('click', cancelExport);

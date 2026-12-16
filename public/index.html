@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=118">
+    <link rel="stylesheet" href="./app.css?v=119">
   </head>
   <body>
     <template id="access-gate-template">
@@ -43,6 +43,7 @@
           <button id="project-manager-open" class="icon-text-button project-manager-trigger" type="button">项目管理</button>
           <button id="project-save" class="icon-text-button" type="button">保存</button>
           <button id="choose-export-directory" class="icon-text-button" type="button" title="选择视频保存位置">导出位置</button>
+          <button id="export-history-open" class="icon-text-button" type="button">导出记录</button>
           <button id="access-logout" class="icon-text-button" type="button" hidden>退出</button>
           <button id="export-video" class="primary-button" type="button" disabled>导出视频</button>
         </div>
@@ -605,6 +606,14 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=208"></script>
+    <dialog id="export-history-dialog" class="modal-dialog export-history-dialog">
+      <div class="modal-content">
+        <div class="modal-header"><h2>导出记录</h2><button id="export-history-close" class="close-button" type="button" aria-label="关闭">×</button></div>
+        <div class="export-history-columns" aria-hidden="true"><span>项目 / 文件</span><span>导出时间</span><span>导出位置</span><span>状态</span></div>
+        <div id="export-history-list" class="export-history-list"></div>
+      </div>
+    </dialog>
+
+    <script type="module" src="./app.js?v=211"></script>
   </body>
 </html>
