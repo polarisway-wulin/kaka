@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=130">
+    <link rel="stylesheet" href="./app.css?v=132">
   </head>
   <body>
     <template id="access-gate-template">
@@ -503,6 +503,13 @@
           <button id="project-create" class="primary-button project-create-button" type="button">+ 新建项目</button>
         </div>
         <div id="project-library-list" class="project-library-list"></div>
+        <p class="project-library-hint">右键项目卡片可更改状态；卡片右上角印章显示当前状态。</p>
+        <div id="project-status-menu" class="project-status-menu" role="menu" aria-label="设置项目状态" hidden>
+          <strong>项目状态</strong>
+          <button type="button" role="menuitemradio" data-project-status-choice="completed"><i class="project-status-menu-dot completed"></i><span>已完成</span><b>✓</b></button>
+          <button type="button" role="menuitemradio" data-project-status-choice="editing"><i class="project-status-menu-dot editing"></i><span>剪辑中</span><b>✓</b></button>
+          <button type="button" role="menuitemradio" data-project-status-choice="pending"><i class="project-status-menu-dot pending"></i><span>待剪辑</span><b>✓</b></button>
+        </div>
       </div>
     </dialog>
 
@@ -615,6 +622,6 @@
       </div>
     </dialog>
 
-    <script type="module" src="./app.js?v=221"></script>
+    <script type="module" src="./app.js?v=223"></script>
   </body>
 </html>

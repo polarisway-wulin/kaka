@@ -1116,6 +1116,7 @@ async function deleteProjectAssetsAndClips(projectId, projectClips = []) {
 }
 
 let projectLibraryRenderRevision = 0;
+let projectStatusMenuProjectId = '';
 
 function projectCoverCrop(imageWidth, imageHeight, canvasWidth, canvasHeight) {
   const aspect = canvasWidth / canvasHeight;
@@ -1327,14 +1328,19 @@ function renderProjectLibrary() {
   } catch {}
   $('#project-count-period').value = countPeriod;
   const list = $('#project-library-list');
-  list.innerHTML = projects.map(project => `
-    <article class="project-library-card${project.isCopy === true || /(?:\s-\s副本)+$/.test(String(project.title || '')) ? ' is-copy' : ''}" data-library-project="${esc(project.id)}">
+  list.innerHTML = projects.map(project => {
+    const status = normalizeProjectStatus(project.status);
+    const statusLabel = PROJECT_STATUS_OPTIONS.find(([value]) => value === status)?.[1] || '待剪辑';
+    return `
+    <article class="project-library-card${project.isCopy === true || /(?:\s-\s副本)+$/.test(String(project.title || '')) ? ' is-copy' : ''}" data-library-project="${esc(project.id)}" tabindex="0">
       <div class="project-cover-wrap">
         <div class="project-cover-title" data-project-cover-title>${esc(project.title || '未命名教程')}</div>
       </div>
-      <div class="project-library-copy"><strong data-project-title>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><label class="project-status-control" data-status="${normalizeProjectStatus(project.status)}"><span class="project-status-dot" aria-hidden="true"></span><select data-project-status="${esc(project.id)}" aria-label="设置项目${esc(project.title)}状态">${PROJECT_STATUS_OPTIONS.map(([status, label]) => `<option value="${status}" ${normalizeProjectStatus(project.status) === status ? 'selected' : ''}>${label}</option>`).join('')}</select></label><small data-project-meta>${project.size && project.duration ? `${(project.size / 1048576).toFixed(1)} MB  ·  ${timeText(project.duration)}` : project.videoName ? '正在读取视频信息' : '尚未导入视频'}</small><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
+      <span class="project-status-stamp" data-project-status-stamp="${esc(project.id)}" data-status="${status}" title="${statusLabel}" aria-label="项目状态：${statusLabel}">${statusLabel}</span>
+      <div class="project-library-copy"><strong data-project-title>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><small data-project-meta>${project.size && project.duration ? `${(project.size / 1048576).toFixed(1)} MB  ·  ${timeText(project.duration)}` : project.videoName ? '正在读取视频信息' : '尚未导入视频'}</small><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
       <div class="project-card-actions"><button class="secondary-button project-open-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button><button class="text-button project-copy-button" type="button" data-project-copy="${esc(project.id)}">复制</button><button class="danger-text-button project-delete-button" type="button" data-project-delete="${esc(project.id)}" title="删除前先切换到其他项目" ${projects.length <= 1 || project.id === state.projectId ? 'disabled' : ''}>删除</button></div>
-    </article>`).join('');
+    </article>`;
+  }).join('');
 
   const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
     for (const entry of entries) {
@@ -5514,8 +5520,16 @@ function moveInspectorTab(tab, direction) {
 function registerEvents() {
   restoreInspectorTabOrder();
   const projectDialog = $('#project-manager-dialog');
+  const projectStatusMenu = $('#project-status-menu');
   $('#project-manager-open').addEventListener('click', () => { renderProjectLibrary(); projectDialog.showModal(); });
   $('#project-manager-close').addEventListener('click', () => projectDialog.close());
+  projectDialog.addEventListener('click', event => {
+    if (!projectStatusMenu.hidden && !event.target.closest('#project-status-menu')) projectStatusMenu.hidden = true;
+  });
+  projectDialog.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || projectStatusMenu.hidden) return;
+    event.preventDefault(); event.stopPropagation(); projectStatusMenu.hidden = true;
+  });
   $('#project-create').addEventListener('click', () => { void createProject(); });
   $('#project-search').addEventListener('input', () => applyProjectLibraryFilters());
   $('#project-status-filter').addEventListener('change', () => applyProjectLibraryFilters());
@@ -5539,18 +5553,44 @@ function registerEvents() {
     const remove = event.target.closest('[data-project-delete]');
     if (remove && !remove.disabled) void deleteProject(remove.dataset.projectDelete);
   });
-  $('#project-library-list').addEventListener('change', event => {
-    const statusSelect = event.target.closest('[data-project-status]');
-    if (!statusSelect) return;
-    const projects = readProjectIndex();
-    const project = projects.find(item => item.id === statusSelect.dataset.projectStatus);
+  $('#project-library-list').addEventListener('contextmenu', event => {
+    const card = event.target.closest('[data-library-project]');
+    if (!card) return;
+    const project = readProjectIndex().find(item => item.id === card.dataset.libraryProject);
     if (!project) return;
-    project.status = normalizeProjectStatus(statusSelect.value);
+    event.preventDefault();
+    projectStatusMenuProjectId = project.id;
+    const status = normalizeProjectStatus(project.status);
+    for (const button of projectStatusMenu.querySelectorAll('[data-project-status-choice]')) {
+      const active = button.dataset.projectStatusChoice === status;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-checked', String(active));
+    }
+    projectStatusMenu.hidden = false;
+    const bounds = projectStatusMenu.getBoundingClientRect();
+    projectStatusMenu.style.left = `${Math.max(8, Math.min(event.clientX, window.innerWidth - bounds.width - 8))}px`;
+    projectStatusMenu.style.top = `${Math.max(8, Math.min(event.clientY, window.innerHeight - bounds.height - 8))}px`;
+  });
+  projectStatusMenu.addEventListener('click', event => {
+    const choice = event.target.closest('[data-project-status-choice]');
+    if (!choice || !projectStatusMenuProjectId) return;
+    const projects = readProjectIndex();
+    const project = projects.find(item => item.id === projectStatusMenuProjectId);
+    if (!project) return;
+    const nextStatus = normalizeProjectStatus(choice.dataset.projectStatusChoice);
+    if (project.status === nextStatus) {
+      projectStatusMenu.hidden = true;
+      projectStatusMenuProjectId = '';
+      return;
+    }
+    project.status = nextStatus;
     project.updatedAt = Date.now();
-    writeProjectIndex(projects);
-    const statusControl = statusSelect.closest('.project-status-control');
-    if (statusControl) statusControl.dataset.status = project.status;
-    applyProjectLibraryFilters(projects);
+    if (!writeProjectIndex(projects)) return;
+    projectStatusMenu.hidden = true;
+    projectStatusMenuProjectId = '';
+    renderProjectLibrary();
+    const statusLabel = PROJECT_STATUS_OPTIONS.find(([status]) => status === nextStatus)?.[1] || '待剪辑';
+    toast(`项目已标记为“${statusLabel}”。`, 'success');
   });
   let videoPickerMode = 'append';
   $('#left-tab-video').addEventListener('click', () => setLeftWorkflowTab('video'));
