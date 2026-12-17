@@ -790,6 +790,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .project-library-card:hover { border-color: #b5aff1; box-shadow: 0 4px 16px rgba(35,31,80,.09); transform: translateY(-1px); }
 .project-cover-wrap { display: grid; place-items: center; box-sizing: border-box; aspect-ratio: 16 / 10; overflow: hidden; padding: 18px; background: #fff; }
 .project-cover-title { display: -webkit-box; width: 100%; overflow: hidden; color: #252832; font-size: clamp(16px, 1.45vw, 24px); font-weight: 700; line-height: 1.35; text-align: center; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.project-library-card.is-copy .project-cover-title, .project-library-card.is-copy .project-library-copy strong { color: #2563eb; }
 .project-library-copy { display: grid; gap: 4px; min-width: 0; padding: 9px 10px 6px; }
 .project-library-copy strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .project-library-copy small { overflow: hidden; color: var(--muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }

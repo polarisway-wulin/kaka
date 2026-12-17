@@ -799,8 +799,9 @@ function updateProjectIndexEntry(projectId, project = snapshot()) {
   const projects = readProjectIndex();
   const index = projects.findIndex(item => item.id === projectId);
   const previous = projects[index];
+  const title = String(project.title || '未命名教程');
   const entry = {
-    id: projectId, title: String(project.title || '未命名教程'), createdAt: previous?.createdAt || previous?.updatedAt || Date.now(), updatedAt: Date.now(), status: previous?.status || 'pending',
+    id: projectId, title, isCopy: previous?.isCopy === true || project.isCopy === true || /(?:\s-\s副本)+$/.test(title), createdAt: previous?.createdAt || previous?.updatedAt || Date.now(), updatedAt: Date.now(), status: previous?.status || 'pending',
     videoName: String(project.videoName || ''), duration: projectOutputDuration(project),
     size: (project.videoClips || []).reduce((sum, clip) => sum + (Number(clip.size) || 0), 0),
   };
@@ -1022,13 +1023,14 @@ async function duplicateProject(projectId) {
     const suffix = ' - 副本';
     copy.projectId = copyId;
     copy.title = `${String(source.title || '未命名教程').slice(0, 60 - suffix.length)}${suffix}`;
+    copy.isCopy = true;
     copy.titleManuallyEdited = true;
     copy.videoClips = copiedClips || [];
     const missingAssets = await copyProjectAssets(projectId, copyId, source);
     await putProjectRecord({ id: copyId, title: copy.title, updatedAt: createdAt, project: copy });
     try { localStorage.setItem(`${PROJECT_SNAPSHOT_PREFIX}${copyId}`, JSON.stringify(copy)); } catch {}
     const projects = readProjectIndex();
-    projects.unshift({ id: copyId, title: copy.title, createdAt, updatedAt: createdAt, status: 'pending', videoName: copy.videoName || '', duration: projectOutputDuration(copy), size: copy.videoClips.reduce((sum, clip) => sum + (Number(clip.size) || 0), 0) });
+    projects.unshift({ id: copyId, title: copy.title, isCopy: true, createdAt, updatedAt: createdAt, status: 'pending', videoName: copy.videoName || '', duration: projectOutputDuration(copy), size: copy.videoClips.reduce((sum, clip) => sum + (Number(clip.size) || 0), 0) });
     if (!writeProjectIndex(projects)) throw new Error('副本已准备好，但项目列表无法保存；请检查本机存储空间。');
     copyIndexed = true;
     renderProjectLibrary();
@@ -1301,6 +1303,7 @@ async function hydrateProjectCard(card, project, revision) {
   catch { saved = null; }
   if (revision !== projectLibraryRenderRevision || !card.isConnected) return;
   const title = String(saved?.title || project.title || '未命名教程');
+  card.classList.toggle('is-copy', project.isCopy === true || saved?.isCopy === true || /(?:\s-\s副本)+$/.test(title));
   card.querySelector('[data-project-cover-title]').textContent = title;
   card.querySelector('[data-project-title]').textContent = `${title}${project.id === state.projectId ? ' · 当前' : ''}`;
   const clips = Array.isArray(saved?.videoClips) ? saved.videoClips : [];
@@ -1324,7 +1327,7 @@ function renderProjectLibrary() {
   $('#project-count-period').value = countPeriod;
   const list = $('#project-library-list');
   list.innerHTML = projects.map(project => `
-    <article class="project-library-card" data-library-project="${esc(project.id)}">
+    <article class="project-library-card${project.isCopy === true || /(?:\s-\s副本)+$/.test(String(project.title || '')) ? ' is-copy' : ''}" data-library-project="${esc(project.id)}">
       <div class="project-cover-wrap">
         <div class="project-cover-title" data-project-cover-title>${esc(project.title || '未命名教程')}</div>
       </div>
