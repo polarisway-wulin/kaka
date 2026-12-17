@@ -1066,7 +1066,7 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
     updateRenderJob(job, 16 + (index + 1) / steps.length * 14, `按前台样式渲染步骤卡 ${index + 1}/${steps.length}`);
   }
 
-  const clickEnabled = Boolean(project.effectTwo?.enabled || project.persistentHand?.enabled);
+  const clickEnabled = Boolean(project.effectTwo?.enabled || project.persistentHand?.enabled || project.effectThree?.enabled);
   const clickRenders = [];
   const maskOverlays = [];
   const videoTextOverlays = [];
@@ -1086,13 +1086,6 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
       ...point,
       step,
     }))).map(({ step, ...point }) => ({ step, point })));
-  }
-  if (project.effectThree?.enabled) {
-    const stepMarkers = steps.flatMap(step => (Array.isArray(step.clickPoints) ? step.clickPoints : step.clickPoint ? [step.clickPoint] : []).map(point => ({ step, point })));
-    const videoMarkers = (Array.isArray(project.videoClickPoints) ? project.videoClickPoints : []).map(point => ({
-      step: steps.find(step => point.time >= step.startSec && point.time < step.endSec) || { startSec: 0, endSec: duration }, point,
-    }));
-    markers.push(...dedupeClickPoints([...stepMarkers, ...videoMarkers].map(({ step, point }) => ({ ...point, step }))).map(({ step, ...point }) => ({ step, point })));
   }
   if (project.effectThree?.enabled) markers.sort((a, b) => Number(a.point.time) - Number(b.point.time));
   for (const [index, { step, point }] of markers.entries()) {
