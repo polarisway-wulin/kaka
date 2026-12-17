@@ -2857,12 +2857,12 @@ function renderIntroSectionEditor() {
       ? reminderFlag('showHeading', '封面显示名称', section.showHeading)
       : `<label class="check-control"><input type="checkbox" data-intro-section-show-heading="${esc(section.id)}" ${section.showHeading ? 'checked' : ''}><span>封面显示名称</span></label>`;
     const dividerControl = section.type === 'reminder' ? reminderFlag('showDivider', '显示上方分割线', section.showDivider) : '';
-    return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${esc(labels[section.type])}模块</strong>${backgroundControl}${remove}</header><div class="intro-section-heading-fields">${headingControl}${dividerControl}${indentToggle}<input type="text" maxlength="24" data-intro-section-heading="${esc(section.id)}" value="${esc(heading)}" placeholder="模块名称"></div><textarea maxlength="1600" data-intro-section-body="${esc(section.id)}" placeholder="填写${esc(labels[section.type])}内容；留空则不显示">${esc(section.body)}</textarea>${renderIntroCardControls(section.id, section.layout, section.style, { includeDefaultButtons: ['scene', 'reminder'].includes(section.type), defaultType: section.type })}</section>`;
+    return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${esc(labels[section.type])}模块</strong>${backgroundControl}${remove}</header><div class="intro-section-heading-fields">${headingControl}${dividerControl}${indentToggle}<input type="text" maxlength="24" data-intro-section-heading="${esc(section.id)}" value="${esc(heading)}" placeholder="模块名称"></div><textarea maxlength="1600" data-intro-section-body="${esc(section.id)}" placeholder="填写${esc(labels[section.type])}内容；留空则不显示">${esc(section.body)}</textarea>${renderIntroCardControls(section.id, section.layout, section.style, { includeDefaultButtons: ['scene', 'reminder'].includes(section.type), defaultType: section.type, openByDefault: ['scene', 'reminder'].includes(section.type) })}</section>`;
   }).join('');
   for (const button of $$('#intro-section-add-actions [data-add-intro-section]')) button.disabled = state.intro.sections.length >= 12;
 }
 
-function renderIntroCardControls(id, layout, style, { includeTypography = true, includeDefaultButtons = false, defaultType = 'scene' } = {}) {
+function renderIntroCardControls(id, layout, style, { includeTypography = true, includeDefaultButtons = false, defaultType = 'scene', openByDefault = false } = {}) {
   const inputWithDefault = (field, input) => `<div class="intro-card-default-field">${input}${includeDefaultButtons ? `<button class="tiny-text-button" type="button" data-intro-card-default="${esc(field)}" data-intro-card-default-type="${esc(defaultType)}" data-intro-card-default-id="${esc(id)}">设为默认</button>` : ''}</div>`;
   const setting = (field, label, input, inputId) => `<div class="intro-card-setting"><label for="${inputId}">${label}</label>${inputWithDefault(field, input)}</div>`;
   const fields = [
@@ -2879,7 +2879,7 @@ function renderIntroCardControls(id, layout, style, { includeTypography = true, 
       + setting('fontFamily', '字体', `<select id="${fontId}" data-intro-card-id="${esc(id)}" data-intro-card-field="fontFamily">${INTRO_FONT_CHOICES.map(([family, name]) => `<option value="${esc(family)}" ${style.fontFamily === family ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>`, fontId)
       + setting('color', '字体颜色', `<input id="${colorId}" type="color" value="${esc(style.color)}" data-intro-card-id="${esc(id)}" data-intro-card-field="color">`, colorId);
   })() : '';
-  return `<details class="intro-card-controls"><summary>卡片位置和大小${includeTypography ? '、文字样式' : ''}</summary><div class="intro-card-layout-fields">${layoutFields}${typographyFields}</div></details>`;
+  return `<details class="intro-card-controls"${openByDefault ? ' open' : ''}><summary>卡片位置和大小${includeTypography ? '、文字样式' : ''}</summary><div class="intro-card-layout-fields">${layoutFields}${typographyFields}</div></details>`;
 }
 
 function renderIntroFlowStyleControls(section) {
