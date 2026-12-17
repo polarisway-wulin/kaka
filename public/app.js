@@ -6,7 +6,6 @@ const STORAGE_KEY = 'multikee-tutorial-studio-project-v1';
 const PROJECT_INDEX_KEY = 'multikee-tutorial-studio-project-index-v1';
 const ACTIVE_PROJECT_KEY = 'multikee-tutorial-studio-active-project-v1';
 const PROJECT_LIBRARY_VIEW_KEY = 'multikee-tutorial-studio-project-library-view-v1';
-const PROJECT_LIBRARY_COUNT_KEY = 'multikee-tutorial-studio-project-library-count-v1';
 const PROJECT_LIBRARY_TIME_KEY = 'multikee-tutorial-studio-project-library-time-v1';
 const EXPORT_HISTORY_KEY = 'multikee-tutorial-studio-export-history-v1';
 const EXPORT_DIRECTORY_KEY = 'multikee-tutorial-studio-export-directory-v1';
@@ -1364,12 +1363,7 @@ function renderProjectLibrary() {
   const revision = ++projectLibraryRenderRevision;
   const projects = readProjectIndex().sort((a, b) => b.updatedAt - a.updatedAt);
   writeProjectIndex(projects);
-  let countPeriod = 'total';
-  try {
-    const savedPeriod = localStorage.getItem(PROJECT_LIBRARY_COUNT_KEY);
-    if (['total', 'month', 'year'].includes(savedPeriod)) countPeriod = savedPeriod;
-  } catch {}
-  $('#project-count-period').value = countPeriod;
+  renderProjectStats(projects);
   const list = $('#project-library-list');
   list.innerHTML = projects.map(project => {
     const status = normalizeProjectStatus(project.status);
@@ -1403,12 +1397,49 @@ function renderProjectLibrary() {
   applyProjectLibraryFilters(projects);
 }
 
+function renderProjectStats(projects) {
+  const dashboard = $('#project-stats-dashboard');
+  if (!dashboard) return;
+  const now = new Date();
+  const months = Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - 11 + index, 1);
+    return { year: date.getFullYear(), month: date.getMonth(), count: 0, label: `${date.getMonth() + 1}月` };
+  });
+  const monthLookup = new Map(months.map((item, index) => [`${item.year}-${item.month}`, index]));
+  let currentMonth = 0, currentYear = 0;
+  for (const project of projects) {
+    const createdAt = Number(project.createdAt || project.updatedAt) || 0;
+    if (!createdAt) continue;
+    const created = new Date(createdAt);
+    if (!Number.isFinite(created.getTime())) continue;
+    if (created.getFullYear() === now.getFullYear() && created.getMonth() === now.getMonth()) currentMonth += 1;
+    if (created.getFullYear() === now.getFullYear()) currentYear += 1;
+    const index = monthLookup.get(`${created.getFullYear()}-${created.getMonth()}`);
+    if (index != null) months[index].count += 1;
+  }
+  const maxCount = Math.max(1, ...months.map(item => item.count));
+  const axisMax = Math.max(4, Math.ceil(maxCount / 4) * 4);
+  const left = 42, right = 756, top = 12, bottom = 132, plotHeight = bottom - top;
+  const slot = (right - left) / months.length, barWidth = Math.min(30, slot * .48);
+  const grid = Array.from({ length: 5 }, (_, index) => {
+    const value = axisMax * index / 4, y = bottom - plotHeight * index / 4;
+    return `<g><line x1="${left}" y1="${y.toFixed(1)}" x2="${right}" y2="${y.toFixed(1)}"/><text x="${left - 8}" y="${(y + 3).toFixed(1)}">${value}</text></g>`;
+  }).join('');
+  const bars = months.map((item, index) => {
+    const height = item.count ? Math.max(3, item.count / axisMax * plotHeight) : 0;
+    const x = left + index * slot + (slot - barWidth) / 2;
+    const y = bottom - height;
+    const current = index === months.length - 1;
+    return `<g class="project-stats-bar${current ? ' is-current' : ''}"><title>${item.year}年${item.month + 1}月：${item.count} 个项目</title><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${height.toFixed(1)}" rx="4"/><text class="project-stats-x-label" x="${(left + index * slot + slot / 2).toFixed(1)}" y="${bottom + 18}">${item.label}</text></g>`;
+  }).join('');
+  dashboard.innerHTML = `<div class="project-stats-summary"><div class="project-stats-heading"><strong>项目统计</strong><span>按创建时间自动汇总</span></div><div class="project-stats-metrics"><div><span>总项目</span><strong>${projects.length}</strong></div><div><span>本月新增</span><strong>${currentMonth}</strong></div><div><span>本年新增</span><strong>${currentYear}</strong></div></div></div><div class="project-stats-trend"><div class="project-stats-trend-title">最近 12 个月新增项目</div><svg class="project-stats-chart" viewBox="0 0 780 164" role="img" aria-label="最近 12 个月新增项目数量柱状图"><g class="project-stats-grid">${grid}</g>${bars}</svg></div>`;
+}
+
 function applyProjectLibraryFilters(projects = readProjectIndex()) {
   const list = $('#project-library-list');
   if (!list) return;
   const query = ($('#project-search')?.value || '').trim().toLocaleLowerCase().replace(/\s+/g, '');
   const statusFilter = $('#project-status-filter')?.value || 'all';
-  const period = $('#project-count-period')?.value || 'total';
   let view = 'grid';
   try { view = localStorage.getItem(PROJECT_LIBRARY_VIEW_KEY) === 'list' ? 'list' : 'grid'; } catch {}
   let showTime = false;
@@ -1425,14 +1456,6 @@ function applyProjectLibraryFilters(projects = readProjectIndex()) {
     const name = String(project.title || '').toLocaleLowerCase().replace(/\s+/g, '');
     return (!query || name.includes(query)) && (statusFilter === 'all' || normalizeProjectStatus(project.status) === statusFilter);
   });
-  const now = new Date();
-  const count = matching.filter(project => {
-    const created = new Date(project.createdAt || project.updatedAt || 0);
-    if (period === 'month') return created.getFullYear() === now.getFullYear() && created.getMonth() === now.getMonth();
-    if (period === 'year') return created.getFullYear() === now.getFullYear();
-    return true;
-  }).length;
-  $('#project-count-value').textContent = `${count} 个项目`;
   const matchingIds = new Set(matching.map(project => project.id));
   for (const card of list.querySelectorAll('[data-library-project]')) card.hidden = !matchingIds.has(card.dataset.libraryProject);
 }
@@ -5619,10 +5642,6 @@ function registerEvents() {
   $('#project-status-filter').addEventListener('change', () => applyProjectLibraryFilters());
   $('#project-time-toggle').addEventListener('change', event => {
     try { localStorage.setItem(PROJECT_LIBRARY_TIME_KEY, String(event.target.checked)); } catch {}
-    applyProjectLibraryFilters();
-  });
-  $('#project-count-period').addEventListener('change', () => {
-    try { localStorage.setItem(PROJECT_LIBRARY_COUNT_KEY, $('#project-count-period').value); } catch {}
     applyProjectLibraryFilters();
   });
   $$('#project-manager-dialog [data-project-view]').forEach(button => button.addEventListener('click', () => {
