@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { access, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -1606,8 +1606,12 @@ async function executeRenderJob(job) {
     updateRenderJob(job, 40, '正在编码，保留原分辨率和帧率');
     await runFfmpegWithProgress(job, ffmpeg, ffmpegArgs, outputDuration);
     if (job.cancelled) throw new Error('导出已取消。');
+    if (job.exportDirectory) {
+      updateRenderJob(job, 95, '视频编码完成，正在保存到所选文件夹');
+      await copyFile(job.outputPath, path.join(job.exportDirectory, job.filename));
+    }
     job.state = 'complete';
-    updateRenderJob(job, 96, '编码完成，等待下载');
+    updateRenderJob(job, 96, job.exportDirectory ? '已保存到所选文件夹' : '编码完成，等待下载');
     scheduleRenderCleanup(job);
   } catch (error) {
     job.state = job.cancelled ? 'cancelled' : 'failed';
@@ -1627,6 +1631,13 @@ async function createRenderJob(req, res) {
   try {
     const { fields, files } = await receiveMultipart(req, workDir);
     if (!files.video) throw new Error('请选择原始视频。');
+    const requestedExportDirectory = String(fields.exportDirectoryPath || '').trim();
+    let exportDirectory = null;
+    if (requestedExportDirectory) {
+      if (!path.isAbsolute(requestedExportDirectory)) throw new Error('导出文件夹路径无效。');
+      exportDirectory = await realpath(requestedExportDirectory);
+      if (!(await stat(exportDirectory)).isDirectory()) throw new Error('导出位置不是有效文件夹。');
+    }
     const project = JSON.parse(fields.project || '{}');
     for (const still of [files.introImage, files.outroImage].filter(Boolean)) {
       if (!String(still.mimeType || '').startsWith('image/')) throw new Error('片头片尾只支持图片文件。');
@@ -1647,6 +1658,7 @@ async function createRenderJob(req, res) {
     const job = {
       id: randomUUID(), accessSessionId: req.accessSession?.id || '', workDir, project, files, video: files.video,
       state: 'queued', progress: 13, detail: '上传完成，准备渲染', error: '', outputPath: '', filename: `${safeOutputName(requestedOutputName)}.mp4`,
+      exportDirectory,
       cancelled: false, browserProcess: null, renderer: null, ffmpegProcess: null, cleanupTimer: null,
     };
     renderJobs.set(job.id, job);
@@ -1720,6 +1732,33 @@ async function serveRenderFile(job, res) {
   });
   await pipeline(createReadStream(job.outputPath), res);
   scheduleRenderCleanup(job, 60 * 1000);
+}
+
+async function chooseExportDirectory(req, res) {
+  if (process.platform !== 'darwin') return json(res, 501, { error: '打开本机文件夹目前仅支持 macOS。' });
+  let stdout = '';
+  try {
+    ({ stdout } = await run('/usr/bin/osascript', ['-e', 'POSIX path of (choose folder with prompt "选择视频导出文件夹")'], 5 * 60 * 1000));
+  } catch (error) {
+    if (/user canceled|user cancelled|\(-128\)/i.test(error.message || '')) return json(res, 200, { cancelled: true });
+    throw error;
+  }
+  const directoryPath = await realpath(String(stdout || '').trim());
+  if (!(await stat(directoryPath)).isDirectory()) return json(res, 400, { error: '请选择一个文件夹。' });
+  return json(res, 200, { path: directoryPath, name: path.basename(directoryPath) });
+}
+
+async function openExportFolder(req, res) {
+  if (process.platform !== 'darwin') return json(res, 501, { error: '在 Finder 中打开文件夹目前仅支持 macOS。' });
+  const body = await receiveJson(req, 4000);
+  const requestedPath = body.defaultDownloads === true ? path.join(os.homedir(), 'Downloads') : String(body.path || '').trim();
+  if (!path.isAbsolute(requestedPath)) return json(res, 400, { error: '没有可打开的文件夹路径。' });
+  let directoryPath;
+  try { directoryPath = await realpath(requestedPath); }
+  catch { return json(res, 404, { error: '找不到这个文件夹，请重新选择导出位置。' }); }
+  if (!(await stat(directoryPath)).isDirectory()) return json(res, 400, { error: '导出位置不是有效文件夹。' });
+  await run('/usr/bin/open', [directoryPath], 15000);
+  return json(res, 200, { opened: true });
 }
 
 const MIME = {
@@ -1835,6 +1874,8 @@ async function handler(req, res) {
     }
     if (req.method === 'POST' && url.pathname === '/api/merge') return await mergeSteps(req, res);
     if (req.method === 'POST' && url.pathname === '/api/video-clips/concat') return await concatenateVideoClips(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/export-directory/choose') return await chooseExportDirectory(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/export-directory/open') return await openExportFolder(req, res);
     if (req.method === 'POST' && url.pathname === '/api/render') return await createRenderJob(req, res);
     const renderRoute = url.pathname.match(/^\/api\/render\/([a-f0-9-]+)(\/file)?$/i);
     if (renderRoute && req.method === 'GET') {

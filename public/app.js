@@ -9,6 +9,7 @@ const PROJECT_LIBRARY_VIEW_KEY = 'multikee-tutorial-studio-project-library-view-
 const PROJECT_LIBRARY_COUNT_KEY = 'multikee-tutorial-studio-project-library-count-v1';
 const PROJECT_LIBRARY_TIME_KEY = 'multikee-tutorial-studio-project-library-time-v1';
 const EXPORT_HISTORY_KEY = 'multikee-tutorial-studio-export-history-v1';
+const EXPORT_DIRECTORY_KEY = 'multikee-tutorial-studio-export-directory-v1';
 const PROJECT_SNAPSHOT_PREFIX = 'multikee-tutorial-studio-project-v1:';
 const TYPOGRAPHY_KEY = 'multikee-tutorial-studio-typography-v1';
 const MASK_RADIUS_DEFAULT_KEY = 'multikee-tutorial-studio-mask-radius-default-v1';
@@ -419,7 +420,7 @@ const state = {
   manualGuide: '', transcript: '', visualSteps: [], visualStepsSource: '', reviewNotes: [], frames: [], steps: [], activeStepId: '', currentTime: 0, videoClickPoints: [], videoTextNotes: [], selectedVideoTextId: '', videoTextDrag: null,
   videoTextStyleDefault: { fontFamily: 'PingFang SC', fontSize: 40, bold: true, italic: false, color: '#ffffff', backgroundColor: '#252936', backgroundOpacity: 82 },
   cardStyle: 'card', cardPosition: 'bottom', cardWidth: readCardWidthDefault(), cardWidthDefault: readCardWidthDefault(), cardOpacity: 100, cardAccent: '#6254d8', cardBackgroundColor: '#ffffff', highlightsEnabled: true,
-  typographyDefaults: readTypographyDefaults(), timelineDrag: null, cardDrag: null, clickPointDrag: null, maskDrawing: null, maskDrawMode: false, maskDrawTargetId: '', effectThreePendingAddId: '', suppressStageClick: false, clickRecordingPausedForMask: false, selectedClickPointId: '', clickPointPreviewId: '', clickRecording: false, exportDirectoryHandle: null, exportXhr: null, exportJobId: '', exportCancelRequested: false,
+  typographyDefaults: readTypographyDefaults(), timelineDrag: null, cardDrag: null, clickPointDrag: null, maskDrawing: null, maskDrawMode: false, maskDrawTargetId: '', effectThreePendingAddId: '', suppressStageClick: false, clickRecordingPausedForMask: false, selectedClickPointId: '', clickPointPreviewId: '', clickRecording: false, exportDirectory: readSavedExportDirectory(), exportXhr: null, exportJobId: '', exportCancelRequested: false,
   speedSegments: [], freezeFrames: [], freezeTimer: null, activeFreezePlayback: null, previewFreezeSeek: null, playedFreezeIds: new Set(), lastPlaybackSourceTime: 0, clickListPlaybackKey: '', effectOne: { enabled: false, handScale: 1.5, rippleColor: '#87c7f0', rippleOpacity: 78 }, effectTwo: { enabled: false, handScale: 2.25 }, persistentHand: { enabled: false }, maskRadiusDefault: readMaskRadiusDefault(), maskOpacityDefault: readMaskOpacityDefault(), effectThree: { enabled: false, maskOpacity: readMaskOpacityDefault(), shape: 'rectangle', maskRadius: readMaskRadiusDefault() }, effectPointMode: false, clickEffectRenderTime: 0,
   keepSourceAudio: true, sessionApiKey: false, aiProvider: 'qwen', aiModel: 'qwen3-vl-plus', workspaceId: '',
   stepAudioFiles: new Map(), stepAudioNames: new Map(), globalAudioFile: null, globalAudioName: '', selectedAnnotationId: '', targetDrag: null,
@@ -685,6 +686,15 @@ function normalizeProjectStatus(value) {
   return PROJECT_STATUS_OPTIONS.some(([status]) => status === value) ? value : 'pending';
 }
 
+function readSavedExportDirectory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(EXPORT_DIRECTORY_KEY) || 'null');
+    return saved && typeof saved.path === 'string' && saved.path.startsWith('/') && typeof saved.name === 'string'
+      ? { path: saved.path, name: saved.name }
+      : null;
+  } catch { return null; }
+}
+
 function readExportHistory() {
   try {
     const records = JSON.parse(localStorage.getItem(EXPORT_HISTORY_KEY) || '[]');
@@ -692,6 +702,7 @@ function readExportHistory() {
       id: String(item.id), exportedAt: Number(item.exportedAt) || 0,
       projectTitle: String(item.projectTitle || '未命名教程'), fileName: String(item.fileName || ''),
       location: String(item.location || '浏览器默认下载位置'),
+      locationPath: String(item.locationPath || ''),
       status: Object.hasOwn(EXPORT_STATUS_OPTIONS, item.status) ? item.status : 'failure',
       detail: String(item.detail || ''),
     })).sort((a, b) => b.exportedAt - a.exportedAt) : [];
@@ -711,11 +722,33 @@ function renderExportHistory() {
     <article class="export-history-row">
       <div class="export-history-file"><strong>${esc(record.fileName || '未命名视频.mp4')}</strong></div>
       <time datetime="${new Date(record.exportedAt).toISOString()}">${new Date(record.exportedAt).toLocaleString()}</time>
-      <span class="export-history-location" title="${esc(record.location)}">${esc(record.location)}</span>
+      <button class="export-history-location" type="button" data-export-open-location="${esc(record.id)}" title="点击在 Finder 中打开对应文件夹">${esc(record.location)}</button>
       <span class="export-history-status is-${record.status}">${EXPORT_STATUS_OPTIONS[record.status]}</span>
       ${record.detail ? `<small class="export-history-detail" title="${esc(record.detail)}">${esc(record.detail)}</small>` : ''}
     </article>`).join('') : '<p class="export-history-empty">还没有导出记录。</p>';
   $('#export-history-dialog').showModal();
+}
+
+async function openExportHistoryLocation(record) {
+  let directoryPath = record.locationPath;
+  const isDefaultDownloads = record.location === '浏览器默认下载位置';
+  if (!directoryPath && !isDefaultDownloads) {
+    const selected = await requestApi('/api/export-directory/choose', { method: 'POST' });
+    if (selected.cancelled) return;
+    const expectedName = record.location.replace(/^所选文件夹：\s*/, '').trim().normalize('NFC');
+    if (String(selected.name || '').normalize('NFC') !== expectedName) {
+      return toast(`请选择记录对应的文件夹“${expectedName}”。`, 'warn');
+    }
+    directoryPath = selected.path;
+    const records = readExportHistory().map(item => item.id === record.id ? { ...item, locationPath: directoryPath } : item);
+    try { localStorage.setItem(EXPORT_HISTORY_KEY, JSON.stringify(records)); }
+    catch { toast('文件夹路径无法写入导出记录。', 'warn'); }
+  }
+  await requestApi('/api/export-directory/open', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(directoryPath ? { path: directoryPath } : { defaultDownloads: true }),
+  });
+  toast('已在 Finder 中打开导出文件夹。', 'success');
 }
 
 function readProjectIndex() {
@@ -5160,7 +5193,8 @@ async function exportVideo(outputName = defaultExportName()) {
   if (!state.videoFile) return;
   const normalizedName = safeName(String(outputName || defaultExportName()).trim().replace(/\.(mp4|mov|m4v)$/i, ''));
   const projectTitle = String(state.title || '未命名教程');
-  const exportLocation = state.exportDirectoryHandle?.name ? `所选文件夹：${state.exportDirectoryHandle.name}` : '浏览器默认下载位置';
+  const exportDirectory = state.exportDirectory ? { ...state.exportDirectory } : null;
+  const exportLocation = exportDirectory?.name ? `所选文件夹：${exportDirectory.name}` : '浏览器默认下载位置';
   let exportStatus = 'failure', exportDetail = '';
   state.exportCancelRequested = false;
   state.exportJobId = '';
@@ -5175,6 +5209,7 @@ async function exportVideo(outputName = defaultExportName()) {
   $('#export-video').disabled = true;
   const form = new FormData();
   form.append('outputName', normalizedName);
+  if (exportDirectory?.path) form.append('exportDirectoryPath', exportDirectory.path);
   form.append('video', state.videoFile, state.videoFile.name);
   if (state.intro.file) form.append('introImage', state.intro.file, state.intro.file.name);
   if (state.outro.file) form.append('outroImage', state.outro.file, state.outro.file.name);
@@ -5201,13 +5236,12 @@ async function exportVideo(outputName = defaultExportName()) {
   try {
     state.exportJobId = await uploadRenderWithProgress(form);
     const job = await pollRenderProgress(state.exportJobId);
-    const blob = await downloadRenderWithProgress(state.exportJobId);
     const filename = `${normalizedName}.mp4`;
-    if (state.exportDirectoryHandle) {
-      const fileHandle = await state.exportDirectoryHandle.getFileHandle(filename, { create: true });
-      const writable = await fileHandle.createWritable(); await writable.write(blob); await writable.close();
-      toast(`视频已保存到“${state.exportDirectoryHandle.name}”。`);
-    } else downloadBlob(blob, filename);
+    if (exportDirectory) toast(`视频已保存到“${exportDirectory.name}”。`);
+    else {
+      const blob = await downloadRenderWithProgress(state.exportJobId);
+      downloadBlob(blob, filename);
+    }
     setExportProgress(100, '导出完成');
     $('#export-label').firstChild.textContent = '导出成功 ';
     $('#export-detail').textContent = `视频“${filename}”已保存，可关闭此提示继续操作。`;
@@ -5237,7 +5271,7 @@ async function exportVideo(outputName = defaultExportName()) {
     }
   } finally {
     state.exportXhr = null; state.exportJobId = ''; state.exportCancelRequested = false;
-    saveExportHistoryRecord({ id: uid(), exportedAt: Date.now(), projectTitle, fileName: `${normalizedName}.mp4`, location: exportLocation, status: exportStatus, detail: exportDetail });
+    saveExportHistoryRecord({ id: uid(), exportedAt: Date.now(), projectTitle, fileName: `${normalizedName}.mp4`, location: exportLocation, locationPath: exportDirectory?.path || '', status: exportStatus, detail: exportDetail });
     el.stageLoading.hidden = true; updateActions();
   }
 }
@@ -5320,12 +5354,15 @@ async function cancelExport() {
 }
 
 async function chooseExportDirectory() {
-  if (!window.showDirectoryPicker) return toast('此浏览器不支持直接选择目录，导出文件将保存到默认下载位置。', 'warn');
   try {
-    state.exportDirectoryHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
-    $('#choose-export-directory').textContent = `保存到：${state.exportDirectoryHandle.name || '所选目录'}`;
-    toast(`已选择导出目录：${state.exportDirectoryHandle.name || ''}`);
-  } catch (error) { if (error.name !== 'AbortError') toast('无法访问所选目录。', 'error'); }
+    const selected = await requestApi('/api/export-directory/choose', { method: 'POST' });
+    if (selected.cancelled) return;
+    state.exportDirectory = { path: selected.path, name: selected.name || '所选目录' };
+    try { localStorage.setItem(EXPORT_DIRECTORY_KEY, JSON.stringify(state.exportDirectory)); }
+    catch { toast('已选择导出目录，但无法记住该位置。', 'warn'); }
+    $('#choose-export-directory').textContent = `保存到：${state.exportDirectory.name}`;
+    toast(`已选择导出目录：${state.exportDirectory.name}`);
+  } catch (error) { toast(error.message || '无法访问所选目录。', 'error'); }
 }
 
 async function exitPreviewFullscreen() {
@@ -6248,7 +6285,14 @@ function registerEvents() {
   $('#export-name-close').addEventListener('click', () => $('#export-name-dialog').close());
   $('#export-history-open').addEventListener('click', renderExportHistory);
   $('#export-history-close').addEventListener('click', () => $('#export-history-dialog').close());
+  $('#export-history-list').addEventListener('click', event => {
+    const button = event.target.closest('[data-export-open-location]');
+    if (!button) return;
+    const record = readExportHistory().find(item => item.id === button.dataset.exportOpenLocation);
+    if (record) void openExportHistoryLocation(record).catch(error => toast(error.message || '无法打开导出文件夹。', 'error'));
+  });
   $('#record-clicks').addEventListener('click', () => { void toggleClickRecording(); });
+  if (state.exportDirectory?.name) $('#choose-export-directory').textContent = `保存到：${state.exportDirectory.name}`;
   $('#choose-export-directory').addEventListener('click', chooseExportDirectory);
   $('#cancel-export').addEventListener('click', cancelExport);
   $('#fullscreen-preview').addEventListener('click', togglePreviewFullscreen);

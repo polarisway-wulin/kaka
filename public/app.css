@@ -772,6 +772,8 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .export-history-columns { padding: 8px 10px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 10px; }
 .export-history-row { min-width: 0; padding: 11px 10px; border-bottom: 1px solid #ececf1; font-size: 11px; }
 .export-history-file { display: grid; gap: 3px; min-width: 0; }
+.export-history-location { width: 100%; border: 0; padding: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.export-history-location:hover { color: var(--accent); text-decoration: underline; }
 .export-history-file strong, .export-history-file small, .export-history-location, .export-history-row time { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .export-history-file small { color: var(--muted); font-size: 9px; }
 .export-history-row time, .export-history-location { color: #626778; font-variant-numeric: tabular-nums; }
