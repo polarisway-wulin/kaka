@@ -1411,7 +1411,15 @@ async function executeRenderJob(job) {
     const args = ['-hide_banner', '-loglevel', 'error', '-y', '-i', job.video.path];
     for (const overlay of overlays.stepOverlays) args.push('-loop', '1', '-framerate', media.fps, '-t', mainOutputDuration.toFixed(3), '-i', overlay);
     const maskInputStart = args.filter((value, index) => value === '-i').length;
-    for (const overlay of overlays.maskOverlays) args.push('-loop', '1', '-framerate', media.fps, '-t', mainOutputDuration.toFixed(3), '-i', overlay.file);
+    const [fpsNumerator = 30, fpsDenominator = 1] = media.fps.split('/').map(Number);
+    const maskFrameDuration = fpsDenominator / fpsNumerator;
+    const maskOverlayTiming = index => {
+      const mask = overlays.maskOverlays[index];
+      const next = overlays.maskOverlays.slice(index + 1).find(item => item.start > mask.start);
+      const end = Math.min(mainOutputDuration, mask.start + mask.duration, next?.start ?? mainOutputDuration);
+      return { start: mask.start, end, inputDuration: Math.max(maskFrameDuration, end - mask.start) };
+    };
+    overlays.maskOverlays.forEach((overlay, index) => args.push('-loop', '1', '-framerate', media.fps, '-t', maskOverlayTiming(index).inputDuration.toFixed(6), '-i', overlay.file));
     const videoTextInputStart = args.filter((value, index) => value === '-i').length;
     for (const overlay of overlays.videoTextOverlays || []) args.push('-loop', '1', '-framerate', media.fps, '-t', mainOutputDuration.toFixed(3), '-i', overlay.file);
 
@@ -1467,10 +1475,9 @@ async function executeRenderJob(job) {
     }
     let previous = 'base';
     overlays.maskOverlays.forEach((mask, index) => {
-      const next = overlays.maskOverlays.slice(index + 1).find(item => item.start > mask.start);
-      const start = mask.start, end = Math.min(mainOutputDuration, mask.start + mask.duration, next?.start ?? mainOutputDuration);
+      const { start, end } = maskOverlayTiming(index);
       const source = `masksource${index}`, label = `maskoverlay${index}`;
-      graph.push(`[${maskInputStart + index}:v]format=rgba,setpts=PTS-STARTPTS[${source}]`);
+      graph.push(`[${maskInputStart + index}:v]format=rgba,setpts=PTS-STARTPTS+${start.toFixed(6)}/TB[${source}]`);
       graph.push(`[${previous}][${source}]overlay=x=0:y=0:eof_action=pass:enable='gte(t,${start.toFixed(6)})*lt(t,${end.toFixed(6)})'[${label}]`);
       previous = label;
     });

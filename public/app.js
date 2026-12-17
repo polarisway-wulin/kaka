@@ -5249,8 +5249,23 @@ function uploadRenderWithProgress(form) {
 }
 
 async function pollRenderProgress(jobId) {
+  let lastProgress = 0;
+  let reconnectAttempts = 0;
   while (!state.exportCancelRequested) {
-    const job = await requestApi(`/api/render/${encodeURIComponent(jobId)}`);
+    let job;
+    try {
+      job = await requestApi(`/api/render/${encodeURIComponent(jobId)}`);
+      reconnectAttempts = 0;
+    } catch (error) {
+      const transientNetworkError = error instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(error.message || '');
+      if (!transientNetworkError) throw error;
+      reconnectAttempts += 1;
+      if (reconnectAttempts > 20) throw new Error('连续无法连接本机导出服务，后台任务可能仍在运行。请先检查服务状态，再重试导出。');
+      setExportProgress(lastProgress, `本机导出服务暂时无响应，正在重连 ${reconnectAttempts}/20`);
+      await new Promise(resolve => setTimeout(resolve, Math.min(1800, 300 * reconnectAttempts)));
+      continue;
+    }
+    lastProgress = Number(job.progress) || lastProgress;
     setExportProgress(job.progress, job.detail);
     if (job.state === 'complete') return job;
     if (job.state === 'failed') throw new Error(job.error || '导出失败。');
