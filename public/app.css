@@ -489,7 +489,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .export-box > span { color: var(--muted); font-size: 10px; }
 .export-box > #export-detail { max-height: min(30vh, 180px); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .export-box .text-button { justify-self: end; }
-.export-box.is-success { position: relative; box-sizing: border-box; width: min(220px, calc(100vw - 36px)); height: 180px; min-height: 180px; }
+.export-box.is-success { position: relative; height: 116px; min-height: 116px; }
 .export-box.is-success > strong, .export-box.is-success > .export-progress, .export-box.is-success > #export-detail { display: none; }
 .export-success-mark { position: absolute; top: 50%; left: 50%; width: 68px; height: 68px; transform: translate(-50%, -50%); color: var(--accent); }
 .export-success-mark[hidden] { display: none; }
