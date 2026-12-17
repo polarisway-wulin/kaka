@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=124">
+    <link rel="stylesheet" href="./app.css?v=125">
   </head>
   <body>
     <template id="access-gate-template">
@@ -609,11 +609,11 @@
     <dialog id="export-history-dialog" class="modal-dialog export-history-dialog">
       <div class="modal-content">
         <div class="modal-header"><h2>导出记录</h2><button id="export-history-close" class="close-button" type="button" aria-label="关闭">×</button></div>
-        <div class="export-history-columns" aria-hidden="true"><span>项目 / 文件</span><span>导出时间</span><span>导出位置</span><span>状态</span></div>
+        <div class="export-history-columns" aria-hidden="true"><span>文件</span><span>导出时间</span><span>导出位置</span><span>状态</span></div>
         <div id="export-history-list" class="export-history-list"></div>
       </div>
     </dialog>
 
-    <script type="module" src="./app.js?v=216"></script>
+    <script type="module" src="./app.js?v=217"></script>
   </body>
 </html>

@@ -708,7 +708,7 @@ function renderExportHistory() {
   const list = $('#export-history-list');
   list.innerHTML = records.length ? records.map(record => `
     <article class="export-history-row">
-      <div class="export-history-file"><strong>${esc(record.fileName || '未命名视频.mp4')}</strong><small>${esc(record.projectTitle)}</small></div>
+      <div class="export-history-file"><strong>${esc(record.fileName || '未命名视频.mp4')}</strong></div>
       <time datetime="${new Date(record.exportedAt).toISOString()}">${new Date(record.exportedAt).toLocaleString()}</time>
       <span class="export-history-location" title="${esc(record.location)}">${esc(record.location)}</span>
       <span class="export-history-status is-${record.status}">${EXPORT_STATUS_OPTIONS[record.status]}</span>
