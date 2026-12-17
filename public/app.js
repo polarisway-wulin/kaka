@@ -7,6 +7,7 @@ const PROJECT_INDEX_KEY = 'multikee-tutorial-studio-project-index-v1';
 const ACTIVE_PROJECT_KEY = 'multikee-tutorial-studio-active-project-v1';
 const PROJECT_LIBRARY_VIEW_KEY = 'multikee-tutorial-studio-project-library-view-v1';
 const PROJECT_LIBRARY_COUNT_KEY = 'multikee-tutorial-studio-project-library-count-v1';
+const PROJECT_LIBRARY_TIME_KEY = 'multikee-tutorial-studio-project-library-time-v1';
 const EXPORT_HISTORY_KEY = 'multikee-tutorial-studio-export-history-v1';
 const PROJECT_SNAPSHOT_PREFIX = 'multikee-tutorial-studio-project-v1:';
 const TYPOGRAPHY_KEY = 'multikee-tutorial-studio-typography-v1';
@@ -1361,7 +1362,11 @@ function applyProjectLibraryFilters(projects = readProjectIndex()) {
   const period = $('#project-count-period')?.value || 'total';
   let view = 'grid';
   try { view = localStorage.getItem(PROJECT_LIBRARY_VIEW_KEY) === 'list' ? 'list' : 'grid'; } catch {}
+  let showTime = false;
+  try { showTime = localStorage.getItem(PROJECT_LIBRARY_TIME_KEY) === 'true'; } catch {}
   list.classList.toggle('is-list', view === 'list');
+  list.classList.toggle('show-time', showTime);
+  $('#project-time-toggle').checked = showTime;
   for (const button of $$('[data-project-view]')) {
     const active = button.dataset.projectView === view;
     button.classList.toggle('is-active', active);
@@ -5514,6 +5519,10 @@ function registerEvents() {
   $('#project-create').addEventListener('click', () => { void createProject(); });
   $('#project-search').addEventListener('input', () => applyProjectLibraryFilters());
   $('#project-status-filter').addEventListener('change', () => applyProjectLibraryFilters());
+  $('#project-time-toggle').addEventListener('change', event => {
+    try { localStorage.setItem(PROJECT_LIBRARY_TIME_KEY, String(event.target.checked)); } catch {}
+    applyProjectLibraryFilters();
+  });
   $('#project-count-period').addEventListener('change', () => {
     try { localStorage.setItem(PROJECT_LIBRARY_COUNT_KEY, $('#project-count-period').value); } catch {}
     applyProjectLibraryFilters();

@@ -791,6 +791,12 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .project-view-toggle { display: flex; align-items: center; gap: 3px; min-height: 36px; }
 .project-view-toggle .secondary-button { min-height: 32px; padding: 5px 9px; font-size: 10px; }
 .project-view-toggle .secondary-button.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.project-time-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; color: var(--muted); font-size: 10px; white-space: nowrap; cursor: pointer; }
+.project-time-toggle input { appearance: none; width: 30px; height: 18px; margin: 0; border: 0; border-radius: 999px; background: #d7d9e0; cursor: pointer; transition: background .16s ease; }
+.project-time-toggle input::before { content: ""; display: block; width: 14px; height: 14px; margin: 2px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0002; transition: transform .16s ease; }
+.project-time-toggle input:checked { background: var(--accent); }
+.project-time-toggle input:checked::before { transform: translateX(12px); }
+.project-time-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .project-create-button { align-self: end; white-space: nowrap; }
 .icon-text-button.project-manager-trigger { min-width: 92px; min-height: 40px; padding: 0 15px; border: 1px solid #dedaf9; border-radius: 7px; background: #f5f3ff; color: var(--accent); font-weight: 600; }
 .project-manager-trigger:hover { background: #eae7ff; }
@@ -805,6 +811,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .project-library-list:not(.is-list) .project-library-copy > strong { display: none; }
 .project-library-copy strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .project-library-copy small { overflow: hidden; color: var(--muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+#project-library-list:not(.show-time) .project-library-copy > small { display: none; }
 .project-status-control { width: max-content; display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 999px; padding: 2px 7px; background: #fff8dc; color: #936800; }
 .project-status-control[data-status="completed"] { background: #e8f6ef; color: #21834f; }
 .project-status-control[data-status="editing"] { background: #fff0df; color: #b75e18; }

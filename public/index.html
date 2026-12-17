@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=129">
+    <link rel="stylesheet" href="./app.css?v=130">
   </head>
   <body>
     <template id="access-gate-template">
@@ -498,6 +498,7 @@
           <label class="project-library-control"><span>项目统计</span><select id="project-count-period"><option value="total">总数</option><option value="month">本月新增</option><option value="year">本年新增</option></select></label>
           <strong id="project-count-value" class="project-count-value" aria-live="polite">0 个项目</strong>
           <label class="project-library-control"><span>状态筛选</span><select id="project-status-filter"><option value="all">全部状态</option><option value="completed">已完成</option><option value="editing">剪辑中</option><option value="pending">待剪辑</option></select></label>
+          <label class="project-time-toggle"><input id="project-time-toggle" type="checkbox"><span>显示时间</span></label>
           <div class="project-view-toggle" role="group" aria-label="项目显示方式"><button class="secondary-button is-active" type="button" data-project-view="grid" aria-pressed="true">卡片</button><button class="secondary-button" type="button" data-project-view="list" aria-pressed="false">列表</button></div>
           <button id="project-create" class="primary-button project-create-button" type="button">+ 新建项目</button>
         </div>
@@ -614,6 +615,6 @@
       </div>
     </dialog>
 
-    <script type="module" src="./app.js?v=220"></script>
+    <script type="module" src="./app.js?v=221"></script>
   </body>
 </html>
