@@ -3788,8 +3788,7 @@ function renderClickEffect() {
   $('#mask-redraw').disabled = !state.effectThree.enabled || !selectedPoint;
   const pausedMask = state.clickRecording && state.clickRecordingPausedForMask;
   $('#mask-record-controls').hidden = !pausedMask;
-  $('#record-clicks').hidden = pausedMask;
-  $('.record-click-row').classList.toggle('is-recording', state.clickRecording && !pausedMask);
+  $('#record-clicks').hidden = state.clickRecording || pausedMask;
   $('#recording-playback-controls').hidden = !state.clickRecording || pausedMask;
   $('#pause-click-recording').textContent = el.videoPlayer.paused ? '▶　继续录制' : 'Ⅱ　暂停录制';
   const recordMaskPoint = allClickPoints().find(point => point.id === state.maskDrawTargetId);
@@ -3801,9 +3800,9 @@ function renderClickEffect() {
   el.clickPointCount.textContent = `${totalMarkers} 个标记点`;
   el.markClickPoint.disabled = !state.videoFile || state.clickRecording;
   const recordButton = $('#record-clicks');
-  recordButton.textContent = state.clickRecording ? '■ 停止录制' : '▶ 从头播放并录制点击';
-  recordButton.classList.toggle('is-recording', state.clickRecording);
-  recordButton.setAttribute('aria-pressed', String(state.clickRecording));
+  recordButton.textContent = '▶ 从头播放并录制点击';
+  recordButton.classList.remove('is-recording');
+  recordButton.setAttribute('aria-pressed', 'false');
   el.stage.classList.toggle('is-click-recording', state.clickRecording);
   el.timeline.classList.toggle('is-recording', state.clickRecording);
   el.stepList.classList.toggle('is-recording', state.clickRecording);
@@ -6252,6 +6251,7 @@ function registerEvents() {
   });
   $('#continue-click-recording').addEventListener('click', () => { void continueClickRecording(); });
   $('#pause-click-recording').addEventListener('click', () => { void toggleClickRecordingPlayback(); });
+  $('#stop-click-recording').addEventListener('click', () => finishClickRecording(true));
   $('#stop-mask-recording').addEventListener('click', () => finishClickRecording(true));
   $('#restart-mask-recording').addEventListener('click', restartClickRecording);
   el.markClickPoint.addEventListener('click', () => {
