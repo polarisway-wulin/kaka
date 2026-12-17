@@ -5150,6 +5150,8 @@ async function exportVideo(outputName = defaultExportName()) {
   state.exportJobId = '';
   el.stageLoading.hidden = false;
   $('#export-modal').hidden = false;
+  $('#export-modal').classList.remove('is-success');
+  $('#export-success-mark').hidden = true;
   $('#export-label').firstChild.textContent = '正在导出视频 ';
   $('#cancel-export').hidden = false;
   $('#close-export-result').hidden = true;
@@ -5193,11 +5195,15 @@ async function exportVideo(outputName = defaultExportName()) {
     setExportProgress(100, '导出完成');
     $('#export-label').firstChild.textContent = '导出成功 ';
     $('#export-detail').textContent = `视频“${filename}”已保存，可关闭此提示继续操作。`;
+    $('#export-success-mark').hidden = false;
+    $('.export-box').classList.add('is-success');
     $('#cancel-export').hidden = true;
     $('#close-export-result').hidden = false;
     exportStatus = 'success';
     statusText(el.renderStatus, 'MP4 已导出。', 'success');
   } catch (error) {
+    $('#export-modal').classList.remove('is-success');
+    $('#export-success-mark').hidden = true;
     if (error.name === 'AbortError' || state.exportCancelRequested) {
       exportStatus = 'cancelled'; exportDetail = '导出任务已取消。';
       $('#export-label').firstChild.textContent = '导出已取消 ';

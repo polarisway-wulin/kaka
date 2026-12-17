@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=123">
+    <link rel="stylesheet" href="./app.css?v=124">
   </head>
   <body>
     <template id="access-gate-template">
@@ -592,7 +592,7 @@
     </dialog>
 
     <div id="export-modal" class="export-modal" hidden>
-      <div class="export-box"><strong id="export-label">正在导出视频 <span id="export-percent">0%</span></strong><div class="export-progress"><i id="export-progress-bar"></i></div><span id="export-detail">准备上传并合成视频</span><button id="cancel-export" class="text-button" type="button">取消</button><button id="close-export-result" class="text-button" type="button" hidden>关闭</button></div>
+      <div class="export-box"><strong id="export-label">正在导出视频 <span id="export-percent">0%</span></strong><div class="export-progress"><i id="export-progress-bar"></i></div><span id="export-detail">准备上传并合成视频</span><div id="export-success-mark" class="export-success-mark" role="img" aria-label="导出成功" hidden><svg viewBox="0 0 88 88" aria-hidden="true"><circle class="export-success-circle" cx="44" cy="44" r="38"></circle><path class="export-success-check" d="M25 45 38 58 64 31"></path></svg></div><button id="cancel-export" class="text-button" type="button">取消</button><button id="close-export-result" class="text-button" type="button" hidden>关闭</button></div>
     </div>
 
     <dialog id="export-name-dialog" class="modal-dialog export-name-dialog">
@@ -614,6 +614,6 @@
       </div>
     </dialog>
 
-    <script type="module" src="./app.js?v=215"></script>
+    <script type="module" src="./app.js?v=216"></script>
   </body>
 </html>
