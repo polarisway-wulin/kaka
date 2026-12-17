@@ -1434,12 +1434,8 @@ async function executeRenderJob(job) {
     const clickInputStart = args.filter((value, index) => value === '-i').length;
     if (overlays.clickRenders.length) {
       const ripple = clickEffectRipple(project);
-      const clickClip = await createClickEffectClip(job, ffmpeg, ripple.color, ripple.opacity);
-      overlays.clickRenders.forEach(() => args.push('-i', clickClip));
-    }
-    const clickHandInputStart = args.filter((value, index) => value === '-i').length;
-    if (overlays.clickHandAnimation && overlays.clickRenders.length) {
-      overlays.clickRenders.forEach(() => args.push('-i', overlays.clickHandAnimation));
+      const clickClip = await createClickEffectClip(job, ffmpeg, ripple.color, ripple.opacity, overlays.clickHandAnimation);
+      args.push('-i', clickClip);
     }
     const introImageInput = job.files.introImage ? args.filter(value => value === '-i').length : -1;
     if (job.files.introImage) args.push('-loop', '1', '-framerate', media.fps, '-t', introDuration.toFixed(3), '-i', job.files.introImage.path);
@@ -1500,8 +1496,13 @@ async function executeRenderJob(job) {
       graph.push(`[${previous}][${handSource}]overlay=x='${x}':y='${y}':eof_action=pass[${handLabel}]`);
       previous = handLabel;
     }
+    if (overlays.clickRenders.length) {
+      const splitLabels = overlays.clickRenders.map((_, index) => `[clicksourceinput${index}]`).join('');
+      if (overlays.clickRenders.length > 1) graph.push(`[${clickInputStart}:v]split=${overlays.clickRenders.length}${splitLabels}`);
+      else graph.push(`[${clickInputStart}:v]null[clicksourceinput0]`);
+    }
     overlays.clickRenders.forEach((click, index) => {
-      const input = clickInputStart + index;
+      const input = `clicksourceinput${index}`;
       const source = `clicksource${index}`, label = `clickoverlay${index}`;
       const scale = media.width / 1080;
       const overlayWidth = 180 * scale;
@@ -1509,20 +1510,7 @@ async function executeRenderJob(job) {
       const x = click.x - 90 * scale;
       const y = click.y - 60 * scale;
       const stretch = click.duration / 1.5;
-      graph.push(`[${input}:v]fps=${media.fps},scale=${overlayWidth.toFixed(3)}:${overlayHeight.toFixed(3)}:flags=lanczos,format=rgba,setpts=(PTS-STARTPTS)*${stretch.toFixed(8)}+${click.start.toFixed(6)}/TB[${source}]`);
-      graph.push(`[${previous}][${source}]overlay=x=${x.toFixed(3)}:y=${y.toFixed(3)}:eof_action=pass:enable='gte(t,${click.start.toFixed(6)})*lt(t,${(click.start + click.duration).toFixed(6)})'[${label}]`);
-      previous = label;
-    });
-    if (overlays.clickHandAnimation) overlays.clickRenders.forEach((click, index) => {
-      const input = clickHandInputStart + index;
-      const source = `clickhandsource${index}`, label = `clickhandoverlay${index}`;
-      const scale = media.width / 1080;
-      const overlayWidth = 180 * scale;
-      const overlayHeight = 160 * scale;
-      const x = click.x - 90 * scale;
-      const y = click.y - 60 * scale;
-      const stretch = click.duration / 1.5;
-      graph.push(`[${input}:v]fps=${media.fps},scale=${overlayWidth.toFixed(3)}:${overlayHeight.toFixed(3)}:flags=lanczos,format=rgba,setpts=(PTS-STARTPTS)*${stretch.toFixed(8)}+${click.start.toFixed(6)}/TB[${source}]`);
+      graph.push(`[${input}]fps=${media.fps},scale=${overlayWidth.toFixed(3)}:${overlayHeight.toFixed(3)}:flags=lanczos,format=rgba,setpts=(PTS-STARTPTS)*${stretch.toFixed(8)}+${click.start.toFixed(6)}/TB[${source}]`);
       graph.push(`[${previous}][${source}]overlay=x=${x.toFixed(3)}:y=${y.toFixed(3)}:eof_action=pass:enable='gte(t,${click.start.toFixed(6)})*lt(t,${(click.start + click.duration).toFixed(6)})'[${label}]`);
       previous = label;
     });
