@@ -266,7 +266,7 @@ window.renderMask=async spec=>{
   const opacity=clamp(spec.opacity,.1,.8),shape=spec.shape==='ellipse'
     ? '<ellipse cx="'+(x+width/2)+'" cy="'+(y+height/2)+'" rx="'+(width/2)+'" ry="'+(height/2)+'"/>'
     : '<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" rx="'+(Math.min(width,height)*clamp(spec.radius,0,.5))+'"/>';
-  maskLayer.innerHTML='<defs><mask id="export-mask-hole" maskUnits="userSpaceOnUse" x="0" y="0" width="'+stage.clientWidth+'" height="'+stage.clientHeight+'"><rect width="'+stage.clientWidth+'" height="'+stage.clientHeight+'" fill="white"/><g fill="black">'+shape+'</g></mask></defs><rect width="'+stage.clientWidth+'" height="'+stage.clientHeight+'" fill="rgba(28,30,40,'+opacity+')" mask="url(#export-mask-hole)"/><g fill="none" stroke="#6557dc" stroke-width="2">'+shape+'</g>';
+  maskLayer.innerHTML='<defs><mask id="export-mask-hole" maskUnits="userSpaceOnUse" x="0" y="0" width="'+stage.clientWidth+'" height="'+stage.clientHeight+'"><rect width="'+stage.clientWidth+'" height="'+stage.clientHeight+'" fill="white"/><g fill="black">'+shape+'</g></mask></defs><rect width="'+stage.clientWidth+'" height="'+stage.clientHeight+'" fill="rgba(28,30,40,'+opacity+')" mask="url(#export-mask-hole)"/><g fill="none" stroke="#6557dc" stroke-width="1.5">'+shape+'</g>';
   await paint();
 };
 window.renderStep=async spec=>{

@@ -3738,7 +3738,7 @@ function renderClickMask() {
   const outlineShape = region.shape === 'ellipse'
     ? `<ellipse cx="${x + width / 2}" cy="${y + height / 2}" rx="${width / 2}" ry="${height / 2}"/>`
     : `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}"/>`;
-  const markup = `<svg width="${video.width}" height="${video.height}" viewBox="0 0 ${video.width} ${video.height}" preserveAspectRatio="none" pointer-events="${state.maskDrawMode ? 'all' : 'none'}"><defs><mask id="click-mask-hole" maskUnits="userSpaceOnUse" x="0" y="0" width="${video.width}" height="${video.height}"><rect width="${video.width}" height="${video.height}" fill="white"/><g fill="black">${shape}</g></mask></defs><rect width="${video.width}" height="${video.height}" fill="rgba(28,30,40,${opacity})" mask="url(#click-mask-hole)" pointer-events="none"/><g fill="none" stroke="#6557dc" stroke-width="2" pointer-events="none">${outlineShape}</g></svg>`;
+  const markup = `<svg width="${video.width}" height="${video.height}" viewBox="0 0 ${video.width} ${video.height}" preserveAspectRatio="none" pointer-events="${state.maskDrawMode ? 'all' : 'none'}"><defs><mask id="click-mask-hole" maskUnits="userSpaceOnUse" x="0" y="0" width="${video.width}" height="${video.height}"><rect width="${video.width}" height="${video.height}" fill="white"/><g fill="black">${shape}</g></mask></defs><rect width="${video.width}" height="${video.height}" fill="rgba(28,30,40,${opacity})" mask="url(#click-mask-hole)" pointer-events="none"/><g fill="none" stroke="#6557dc" stroke-width="1.5" pointer-events="none">${outlineShape}</g></svg>`;
   if (root.dataset.markup !== markup) { root.innerHTML = markup; root.dataset.markup = markup; }
 }
 
