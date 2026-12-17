@@ -2,7 +2,8 @@ import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { access, copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { constants as fsConstants } from 'node:fs';
+import { access, copyFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -1608,7 +1609,12 @@ async function executeRenderJob(job) {
     if (job.cancelled) throw new Error('导出已取消。');
     if (job.exportDirectory) {
       updateRenderJob(job, 95, '视频编码完成，正在保存到所选文件夹');
-      await copyFile(job.outputPath, path.join(job.exportDirectory, job.filename));
+      const destinationPath = path.join(job.exportDirectory, job.filename);
+      let existing = null;
+      try { existing = await lstat(destinationPath); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+      if (existing && (!existing.isFile() || existing.isSymbolicLink())) throw new Error('目标位置存在同名非视频文件，无法安全替换。');
+      if (existing && !job.overwriteExisting) throw new Error('目标文件已存在。请重新导出并选择替换或重命名。');
+      await copyFile(job.outputPath, destinationPath, job.overwriteExisting ? 0 : fsConstants.COPYFILE_EXCL);
     }
     job.state = 'complete';
     updateRenderJob(job, 96, job.exportDirectory ? '已保存到所选文件夹' : '编码完成，等待下载');
@@ -1658,7 +1664,7 @@ async function createRenderJob(req, res) {
     const job = {
       id: randomUUID(), accessSessionId: req.accessSession?.id || '', workDir, project, files, video: files.video,
       state: 'queued', progress: 13, detail: '上传完成，准备渲染', error: '', outputPath: '', filename: `${safeOutputName(requestedOutputName)}.mp4`,
-      exportDirectory,
+      exportDirectory, overwriteExisting: fields.replaceExisting === 'true',
       cancelled: false, browserProcess: null, renderer: null, ffmpegProcess: null, cleanupTimer: null,
     };
     renderJobs.set(job.id, job);
@@ -1748,6 +1754,15 @@ async function chooseExportDirectory(req, res) {
   return json(res, 200, { path: directoryPath, name: path.basename(directoryPath) });
 }
 
+async function getDefaultExportDirectory(res) {
+  const requestedPath = path.join(os.homedir(), 'Desktop', '视频制作台产出（添加效果版）');
+  try {
+    const directoryPath = await realpath(requestedPath);
+    if ((await stat(directoryPath)).isDirectory()) return json(res, 200, { path: directoryPath, name: path.basename(directoryPath) });
+  } catch {}
+  return json(res, 200, { path: '', name: '' });
+}
+
 async function openExportFolder(req, res) {
   if (process.platform !== 'darwin') return json(res, 501, { error: '在 Finder 中打开文件夹目前仅支持 macOS。' });
   const body = await receiveJson(req, 4000);
@@ -1759,6 +1774,25 @@ async function openExportFolder(req, res) {
   if (!(await stat(directoryPath)).isDirectory()) return json(res, 400, { error: '导出位置不是有效文件夹。' });
   await run('/usr/bin/open', [directoryPath], 15000);
   return json(res, 200, { opened: true });
+}
+
+async function checkExportFilename(req, res) {
+  const body = await receiveJson(req, 5000);
+  const directoryPath = await realpath(String(body.path || ''));
+  if (!(await stat(directoryPath)).isDirectory()) return json(res, 400, { error: '导出位置不是有效文件夹。' });
+  const baseName = safeOutputName(String(body.outputName || '').replace(/\.(mp4|mov|m4v)$/i, ''));
+  const exists = async name => {
+    try { await lstat(path.join(directoryPath, `${name}.mp4`)); return true; }
+    catch (error) { if (error.code === 'ENOENT') return false; throw error; }
+  };
+  if (body.mode === 'rename') {
+    for (let suffix = 1; suffix <= 9999; suffix += 1) {
+      const candidate = `${baseName} (${suffix})`;
+      if (!await exists(candidate)) return json(res, 200, { exists: true, outputName: candidate, filename: `${candidate}.mp4` });
+    }
+    return json(res, 409, { error: '无法找到可用的新文件名。' });
+  }
+  return json(res, 200, { exists: await exists(baseName), outputName: baseName, filename: `${baseName}.mp4` });
 }
 
 const MIME = {
@@ -1874,8 +1908,10 @@ async function handler(req, res) {
     }
     if (req.method === 'POST' && url.pathname === '/api/merge') return await mergeSteps(req, res);
     if (req.method === 'POST' && url.pathname === '/api/video-clips/concat') return await concatenateVideoClips(req, res);
+    if (req.method === 'GET' && url.pathname === '/api/export-directory/default') return await getDefaultExportDirectory(res);
     if (req.method === 'POST' && url.pathname === '/api/export-directory/choose') return await chooseExportDirectory(req, res);
     if (req.method === 'POST' && url.pathname === '/api/export-directory/open') return await openExportFolder(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/export-directory/check-name') return await checkExportFilename(req, res);
     if (req.method === 'POST' && url.pathname === '/api/render') return await createRenderJob(req, res);
     const renderRoute = url.pathname.match(/^\/api\/render\/([a-f0-9-]+)(\/file)?$/i);
     if (renderRoute && req.method === 'GET') {

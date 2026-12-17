@@ -766,6 +766,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .export-name-field > div { display: flex; align-items: center; gap: 8px; }
 .export-name-field input { flex: 1; min-width: 0; }
 .export-name-field > div > span { color: var(--muted); font-size: 12px; }
+.export-conflict-dialog { width: min(460px, calc(100vw - 28px)); }
 .export-history-dialog { width: min(900px, calc(100vw - 32px)); }
 .export-history-list { display: grid; max-height: min(62vh, 620px); overflow: auto; }
 .export-history-columns, .export-history-row { display: grid; grid-template-columns: minmax(150px, 1.4fr) minmax(140px, 1fr) minmax(170px, 1.2fr) 90px; align-items: center; gap: 12px; }

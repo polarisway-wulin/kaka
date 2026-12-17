@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=132">
+    <link rel="stylesheet" href="./app.css?v=133">
   </head>
   <body>
     <template id="access-gate-template">
@@ -614,6 +614,14 @@
       </form>
     </dialog>
 
+    <dialog id="export-conflict-dialog" class="modal-dialog export-conflict-dialog">
+      <form method="dialog" class="modal-content">
+        <div class="modal-header"><h2>文件已存在</h2><button class="close-button" type="submit" value="cancel" aria-label="取消">×</button></div>
+        <p><strong id="export-conflict-filename"></strong> 已存在于选定文件夹。你可以替换原文件，或自动重命名保留两个文件。</p>
+        <div class="modal-actions"><button class="secondary-button" type="submit" value="cancel">取消导出</button><button class="secondary-button" type="submit" value="rename">重命名</button><button class="primary-button" type="submit" value="replace">替换</button></div>
+      </form>
+    </dialog>
+
     <dialog id="export-history-dialog" class="modal-dialog export-history-dialog">
       <div class="modal-content">
         <div class="modal-header"><h2>导出记录</h2><button id="export-history-close" class="close-button" type="button" aria-label="关闭">×</button></div>
@@ -622,6 +630,6 @@
       </div>
     </dialog>
 
-    <script type="module" src="./app.js?v=224"></script>
+    <script type="module" src="./app.js?v=225"></script>
   </body>
 </html>

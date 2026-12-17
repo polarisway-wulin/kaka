@@ -751,6 +751,16 @@ async function openExportHistoryLocation(record) {
   toast('已在 Finder 中打开导出文件夹。', 'success');
 }
 
+async function askExportConflictChoice(filename) {
+  const dialog = $('#export-conflict-dialog');
+  $('#export-conflict-filename').textContent = filename;
+  dialog.returnValue = '';
+  const closed = new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+  dialog.showModal();
+  await closed;
+  return dialog.returnValue === 'replace' || dialog.returnValue === 'rename' ? dialog.returnValue : 'cancel';
+}
+
 function readProjectIndex() {
   try {
     const value = JSON.parse(localStorage.getItem(PROJECT_INDEX_KEY) || '[]');
@@ -5191,9 +5201,32 @@ async function mergeFinalSteps() {
 async function exportVideo(outputName = defaultExportName()) {
   if (state.clickRecording) finishClickRecording(true);
   if (!state.videoFile) return;
+  await loadDefaultExportDirectory();
   const normalizedName = safeName(String(outputName || defaultExportName()).trim().replace(/\.(mp4|mov|m4v)$/i, ''));
+  let exportName = normalizedName;
   const projectTitle = String(state.title || '未命名教程');
   const exportDirectory = state.exportDirectory ? { ...state.exportDirectory } : null;
+  let replaceExisting = false;
+  if (exportDirectory?.path) {
+    try {
+      const check = await requestApi('/api/export-directory/check-name', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: exportDirectory.path, outputName: exportName }),
+      });
+      if (check.exists) {
+        const choice = await askExportConflictChoice(check.filename || `${exportName}.mp4`);
+        if (choice === 'cancel') return;
+        if (choice === 'replace') replaceExisting = true;
+        else {
+          const renamed = await requestApi('/api/export-directory/check-name', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: exportDirectory.path, outputName: exportName, mode: 'rename' }),
+          });
+          exportName = renamed.outputName;
+        }
+      }
+    } catch (error) { return toast(`检查导出文件夹失败：${error.message || '未知错误'}`, 'error'); }
+  }
   const exportLocation = exportDirectory?.name ? `所选文件夹：${exportDirectory.name}` : '浏览器默认下载位置';
   let exportStatus = 'failure', exportDetail = '';
   state.exportCancelRequested = false;
@@ -5208,7 +5241,8 @@ async function exportVideo(outputName = defaultExportName()) {
   setExportProgress(0, '正在准备视频');
   $('#export-video').disabled = true;
   const form = new FormData();
-  form.append('outputName', normalizedName);
+  form.append('outputName', exportName);
+  form.append('replaceExisting', String(replaceExisting));
   if (exportDirectory?.path) form.append('exportDirectoryPath', exportDirectory.path);
   form.append('video', state.videoFile, state.videoFile.name);
   if (state.intro.file) form.append('introImage', state.intro.file, state.intro.file.name);
@@ -5236,7 +5270,7 @@ async function exportVideo(outputName = defaultExportName()) {
   try {
     state.exportJobId = await uploadRenderWithProgress(form);
     const job = await pollRenderProgress(state.exportJobId);
-    const filename = `${normalizedName}.mp4`;
+    const filename = `${exportName}.mp4`;
     if (exportDirectory) toast(`视频已保存到“${exportDirectory.name}”。`);
     else {
       const blob = await downloadRenderWithProgress(state.exportJobId);
@@ -5271,7 +5305,7 @@ async function exportVideo(outputName = defaultExportName()) {
     }
   } finally {
     state.exportXhr = null; state.exportJobId = ''; state.exportCancelRequested = false;
-    saveExportHistoryRecord({ id: uid(), exportedAt: Date.now(), projectTitle, fileName: `${normalizedName}.mp4`, location: exportLocation, locationPath: exportDirectory?.path || '', status: exportStatus, detail: exportDetail });
+    saveExportHistoryRecord({ id: uid(), exportedAt: Date.now(), projectTitle, fileName: `${exportName}.mp4`, location: exportLocation, locationPath: exportDirectory?.path || '', status: exportStatus, detail: exportDetail });
     el.stageLoading.hidden = true; updateActions();
   }
 }
@@ -5363,6 +5397,19 @@ async function chooseExportDirectory() {
     $('#choose-export-directory').textContent = `保存到：${state.exportDirectory.name}`;
     toast(`已选择导出目录：${state.exportDirectory.name}`);
   } catch (error) { toast(error.message || '无法访问所选目录。', 'error'); }
+}
+
+async function loadDefaultExportDirectory() {
+  if (state.exportDirectory) return state.exportDirectory;
+  try {
+    const selected = await requestApi('/api/export-directory/default');
+    if (!selected.path || state.exportDirectory) return state.exportDirectory;
+    state.exportDirectory = { path: selected.path, name: selected.name || '视频制作台产出（添加效果版）' };
+    try { localStorage.setItem(EXPORT_DIRECTORY_KEY, JSON.stringify(state.exportDirectory)); } catch {}
+    const button = $('#choose-export-directory');
+    if (button) button.textContent = `保存到：${state.exportDirectory.name}`;
+  } catch {}
+  return state.exportDirectory;
 }
 
 async function exitPreviewFullscreen() {
@@ -6293,6 +6340,7 @@ function registerEvents() {
   });
   $('#record-clicks').addEventListener('click', () => { void toggleClickRecording(); });
   if (state.exportDirectory?.name) $('#choose-export-directory').textContent = `保存到：${state.exportDirectory.name}`;
+  else void loadDefaultExportDirectory();
   $('#choose-export-directory').addEventListener('click', chooseExportDirectory);
   $('#cancel-export').addEventListener('click', cancelExport);
   $('#fullscreen-preview').addEventListener('click', togglePreviewFullscreen);
