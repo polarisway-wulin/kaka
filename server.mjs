@@ -1250,7 +1250,7 @@ async function createClickEffectClip(job, ffmpeg, rippleColor = '#87c7f0', rippl
     `[0:v]geq=r='${red}':g='${green}':b='${blue}':a='max(${outerAlpha},${innerAlpha})'[ripple]`,
   ];
   if (handAnimationPath) {
-    graph.push('[1:v]format=rgba[hand]');
+    graph.push('[1:v]scale=180:160:flags=lanczos,format=rgba[hand]');
     graph.push('[ripple][hand]overlay=x=0:y=0:format=auto:eof_action=pass,format=argb[out]');
   } else graph.push('[ripple]format=argb[out]');
   const args = [
