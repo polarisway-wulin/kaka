@@ -800,6 +800,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .project-status-control select { max-width: 92px; border: 0; padding: 1px 2px; background: transparent; color: inherit; font-size: 9px; cursor: pointer; }
 .project-card-actions { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 8px 8px; }
 .project-open-button { min-width: 90px; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; }
+.project-copy-button { min-height: 34px; padding: 0 8px; }
 .project-delete-button { min-height: 34px; padding: 0 9px; }
 .project-card-actions button:disabled { opacity: .45; cursor: not-allowed; }
 .project-library-list.is-list .project-library-card { display: grid; grid-template-columns: minmax(150px, 1.2fr) minmax(100px, auto) minmax(190px, 1.5fr) minmax(145px, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; }

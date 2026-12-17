@@ -965,6 +965,84 @@ async function persistProjectAssets(projectId = state.projectId) {
   await Promise.all(writes);
 }
 
+async function copyProjectVideoCache(sourceClips, destinationProjectId) {
+  if (!sourceClips.length) return;
+  const cachedClips = await readCachedVideoClips(sourceClips);
+  if (cachedClips.some(clip => !clip.file)) throw new Error('原项目的视频缓存不完整，无法复制视频素材。请先打开原项目并重新选择缺失的视频片段。');
+  const destinationClips = sourceClips.map(clip => ({ ...clip, id: uid() }));
+  const db = await openVideoCacheDb();
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction(VIDEO_CACHE_STORE, 'readwrite');
+    const store = transaction.objectStore(VIDEO_CACHE_STORE);
+    cachedClips.forEach((clip, index) => store.put({ id: destinationClips[index].id, projectId: destinationProjectId, file: clip.file }));
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('复制项目视频素材失败。'));
+    transaction.onabort = () => reject(transaction.error || new Error('复制项目视频素材已中断。'));
+  });
+  return destinationClips;
+}
+
+async function copyProjectAssets(sourceProjectId, destinationProjectId, project) {
+  const missing = [];
+  const copyAsset = async (kind, itemId, label) => {
+    const asset = await readProjectAsset(sourceProjectId, kind, itemId).catch(() => null);
+    if (!asset?.file) { missing.push(label); return; }
+    await writeProjectAsset(destinationProjectId, kind, itemId, asset.file, asset.name || asset.file.name);
+  };
+  if (project.intro?.name && !project.intro.defaultImageApplied) await copyAsset('still', 'intro', '片头图片');
+  if (project.outro?.name && !project.outro.defaultImageApplied) await copyAsset('still', 'outro', '片尾图片');
+  if (project.globalAudioName) await copyAsset('global-audio', '', '全局配音');
+  for (const stepId of Object.keys(project.stepAudioNames || {})) await copyAsset('step-audio', stepId, `步骤配音 ${stepId}`);
+  for (const segment of project.voiceSegments || []) {
+    if (segment.audioName || Number(segment.audioDurationSec) > 0) await copyAsset('voice-segment', segment.id, `分段配音 ${segment.audioName || segment.id}`);
+  }
+  return missing;
+}
+
+async function duplicateProject(projectId) {
+  const button = [...$('#project-library-list').querySelectorAll('[data-project-copy]')].find(item => item.dataset.projectCopy === projectId);
+  if (button) button.disabled = true;
+  let copyId = '';
+  let copy = null;
+  let copyIndexed = false;
+  try {
+    if (projectId === state.projectId) {
+      clearTimeout(saveTimer);
+      if (!await queueProjectSnapshotSave(snapshot(), projectId)) throw new Error('原项目保存失败，暂时无法复制。');
+      await persistProjectAssets(projectId);
+      if (state.videoClips.some(clip => clip.file)) await writeVideoCache(state.videoClips, projectId);
+    }
+    const source = await getProjectSnapshot(projectId);
+    if (!source) throw new Error('原项目保存数据无法读取，暂时无法复制。');
+    const createdAt = Date.now(); copyId = uid();
+    copy = JSON.parse(JSON.stringify(source));
+    const sourceClips = Array.isArray(source.videoClips) ? source.videoClips : [];
+    if (source.videoName && !sourceClips.length) throw new Error('原项目缺少片段清单，无法复制视频素材。');
+    const copiedClips = await copyProjectVideoCache(sourceClips, copyId);
+    const suffix = ' - 副本';
+    copy.projectId = copyId;
+    copy.title = `${String(source.title || '未命名教程').slice(0, 60 - suffix.length)}${suffix}`;
+    copy.titleManuallyEdited = true;
+    copy.videoClips = copiedClips || [];
+    const missingAssets = await copyProjectAssets(projectId, copyId, source);
+    await putProjectRecord({ id: copyId, title: copy.title, updatedAt: createdAt, project: copy });
+    try { localStorage.setItem(`${PROJECT_SNAPSHOT_PREFIX}${copyId}`, JSON.stringify(copy)); } catch {}
+    const projects = readProjectIndex();
+    projects.unshift({ id: copyId, title: copy.title, createdAt, updatedAt: createdAt, status: 'pending', videoName: copy.videoName || '', duration: projectOutputDuration(copy), size: copy.videoClips.reduce((sum, clip) => sum + (Number(clip.size) || 0), 0) });
+    if (!writeProjectIndex(projects)) throw new Error('副本已准备好，但项目列表无法保存；请检查本机存储空间。');
+    copyIndexed = true;
+    renderProjectLibrary();
+    toast(missingAssets.length
+      ? `项目副本已创建；${missingAssets.join('、')}的本机缓存缺失，打开副本后需要重新选择。`
+      : `项目副本“${copy.title}”已创建。` , missingAssets.length ? 'warn' : 'success');
+  } catch (error) {
+    if (copyId && !copyIndexed) await deleteProjectData(copyId, copy).catch(() => {});
+    toast(error.message || '复制项目失败。', 'error');
+  } finally {
+    if (button?.isConnected) button.disabled = false;
+  }
+}
+
 async function deleteProjectData(projectId, project) {
   const db = await openVideoCacheDb();
   await new Promise((resolve, reject) => {
@@ -1251,7 +1329,7 @@ function renderProjectLibrary() {
         <div class="project-cover-title" data-project-cover-title>${esc(project.title || '未命名教程')}</div>
       </div>
       <div class="project-library-copy"><strong data-project-title>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><label class="project-status-control" data-status="${normalizeProjectStatus(project.status)}"><span class="project-status-dot" aria-hidden="true"></span><select data-project-status="${esc(project.id)}" aria-label="设置项目${esc(project.title)}状态">${PROJECT_STATUS_OPTIONS.map(([status, label]) => `<option value="${status}" ${normalizeProjectStatus(project.status) === status ? 'selected' : ''}>${label}</option>`).join('')}</select></label><small data-project-meta>${project.size && project.duration ? `${(project.size / 1048576).toFixed(1)} MB  ·  ${timeText(project.duration)}` : project.videoName ? '正在读取视频信息' : '尚未导入视频'}</small><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
-      <div class="project-card-actions"><button class="secondary-button project-open-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button><button class="danger-text-button project-delete-button" type="button" data-project-delete="${esc(project.id)}" title="删除前先切换到其他项目" ${projects.length <= 1 || project.id === state.projectId ? 'disabled' : ''}>删除</button></div>
+      <div class="project-card-actions"><button class="secondary-button project-open-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button><button class="text-button project-copy-button" type="button" data-project-copy="${esc(project.id)}">复制</button><button class="danger-text-button project-delete-button" type="button" data-project-delete="${esc(project.id)}" title="删除前先切换到其他项目" ${projects.length <= 1 || project.id === state.projectId ? 'disabled' : ''}>删除</button></div>
     </article>`).join('');
 
   const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
@@ -5411,6 +5489,8 @@ function registerEvents() {
     applyProjectLibraryFilters();
   }));
   $('#project-library-list').addEventListener('click', event => {
+    const copy = event.target.closest('[data-project-copy]');
+    if (copy) { void duplicateProject(copy.dataset.projectCopy); return; }
     const open = event.target.closest('[data-project-open]');
     if (open) { void switchProject(open.dataset.projectOpen); return; }
     const remove = event.target.closest('[data-project-delete]');
