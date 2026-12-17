@@ -5145,12 +5145,11 @@ async function exportVideo(outputName = defaultExportName()) {
   let exportStatus = 'failure', exportDetail = '';
   state.exportCancelRequested = false;
   state.exportJobId = '';
-  let exportSucceeded = false;
   el.stageLoading.hidden = false;
   $('#export-modal').hidden = false;
   $('#export-label').firstChild.textContent = '正在导出视频 ';
   $('#cancel-export').hidden = false;
-  $('#close-export-success').hidden = true;
+  $('#close-export-result').hidden = true;
   setExportProgress(0, '正在准备视频');
   $('#export-video').disabled = true;
   const form = new FormData();
@@ -5189,25 +5188,31 @@ async function exportVideo(outputName = defaultExportName()) {
       toast(`视频已保存到“${state.exportDirectoryHandle.name}”。`);
     } else downloadBlob(blob, filename);
     setExportProgress(100, '导出完成');
-    exportSucceeded = true;
     $('#export-label').firstChild.textContent = '导出成功 ';
     $('#export-detail').textContent = `视频“${filename}”已保存，可关闭此提示继续操作。`;
     $('#cancel-export').hidden = true;
-    $('#close-export-success').hidden = false;
+    $('#close-export-result').hidden = false;
     exportStatus = 'success';
     statusText(el.renderStatus, 'MP4 已导出。', 'success');
   } catch (error) {
     if (error.name === 'AbortError' || state.exportCancelRequested) {
       exportStatus = 'cancelled'; exportDetail = '导出任务已取消。';
+      $('#export-label').firstChild.textContent = '导出已取消 ';
+      $('#export-detail').textContent = exportDetail;
+      $('#cancel-export').hidden = true;
+      $('#close-export-result').hidden = false;
       statusText(el.renderStatus, '已取消导出。', '');
     } else {
       exportStatus = 'failure'; exportDetail = String(error.message || '导出失败。');
+      $('#export-label').firstChild.textContent = '导出失败 ';
+      $('#export-detail').textContent = `${exportDetail}。请查看导出记录中的错误详情。`;
+      $('#cancel-export').hidden = true;
+      $('#close-export-result').hidden = false;
       statusText(el.renderStatus, `导出失败：${error.message}`, 'error');
     }
   } finally {
     state.exportXhr = null; state.exportJobId = ''; state.exportCancelRequested = false;
     saveExportHistoryRecord({ id: uid(), exportedAt: Date.now(), projectTitle, fileName: `${normalizedName}.mp4`, location: exportLocation, status: exportStatus, detail: exportDetail });
-    if (!exportSucceeded) setTimeout(() => { $('#export-modal').hidden = true; }, 500);
     el.stageLoading.hidden = true; updateActions();
   }
 }
@@ -6598,7 +6603,7 @@ function showStudio() {
 }
 
 document.addEventListener('click', event => {
-  if (!event.target.closest?.('#close-export-success')) return;
+  if (!event.target.closest?.('#close-export-result')) return;
   event.preventDefault();
   const modal = $('#export-modal');
   if (modal) modal.hidden = true;

@@ -1291,7 +1291,12 @@ async function runFfmpegWithProgress(job, ffmpeg, args, duration) {
     let stdout = '';
     let stderr = '';
     let settled = false;
-    const timeout = setTimeout(() => child.kill('SIGKILL'), 900000);
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGTERM');
+      setTimeout(() => { if (child.exitCode == null && child.signalCode == null) child.kill('SIGKILL'); }, 5000).unref?.();
+    }, 900000);
     child.stdout.on('data', chunk => {
       stdout += chunk.toString('utf8');
       const lines = stdout.split(/\r?\n/);
@@ -1307,14 +1312,22 @@ async function runFfmpegWithProgress(job, ffmpeg, args, duration) {
       clearTimeout(timeout);
       if (!settled) { settled = true; reject(error); }
     });
-    child.on('close', code => {
+    child.on('close', (code, signal) => {
       clearTimeout(timeout);
       job.ffmpegProcess = null;
       if (settled) return;
       settled = true;
       if (job.cancelled) reject(new Error('导出已取消。'));
       else if (code === 0) { updateRenderJob(job, 95, '视频编码完成，正在准备文件'); resolve(); }
-      else reject(new Error(stderr.trim().slice(-3000) || `FFmpeg exited ${code}`));
+      else {
+        const details = stderr.trim().slice(-3000);
+        const reason = timedOut
+          ? 'FFmpeg 导出超过 15 分钟，被超时保护停止。'
+          : signal
+            ? `FFmpeg 进程被 ${signal} 信号终止（退出码：${code ?? '无'}）。如果不是手动取消，通常是系统资源限制导致进程被结束。`
+            : `FFmpeg 异常退出（退出码：${code ?? '无'}）。`;
+        reject(new Error([reason, details].filter(Boolean).join('\n')));
+      }
     });
   });
 }
@@ -1584,14 +1597,14 @@ async function executeRenderJob(job) {
     }
 
     const ffmpegOutput = path.join(job.workDir, 'tutorial.mp4');
-    const ffmpegArgs = [...args, '-filter_complex', graph.join(';'), '-map', '[vout]'];
+    const ffmpegArgs = [...args, '-filter_complex_threads', '1', '-filter_complex', graph.join(';'), '-map', '[vout]'];
     if (globalVoice || stepAudioFiles.length || voiceSegmentFiles.length || (media.hasAudio && audioEnabled && (requiresConcat || hasStillSegments))) {
       if (audioOutput) ffmpegArgs.push('-map', audioOutput, '-c:a', 'aac', '-b:a', '256k');
       else ffmpegArgs.push('-an');
     } else if (media.hasAudio && audioEnabled && !hasCuts) {
       ffmpegArgs.push('-map', '0:a:0?', '-c:a', 'copy');
     } else ffmpegArgs.push('-an');
-    ffmpegArgs.push('-map_metadata', '0', '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', pixelFormat, '-color_range', 'tv', '-vsync', '0', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', '-t', outputDuration.toFixed(6), ffmpegOutput);
+    ffmpegArgs.push('-map_metadata', '0', '-c:v', 'libx264', '-preset', 'medium', '-threads', '2', '-crf', '17', '-pix_fmt', pixelFormat, '-color_range', 'tv', '-vsync', '0', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', '-t', outputDuration.toFixed(6), ffmpegOutput);
     job.outputPath = ffmpegOutput;
     updateRenderJob(job, 40, '正在编码，保留原分辨率和帧率');
     await runFfmpegWithProgress(job, ffmpeg, ffmpegArgs, outputDuration);

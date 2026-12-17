@@ -487,6 +487,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .export-progress { height: 6px; overflow: hidden; border-radius: 4px; background: #ececf2; }
 .export-progress i { display: block; width: 0; height: 100%; background: #6254d8; transition: width .2s ease; }
 .export-box > span { color: var(--muted); font-size: 10px; }
+.export-box > #export-detail { max-height: min(30vh, 180px); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .export-box .text-button { justify-self: end; }
 .frame-strip { display: flex; gap: 5px; height: 56px; overflow-x: auto; padding: 7px 0 0; }
 .frame-thumb { position: relative; flex: 0 0 48px; height: 48px; overflow: hidden; border-radius: 4px; background: #ececf1; cursor: pointer; }
