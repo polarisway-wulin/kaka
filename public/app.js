@@ -1514,6 +1514,7 @@ async function cacheDefaultStillImage(mode, file) {
     transaction.onerror = () => reject(transaction.error || new Error('固定图片无法保存到本机。'));
   });
   state.defaultStillImages[mode] = { file, name: file.name };
+  state.stillImagesExplicitlyApplied = false;
 }
 
 function saveStillImageApplyDefaults() {
@@ -1537,6 +1538,7 @@ async function loadDefaultStillImages() {
 }
 
 async function applySelectedDefaultStillImages() {
+  if (state.stillImagesExplicitlyApplied) return toast('片头片尾已经应用，无需重复点击。', 'success');
   try { state.defaultStillImages = await readDefaultStillImages(); }
   catch { return toast('无法读取本机保存的固定片头片尾图片。', 'error'); }
   syncStillSettingsDialog();
@@ -2913,6 +2915,7 @@ function bindStillDefaultImageEvents() {
     });
     $(`#${mode}-default-apply`).addEventListener('change', async event => {
       state.stillImageDefaults[mode] = event.target.checked;
+      state.stillImagesExplicitlyApplied = false;
       if (!saveStillImageApplyDefaults()) { event.target.checked = !event.target.checked; state.stillImageDefaults[mode] = event.target.checked; return; }
       syncStillSettingsDialog();
     });
@@ -2926,6 +2929,7 @@ function setStillImage(mode, file, { fromDefault = false } = {}) {
   if (file.size > 30 * 1024 * 1024) return toast('单张片头或片尾图片不能超过 30 MB。', 'warn');
   if (still.url) URL.revokeObjectURL(still.url);
   still.file = file; still.name = file.name; still.url = URL.createObjectURL(file); still.defaultImageApplied = fromDefault;
+  if (!fromDefault) state.stillImagesExplicitlyApplied = false;
   void preloadStillPreviewImage(still.url);
   syncStillSettingsDialog();
   void writeProjectAsset(state.projectId, 'still', mode, file, file.name).catch(() => toast('片头片尾图片暂存失败，切换项目后可能需要重新选择。', 'warn'));
@@ -2946,6 +2950,7 @@ function clearStillImage(mode) {
   const still = mode === 'intro' ? state.intro : state.outro;
   if (still.url) URL.revokeObjectURL(still.url);
   still.file = null; still.url = ''; still.name = ''; still.defaultImageApplied = false;
+  state.stillImagesExplicitlyApplied = false;
   void deleteProjectAsset(state.projectId, 'still', mode).catch(() => {});
   if (state.previewMode === mode) {
     clearStillTimer(); state.outputPlaying = false; el.videoPlayer.pause(); setOutputPlaying(false);
