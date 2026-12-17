@@ -350,6 +350,9 @@ async function probeVideo(videoPath) {
       fps: video.avg_frame_rate && video.avg_frame_rate !== '0/0' ? video.avg_frame_rate : video.r_frame_rate || '30/1',
       pixelFormat: video.pix_fmt || 'yuv420p',
       colorRange: video.color_range || (String(video.pix_fmt || '').startsWith('yuvj') ? 'pc' : 'tv'),
+      colorSpace: video.color_space || '',
+      colorTransfer: video.color_transfer || '',
+      colorPrimaries: video.color_primaries || '',
       hasAudio: Boolean(audio),
       format: info.format.format_name || '',
     };
@@ -372,6 +375,7 @@ async function probeVideo(videoPath) {
       duration: Number(durationMatch[1]) * 3600 + Number(durationMatch[2]) * 60 + Number(durationMatch[3]),
       width: Number(dimensions[1]), height: Number(dimensions[2]), fps: `${fps}/1`, pixelFormat: 'yuv420p',
       colorRange: /yuvj\w*|\(pc\)/.test(videoLine) ? 'pc' : 'tv',
+      colorSpace: '', colorTransfer: '', colorPrimaries: '',
       hasAudio: /Audio:/.test(stderr), format: '',
     };
   }
@@ -1363,6 +1367,11 @@ async function executeRenderJob(job) {
     const pixelFormat = supportedPixelFormats.has(media.pixelFormat) ? media.pixelFormat : 'yuv420p';
     const fullDuration = Math.min(media.duration, Number(project.duration || media.duration));
     const inputColorRange = media.colorRange === 'pc' || String(media.pixelFormat).startsWith('yuvj') ? 'pc' : 'tv';
+    const colorMetadataArgs = [
+      ['-colorspace', media.colorSpace],
+      ['-color_trc', media.colorTransfer],
+      ['-color_primaries', media.colorPrimaries],
+    ].flatMap(([option, value]) => value && value !== 'unknown' ? [option, value] : []);
     const rawRanges = Array.isArray(project.trimRanges) && project.trimRanges.length
       ? project.trimRanges
       : [{ startSec: project.trimStartSec ?? 0, endSec: project.trimEndSec || fullDuration }];
@@ -1592,7 +1601,7 @@ async function executeRenderJob(job) {
     } else if (media.hasAudio && audioEnabled && !hasCuts) {
       ffmpegArgs.push('-map', '0:a:0?', '-c:a', 'copy');
     } else ffmpegArgs.push('-an');
-    ffmpegArgs.push('-map_metadata', '0', '-c:v', 'libx264', '-preset', 'medium', '-threads', '2', '-crf', '17', '-pix_fmt', pixelFormat, '-color_range', 'tv', '-vsync', '0', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', '-t', outputDuration.toFixed(6), ffmpegOutput);
+    ffmpegArgs.push('-map_metadata', '0', '-c:v', 'libx264', '-preset', 'medium', '-threads', '2', '-crf', '12', '-pix_fmt', pixelFormat, '-color_range', 'tv', ...colorMetadataArgs, '-vsync', '0', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', '-t', outputDuration.toFixed(6), ffmpegOutput);
     job.outputPath = ffmpegOutput;
     updateRenderJob(job, 40, '正在编码，保留原分辨率和帧率');
     await runFfmpegWithProgress(job, ffmpeg, ffmpegArgs, outputDuration);
