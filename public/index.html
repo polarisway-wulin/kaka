@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=134">
+    <link rel="stylesheet" href="./app.css?v=135">
   </head>
   <body>
     <template id="access-gate-template">
@@ -491,8 +491,7 @@
 
     <dialog id="project-manager-dialog" class="modal-dialog project-manager-dialog">
       <div class="modal-content">
-        <div class="modal-header"><h2>本机项目</h2><button id="project-manager-close" class="close-button" type="button" aria-label="关闭">×</button></div>
-        <p>项目进度和素材保存在这台 Mac 的当前浏览器中，可随时切换继续剪辑。</p>
+        <div class="modal-header"><button id="project-manager-close" class="close-button" type="button" aria-label="关闭">×</button></div>
         <div class="project-library-toolbar">
           <label class="project-library-control project-search-control"><span>搜索项目</span><input id="project-search" type="search" placeholder="输入项目名称，支持模糊搜索"></label>
           <label class="project-library-control"><span>项目统计</span><select id="project-count-period"><option value="total">总数</option><option value="month">本月新增</option><option value="year">本年新增</option></select></label>

@@ -785,6 +785,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .export-history-empty { margin: 8px 10px; }
 .project-manager-dialog { width: min(1240px, calc(100vw - 40px)); }
 .project-manager-dialog > .modal-content { display: grid; gap: 12px; }
+.project-manager-dialog .modal-header { justify-content: flex-end; }
 .project-library-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
 .project-library-control { display: grid; gap: 4px; min-width: 120px; color: var(--muted); font-size: 10px; }
 .project-library-control select, .project-library-control input { height: 36px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; background: #fff; color: var(--ink); font: inherit; }
