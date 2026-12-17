@@ -3774,6 +3774,17 @@ function syncClickPointPlaybackList() {
   if (key === state.clickListPlaybackKey) return;
   state.clickListPlaybackKey = key;
   renderClickPointList();
+  if (!marker) return;
+  const row = [...el.clickPointList.querySelectorAll('[data-click-point-row]')].find(item => item.dataset.clickPointRow === marker.id);
+  if (!row) return;
+  const listRect = el.clickPointList.getBoundingClientRect();
+  const rowRect = row.getBoundingClientRect();
+  const inset = 8;
+  if (rowRect.top < listRect.top + inset) {
+    el.clickPointList.scrollTo({ top: el.clickPointList.scrollTop + rowRect.top - listRect.top - inset, behavior: 'smooth' });
+  } else if (rowRect.bottom > listRect.bottom - inset) {
+    el.clickPointList.scrollTo({ top: el.clickPointList.scrollTop + rowRect.bottom - listRect.bottom + inset, behavior: 'smooth' });
+  }
 }
 
 function suggestedMaskRegion(point) {
