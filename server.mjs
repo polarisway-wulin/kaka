@@ -1459,10 +1459,10 @@ async function executeRenderJob(job) {
     const changedSpeed = speedTimeline.some(part => part.rate !== 1);
     const requiresConcat = changedSpeed || hasCuts || speedTimeline.length > 1;
     if (!requiresConcat) {
-      graph.push(`[0:v]scale=iw:ih:in_range=${inputColorRange}:out_range=${inputColorRange},trim=start=${speedTimeline[0].startSec.toFixed(6)}:end=${speedTimeline[0].endSec.toFixed(6)},setpts=PTS-STARTPTS[base]`);
+      graph.push(`[0:v]scale=iw:ih:in_range=${inputColorRange}:out_range=tv,trim=start=${speedTimeline[0].startSec.toFixed(6)}:end=${speedTimeline[0].endSec.toFixed(6)},setpts=PTS-STARTPTS[base]`);
     } else {
       const splitLabels = speedTimeline.map((_, index) => `[speedin${index}]`).join('');
-      graph.push(`[0:v]scale=iw:ih:in_range=${inputColorRange}:out_range=${inputColorRange},split=${speedTimeline.length}${splitLabels}`);
+      graph.push(`[0:v]scale=iw:ih:in_range=${inputColorRange}:out_range=tv,split=${speedTimeline.length}${splitLabels}`);
       speedTimeline.forEach((part, index) => {
         if (part.freeze) {
           const [fpsNumerator, fpsDenominator = 1] = media.fps.split('/').map(Number);
@@ -1527,14 +1527,14 @@ async function executeRenderJob(job) {
     graph.push(`[${previous}]format=${pixelFormat}[mainout]`);
     const videoParts = [];
     if (introImageInput >= 0) {
-      graph.push(`[${introImageInput}:v]scale=${media.width}:${media.height}:in_range=pc:out_range=${inputColorRange}:force_original_aspect_ratio=increase,crop=${media.width}:${media.height}:(iw-ow)/2:(ih-oh)/2,setsar=1,fps=${media.fps},trim=duration=${introDuration.toFixed(6)},setpts=PTS-STARTPTS[introbase]`);
+      graph.push(`[${introImageInput}:v]scale=${media.width}:${media.height}:force_original_aspect_ratio=increase,crop=${media.width}:${media.height}:(iw-ow)/2:(ih-oh)/2,setsar=1,fps=${media.fps},trim=duration=${introDuration.toFixed(6)},setpts=PTS-STARTPTS[introbase]`);
       if (introTextInput >= 0) graph.push(`[introbase][${introTextInput}:v]overlay=x=0:y=0:shortest=1,format=${pixelFormat}[introout]`);
       else graph.push(`[introbase]format=${pixelFormat}[introout]`);
       videoParts.push('[introout]');
     }
     videoParts.push('[mainout]');
     if (outroImageInput >= 0) {
-      graph.push(`[${outroImageInput}:v]scale=${media.width}:${media.height}:in_range=pc:out_range=${inputColorRange}:force_original_aspect_ratio=increase,crop=${media.width}:${media.height}:(iw-ow)/2:(ih-oh)/2,setsar=1,fps=${media.fps},trim=duration=${outroDuration.toFixed(6)},setpts=PTS-STARTPTS,format=${pixelFormat}[outroout]`);
+      graph.push(`[${outroImageInput}:v]scale=${media.width}:${media.height}:force_original_aspect_ratio=increase,crop=${media.width}:${media.height}:(iw-ow)/2:(ih-oh)/2,setsar=1,fps=${media.fps},trim=duration=${outroDuration.toFixed(6)},setpts=PTS-STARTPTS,format=${pixelFormat}[outroout]`);
       videoParts.push('[outroout]');
     }
     if (videoParts.length === 1) graph.push(`${videoParts[0]}null[vout]`);
@@ -1602,7 +1602,7 @@ async function executeRenderJob(job) {
     } else if (media.hasAudio && audioEnabled && !hasCuts) {
       ffmpegArgs.push('-map', '0:a:0?', '-c:a', 'copy');
     } else ffmpegArgs.push('-an');
-    ffmpegArgs.push('-map_metadata', '0', '-c:v', 'libx264', '-preset', 'medium', '-threads', '2', '-crf', '12', '-pix_fmt', pixelFormat, '-color_range', inputColorRange, ...colorMetadataArgs, '-vsync', '0', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', '-t', outputDuration.toFixed(6), ffmpegOutput);
+    ffmpegArgs.push('-map_metadata', '0', '-c:v', 'libx264', '-preset', 'medium', '-threads', '2', '-crf', '12', '-pix_fmt', pixelFormat, '-color_range', 'tv', ...colorMetadataArgs, '-vsync', '0', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', '-t', outputDuration.toFixed(6), ffmpegOutput);
     job.outputPath = ffmpegOutput;
     updateRenderJob(job, 40, '正在编码，保留原分辨率和帧率');
     await runFfmpegWithProgress(job, ffmpeg, ffmpegArgs, outputDuration);
