@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=136">
+    <link rel="stylesheet" href="./app.css?v=137">
   </head>
   <body>
     <template id="access-gate-template">
@@ -495,11 +495,12 @@
         <div class="project-library-toolbar">
           <label class="project-library-control project-search-control"><span>搜索项目</span><input id="project-search" type="search" placeholder="输入项目名称，支持模糊搜索"></label>
           <label class="project-library-control"><span>状态筛选</span><select id="project-status-filter"><option value="all">全部状态</option><option value="completed">已完成</option><option value="editing">剪辑中</option><option value="pending">待剪辑</option></select></label>
+          <button id="project-stats-toggle" class="secondary-button project-stats-toggle" type="button" aria-expanded="false">项目统计</button>
           <label class="project-time-toggle"><input id="project-time-toggle" type="checkbox"><span>显示时间</span></label>
           <div class="project-view-toggle" role="group" aria-label="项目显示方式"><button class="secondary-button is-active" type="button" data-project-view="grid" aria-pressed="true">卡片</button><button class="secondary-button" type="button" data-project-view="list" aria-pressed="false">列表</button></div>
           <button id="project-create" class="primary-button project-create-button" type="button">+ 新建项目</button>
         </div>
-        <section id="project-stats-dashboard" class="project-stats-dashboard" aria-label="项目统计图表"></section>
+        <section id="project-stats-dashboard" class="project-stats-dashboard" aria-label="项目统计图表" hidden></section>
         <div id="project-library-list" class="project-library-list"></div>
         <p class="project-library-hint">右键项目卡片可更改状态；卡片右上角印章显示当前状态。</p>
         <div id="project-status-menu" class="project-status-menu" role="menu" aria-label="设置项目状态" hidden>
@@ -628,6 +629,6 @@
       </div>
     </dialog>
 
-    <script type="module" src="./app.js?v=227"></script>
+    <script type="module" src="./app.js?v=228"></script>
   </body>
 </html>

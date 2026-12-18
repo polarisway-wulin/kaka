@@ -792,6 +792,8 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .project-search-control { flex: 1 1 260px; min-width: 210px; }
 .project-search-control input { width: 100%; }
 .project-stats-dashboard { display: grid; grid-template-columns: minmax(185px, .55fr) minmax(0, 1.45fr); align-items: center; gap: 16px; border: 1px solid var(--line); border-radius: 8px; padding: 11px 14px; background: #fbfbfe; }
+.project-stats-dashboard[hidden] { display: none; }
+.project-stats-toggle.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .project-stats-summary { display: grid; gap: 8px; }
 .project-stats-heading { display: grid; gap: 3px; }
 .project-stats-heading strong { font-size: 12px; }

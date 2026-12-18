@@ -1435,6 +1435,15 @@ function renderProjectStats(projects) {
   dashboard.innerHTML = `<div class="project-stats-summary"><div class="project-stats-heading"><strong>项目统计</strong><span>按创建时间自动汇总</span></div><div class="project-stats-metrics"><div><span>总项目</span><strong>${projects.length}</strong></div><div><span>本月新增</span><strong>${currentMonth}</strong></div><div><span>本年新增</span><strong>${currentYear}</strong></div></div></div><div class="project-stats-trend"><div class="project-stats-trend-title">最近 12 个月新增项目</div><svg class="project-stats-chart" viewBox="0 0 780 164" role="img" aria-label="最近 12 个月新增项目数量柱状图"><g class="project-stats-grid">${grid}</g>${bars}</svg></div>`;
 }
 
+function setProjectStatsVisible(visible) {
+  const dashboard = $('#project-stats-dashboard');
+  const button = $('#project-stats-toggle');
+  dashboard.hidden = !visible;
+  button.setAttribute('aria-expanded', String(visible));
+  button.classList.toggle('is-active', visible);
+  button.textContent = visible ? '收起统计' : '项目统计';
+}
+
 function applyProjectLibraryFilters(projects = readProjectIndex()) {
   const list = $('#project-library-list');
   if (!list) return;
@@ -5639,7 +5648,7 @@ function registerEvents() {
   restoreInspectorTabOrder();
   const projectDialog = $('#project-manager-dialog');
   const projectStatusMenu = $('#project-status-menu');
-  $('#project-manager-open').addEventListener('click', () => { renderProjectLibrary(); projectDialog.showModal(); });
+  $('#project-manager-open').addEventListener('click', () => { renderProjectLibrary(); setProjectStatsVisible(false); projectDialog.showModal(); });
   $('#project-manager-close').addEventListener('click', () => projectDialog.close());
   projectDialog.addEventListener('click', event => {
     if (!projectStatusMenu.hidden && !event.target.closest('#project-status-menu')) projectStatusMenu.hidden = true;
@@ -5649,6 +5658,7 @@ function registerEvents() {
     event.preventDefault(); event.stopPropagation(); projectStatusMenu.hidden = true;
   });
   $('#project-create').addEventListener('click', () => { void createProject(); });
+  $('#project-stats-toggle').addEventListener('click', () => setProjectStatsVisible($('#project-stats-dashboard').hidden));
   $('#project-search').addEventListener('input', () => applyProjectLibraryFilters());
   $('#project-status-filter').addEventListener('change', () => applyProjectLibraryFilters());
   $('#project-time-toggle').addEventListener('change', event => {
