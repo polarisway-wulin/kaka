@@ -13,7 +13,7 @@
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=137">
+    <link rel="stylesheet" href="./app.css?v=139">
   </head>
   <body>
     <template id="access-gate-template">
@@ -491,7 +491,7 @@
 
     <dialog id="project-manager-dialog" class="modal-dialog project-manager-dialog">
       <div class="modal-content">
-        <div class="modal-header"><button id="project-manager-close" class="close-button" type="button" aria-label="关闭">×</button></div>
+        <button id="project-manager-close" class="close-button project-manager-close" type="button" aria-label="关闭">×</button>
         <div class="project-library-toolbar">
           <label class="project-library-control project-search-control"><span>搜索项目</span><input id="project-search" type="search" placeholder="输入项目名称，支持模糊搜索"></label>
           <label class="project-library-control"><span>状态筛选</span><select id="project-status-filter"><option value="all">全部状态</option><option value="completed">已完成</option><option value="editing">剪辑中</option><option value="pending">待剪辑</option></select></label>
@@ -502,7 +502,6 @@
         </div>
         <section id="project-stats-dashboard" class="project-stats-dashboard" aria-label="项目统计图表" hidden></section>
         <div id="project-library-list" class="project-library-list"></div>
-        <p class="project-library-hint">右键项目卡片可更改状态；卡片右上角印章显示当前状态。</p>
         <div id="project-status-menu" class="project-status-menu" role="menu" aria-label="设置项目状态" hidden>
           <strong>项目状态</strong>
           <button type="button" role="menuitemradio" data-project-status-choice="completed"><i class="project-status-menu-dot completed"></i><span>已完成</span><b>✓</b></button>

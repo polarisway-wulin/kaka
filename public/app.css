@@ -784,9 +784,9 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .export-history-detail, .export-history-empty { grid-column: 1 / -1; color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
 .export-history-empty { margin: 8px 10px; }
 .project-manager-dialog { width: min(1240px, calc(100vw - 40px)); }
-.project-manager-dialog > .modal-content { display: grid; gap: 12px; }
-.project-manager-dialog .modal-header { justify-content: flex-end; }
-.project-library-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+.project-manager-dialog > .modal-content { position: relative; display: grid; gap: 12px; }
+.project-manager-close { position: absolute; z-index: 2; top: 19px; right: 19px; }
+.project-library-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding-right: 42px; }
 .project-library-control { display: grid; gap: 4px; min-width: 120px; color: var(--muted); font-size: 10px; }
 .project-library-control select, .project-library-control input { height: 36px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; background: #fff; color: var(--ink); font: inherit; }
 .project-search-control { flex: 1 1 260px; min-width: 210px; }
@@ -859,7 +859,6 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .project-library-list.is-list .project-status-stamp { position: static; grid-column: 2; grid-row: 1; justify-self: start; width: max-content; height: auto; min-height: 26px; border: 1px solid currentColor; border-radius: 999px; padding: 4px 9px; background: #fff; font-size: 10px; transform: none; }
 .project-library-list.is-list .project-status-stamp::before { display: none; }
 .project-library-list.is-list .project-card-actions { justify-content: flex-end; padding: 0; }
-.project-library-hint { margin: -4px 2px 0; color: var(--muted); font-size: 10px; }
 .project-status-menu { position: fixed; z-index: 1000; width: 190px; border: 1px solid #e2e3e9; border-radius: 8px; padding: 7px; background: #fff; box-shadow: 0 10px 30px rgba(32,36,51,.2); }
 .project-status-menu[hidden] { display: none; }
 .project-status-menu > strong { display: block; padding: 7px 9px 8px; border-bottom: 1px solid #eeeef2; color: var(--muted); font-size: 10px; }
