@@ -493,8 +493,8 @@
       <div class="modal-content">
         <button id="project-manager-close" class="close-button project-manager-close" type="button" aria-label="关闭">×</button>
         <div class="project-library-toolbar">
-          <label class="project-library-control project-search-control"><span>搜索项目</span><input id="project-search" type="search" placeholder="输入项目名称，支持模糊搜索"></label>
-          <label class="project-library-control"><span>状态筛选</span><select id="project-status-filter"><option value="all">全部状态</option><option value="completed">已完成</option><option value="editing">剪辑中</option><option value="pending">待剪辑</option></select></label>
+          <label class="project-library-control project-search-control"><input id="project-search" type="search" aria-label="搜索项目" placeholder="输入项目名称，支持模糊搜索"></label>
+          <label class="project-library-control"><select id="project-status-filter" aria-label="状态筛选"><option value="all">全部状态</option><option value="completed">已完成</option><option value="editing">剪辑中</option><option value="pending">待剪辑</option></select></label>
           <button id="project-stats-toggle" class="secondary-button project-stats-toggle" type="button" aria-expanded="false">项目统计</button>
           <label class="project-time-toggle"><input id="project-time-toggle" type="checkbox"><span>显示时间</span></label>
           <div class="project-view-toggle" role="group" aria-label="项目显示方式"><button class="secondary-button is-active" type="button" data-project-view="grid" aria-pressed="true">卡片</button><button class="secondary-button" type="button" data-project-view="list" aria-pressed="false">列表</button></div>
