@@ -1602,7 +1602,7 @@ async function executeRenderJob(job) {
     } else if (media.hasAudio && audioEnabled && !hasCuts) {
       ffmpegArgs.push('-map', '0:a:0?', '-c:a', 'copy');
     } else ffmpegArgs.push('-an');
-    ffmpegArgs.push('-map_metadata', '0', '-c:v', 'libx264', '-preset', 'medium', '-threads', '2', '-crf', '12', '-pix_fmt', pixelFormat, '-color_range', 'tv', ...colorMetadataArgs, '-vsync', '0', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', '-t', outputDuration.toFixed(6), ffmpegOutput);
+    ffmpegArgs.push('-map_metadata', '0', '-c:v', 'libx264', '-preset', 'medium', '-threads', '2', '-crf', '8', '-pix_fmt', pixelFormat, '-color_range', 'tv', ...colorMetadataArgs, '-vsync', '0', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', '-t', outputDuration.toFixed(6), ffmpegOutput);
     job.outputPath = ffmpegOutput;
     updateRenderJob(job, 40, '正在编码，保留原分辨率和帧率');
     await runFfmpegWithProgress(job, ffmpeg, ffmpegArgs, outputDuration);
@@ -1698,7 +1698,7 @@ async function concatenateVideoClips(req, res) {
     try {
       await run(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', '-movflags', '+faststart', outputPath], 30 * 60 * 1000);
     } catch {
-      const fallbackArgs = ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', listPath, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '12', '-pix_fmt', 'yuv420p'];
+      const fallbackArgs = ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', listPath, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '8', '-pix_fmt', 'yuv420p'];
       if (media[0].hasAudio) fallbackArgs.push('-c:a', 'aac', '-b:a', '256k');
       else fallbackArgs.push('-an');
       fallbackArgs.push('-movflags', '+faststart', outputPath);
