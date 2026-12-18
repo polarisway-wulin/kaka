@@ -802,11 +802,18 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .project-stats-metrics > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-radius: 5px; padding: 5px 8px; background: #fff; color: var(--muted); font-size: 10px; }
 .project-stats-metrics strong { color: var(--ink); font-size: 13px; font-variant-numeric: tabular-nums; }
 .project-stats-trend { min-width: 0; }
+.project-stats-trend-header { display: flex; align-items: center; gap: 8px; }
+.project-stats-back { flex: 0 0 auto; padding: 0; color: var(--accent); font-size: 10px; }
 .project-stats-trend-title { margin: 0 0 3px 34px; }
+.project-stats-trend-header:has(.project-stats-back) .project-stats-trend-title { margin-left: 0; }
 .project-stats-chart { display: block; width: 100%; height: auto; overflow: visible; }
 .project-stats-grid line { stroke: #e7e8ef; stroke-width: 1; }
 .project-stats-grid text { fill: #9094a1; font-size: 10px; text-anchor: end; }
 .project-stats-bar rect { fill: #aaa2ed; transition: height .2s ease, y .2s ease; }
+.project-stats-bar .project-stats-hit-area { fill: transparent; pointer-events: all; }
+.project-stats-bar[data-stat-month] { cursor: pointer; }
+.project-stats-bar[data-stat-month]:hover rect:not(.project-stats-hit-area), .project-stats-bar[data-stat-month]:focus rect:not(.project-stats-hit-area) { fill: var(--accent); }
+.project-stats-bar[data-stat-month]:focus { outline: none; }
 .project-stats-bar.is-current rect { fill: var(--accent); }
 .project-stats-bar .project-stats-x-label { fill: #777c8c; font-size: 9px; text-anchor: middle; }
 .project-view-toggle { display: flex; align-items: center; gap: 3px; min-height: 36px; }
