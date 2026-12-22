@@ -3716,6 +3716,23 @@ function deleteVideoTextNote(id = state.selectedVideoTextId) {
   renderVideoTextNotes(); scheduleSave();
 }
 
+function applyVideoTextBackgroundToAll() {
+  const note = state.videoTextNotes.find(item => item.id === state.selectedVideoTextId);
+  if (!note) return toast('先添加并选择一条画面文字说明。', 'warn');
+  for (const item of state.videoTextNotes) {
+    item.backgroundColor = note.backgroundColor;
+    item.backgroundOpacity = note.backgroundOpacity;
+  }
+  state.videoTextStyleDefault.backgroundColor = note.backgroundColor;
+  state.videoTextStyleDefault.backgroundOpacity = note.backgroundOpacity;
+  let defaultSaved = true;
+  try { localStorage.setItem(VIDEO_TEXT_STYLE_DEFAULT_KEY, JSON.stringify(state.videoTextStyleDefault)); }
+  catch { defaultSaved = false; }
+  renderVideoTextNotes();
+  scheduleSave();
+  toast(defaultSaved ? '已将当前底色和透明度统一应用到全部文字卡片及新卡片默认值。' : '底色已应用到现有卡片，但无法保存为新卡片默认值。', defaultSaved ? 'success' : 'error');
+}
+
 function selectVideoTextNote(id, seek = true) {
   const note = state.videoTextNotes.find(item => item.id === id);
   if (!note) return;
@@ -6747,6 +6764,7 @@ function registerEvents() {
   $('#video-text-color').addEventListener('input', event => updateSelectedVideoText('color', event.target.value));
   $('#video-text-background').addEventListener('input', event => updateSelectedVideoText('backgroundColor', event.target.value));
   $('#video-text-background-opacity').addEventListener('input', event => updateSelectedVideoText('backgroundOpacity', event.target.value));
+  $('#video-text-background-apply-all').addEventListener('click', applyVideoTextBackgroundToAll);
   $('#video-text-style-default').addEventListener('click', () => {
     const note = state.videoTextNotes.find(item => item.id === state.selectedVideoTextId);
     if (!note) return toast('先添加并选择一条画面文字说明。', 'warn');
