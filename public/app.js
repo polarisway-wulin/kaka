@@ -483,12 +483,14 @@ function normalizeAnnotation(raw = {}) {
 
 const VIDEO_TEXT_FONT_CHOICES = ['PingFang SC', 'Heiti SC', 'Songti SC', 'Microsoft YaHei', 'Arial'];
 function readVideoTextStyleDefault() {
-  const defaults = { fontFamily: 'PingFang SC', fontSize: 40, bold: true, italic: false, color: '#ffffff', backgroundColor: '#252936', backgroundOpacity: 82 };
+  const defaults = { fontFamily: 'PingFang SC', fontSize: 40, width: 40, height: 10, bold: true, italic: false, color: '#ffffff', backgroundColor: '#252936', backgroundOpacity: 82 };
   try {
     const saved = JSON.parse(localStorage.getItem(VIDEO_TEXT_STYLE_DEFAULT_KEY) || '{}');
     return {
       fontFamily: VIDEO_TEXT_FONT_CHOICES.includes(saved.fontFamily) ? saved.fontFamily : defaults.fontFamily,
       fontSize: clamp(saved.fontSize ?? defaults.fontSize, 16, 120),
+      width: clamp(saved.width ?? defaults.width, 8, 95),
+      height: clamp(saved.height ?? defaults.height, 3, 95),
       bold: saved.bold !== false,
       italic: Boolean(saved.italic),
       color: /^#[0-9a-fA-F]{6}$/.test(saved.color || '') ? saved.color : defaults.color,
@@ -503,11 +505,13 @@ function normalizeVideoTextNote(raw = {}, duration = state.duration) {
   const limit = duration > 0 ? duration : Number.MAX_SAFE_INTEGER;
   const startSec = clamp(raw.startSec ?? 0, 0, Math.max(0, limit - .1));
   const endSec = clamp(raw.endSec ?? (startSec + Number(raw.durationSec || 4)), startSec + .1, limit);
+  const width = clamp(raw.width ?? state.videoTextStyleDefault.width ?? 40, 8, 95);
+  const height = clamp(raw.height ?? state.videoTextStyleDefault.height ?? 10, 3, 95);
   return {
     id: raw.id || uid(), text: String(raw.text || '').slice(0, 240), startSec, endSec,
-    x: clamp(raw.x ?? .5, .04, .96), y: clamp(raw.y ?? .5, .04, .96),
+    x: clamp(raw.x ?? .5, width / 200, 1 - width / 200), y: clamp(raw.y ?? .5, height / 200, 1 - height / 200),
     fontFamily: VIDEO_TEXT_FONT_CHOICES.includes(raw.fontFamily) ? raw.fontFamily : 'PingFang SC',
-    fontSize: clamp(raw.fontSize ?? 40, 16, 120), bold: raw.bold !== false, italic: Boolean(raw.italic),
+    fontSize: clamp(raw.fontSize ?? 40, 16, 120), width, height, bold: raw.bold !== false, italic: Boolean(raw.italic),
     color: /^#[0-9a-fA-F]{6}$/.test(raw.color || '') ? raw.color : '#ffffff',
     backgroundColor: /^#[0-9a-fA-F]{6}$/.test(raw.backgroundColor || '') ? raw.backgroundColor : '#252936',
     backgroundOpacity: clamp(raw.backgroundOpacity ?? 82, 0, 100),
@@ -3609,6 +3613,8 @@ function renderVideoTextEditor() {
   $('#video-text-content').value = note.text;
   $('#video-text-start').value = note.startSec.toFixed(1);
   $('#video-text-duration').value = (note.endSec - note.startSec).toFixed(1);
+  $('#video-text-width').value = String(Math.round(note.width));
+  $('#video-text-height').value = String(Math.round(note.height));
   $('#video-text-font').value = note.fontFamily;
   $('#video-text-size-range').value = String(note.fontSize);
   $('#video-text-size-number').value = String(note.fontSize);
@@ -3623,7 +3629,7 @@ function renderVideoTextEditor() {
 
 function videoTextStyleDefaultSummary() {
   const style = state.videoTextStyleDefault;
-  return `新文字默认：${style.fontFamily} · ${style.fontSize}px · ${style.bold ? '加粗' : '常规'} · ${style.italic ? '斜体' : '常规'} · 底色透明度 ${style.backgroundOpacity}%`;
+  return `新文字默认：${style.fontFamily} · ${style.fontSize}px · ${style.width}% × ${style.height}% · ${style.bold ? '加粗' : '常规'} · ${style.italic ? '斜体' : '常规'} · 底色透明度 ${style.backgroundOpacity}%`;
 }
 
 function renderVideoTextLayer() {
@@ -3644,12 +3650,19 @@ function renderVideoTextLayer() {
       item.setAttribute('aria-label', '画面文字说明，可拖动调整位置');
       item.style.left = `${note.x * 100}%`;
       item.style.top = `${note.y * 100}%`;
+      item.style.width = `${note.width}%`;
+      item.style.height = `${note.height}%`;
       item.style.fontFamily = `"${note.fontFamily}", "PingFang SC", Arial, sans-serif`;
       item.style.fontSize = `${note.fontSize * scale}px`;
       item.style.fontWeight = note.bold ? '700' : '400';
       item.style.fontStyle = note.italic ? 'italic' : 'normal';
       item.style.color = note.color;
       item.style.backgroundColor = colorWithAlpha(note.backgroundColor, note.backgroundOpacity / 100);
+      const resizeHandle = document.createElement('span');
+      resizeHandle.className = 'video-text-resize-handle';
+      resizeHandle.dataset.videoTextResize = note.id;
+      resizeHandle.setAttribute('aria-label', '调整文字卡片大小');
+      item.append(resizeHandle);
       layer.append(item);
     }
   }
@@ -3679,6 +3692,8 @@ function updateSelectedVideoText(field, value) {
   const note = state.videoTextNotes.find(item => item.id === state.selectedVideoTextId);
   if (!note) return;
   if (field === 'text') note.text = String(value).slice(0, 240);
+  else if (field === 'width') { note.width = clamp(value, 8, 95); note.x = clamp(note.x, note.width / 200, 1 - note.width / 200); }
+  else if (field === 'height') { note.height = clamp(value, 3, 95); note.y = clamp(note.y, note.height / 200, 1 - note.height / 200); }
   else if (field === 'startSec') {
     note.startSec = clamp(value, 0, Math.max(0, state.duration - .1));
     if (note.endSec <= note.startSec) note.endSec = Math.min(state.duration, note.startSec + .1);
@@ -3719,7 +3734,12 @@ function beginVideoTextDrag(event) {
   if (!note) return;
   event.preventDefault(); event.stopPropagation(); state.suppressStageClick = true;
   state.selectedVideoTextId = note.id;
-  state.videoTextDrag = { id: note.id, pointerId: event.pointerId };
+  for (const element of el.videoTextLayer.querySelectorAll('[data-video-text-id]')) element.classList.toggle('is-selected', element === item);
+  state.videoTextDrag = {
+    id: note.id, pointerId: event.pointerId, resize: Boolean(event.target.closest('[data-video-text-resize]')),
+    startX: event.clientX, startY: event.clientY,
+    rect: videoContentRect(), layout: { x: note.x, y: note.y, width: note.width, height: note.height },
+  };
   item.setPointerCapture(event.pointerId);
   renderVideoTextList(); renderVideoTextEditor();
 }
@@ -3729,11 +3749,26 @@ function moveVideoTextDrag(event) {
   if (!drag || event.pointerId !== drag.pointerId) return;
   const note = state.videoTextNotes.find(item => item.id === drag.id);
   if (!note) return;
-  const rect = videoContentRect();
-  note.x = clamp((event.clientX - rect.left) / Math.max(1, rect.width), .04, .96);
-  note.y = clamp((event.clientY - rect.top) / Math.max(1, rect.height), .04, .96);
+  const dx = (event.clientX - drag.startX) / Math.max(1, drag.rect.width);
+  const dy = (event.clientY - drag.startY) / Math.max(1, drag.rect.height);
+  if (drag.resize) {
+    note.width = clamp(drag.layout.width + dx * 100, 8, 95);
+    note.height = clamp(drag.layout.height + dy * 100, 3, 95);
+    note.x = clamp(note.x, note.width / 200, 1 - note.width / 200);
+    note.y = clamp(note.y, note.height / 200, 1 - note.height / 200);
+  } else {
+    note.x = clamp(drag.layout.x + dx, note.width / 200, 1 - note.width / 200);
+    note.y = clamp(drag.layout.y + dy, note.height / 200, 1 - note.height / 200);
+  }
   const item = [...el.videoTextLayer.querySelectorAll('[data-video-text-id]')].find(element => element.dataset.videoTextId === note.id);
-  if (item) { item.style.left = `${note.x * 100}%`; item.style.top = `${note.y * 100}%`; }
+  if (item) {
+    item.style.left = `${note.x * 100}%`; item.style.top = `${note.y * 100}%`;
+    item.style.width = `${note.width}%`; item.style.height = `${note.height}%`;
+  }
+  if (drag.resize) {
+    $('#video-text-width').value = String(Math.round(note.width));
+    $('#video-text-height').value = String(Math.round(note.height));
+  }
   event.preventDefault();
 }
 
@@ -6702,6 +6737,8 @@ function registerEvents() {
   $('#video-text-content').addEventListener('input', event => updateSelectedVideoText('text', event.target.value));
   $('#video-text-start').addEventListener('change', event => updateSelectedVideoText('startSec', event.target.value));
   $('#video-text-duration').addEventListener('change', event => updateSelectedVideoText('durationSec', event.target.value));
+  $('#video-text-width').addEventListener('change', event => updateSelectedVideoText('width', event.target.value));
+  $('#video-text-height').addEventListener('change', event => updateSelectedVideoText('height', event.target.value));
   $('#video-text-font').addEventListener('change', event => updateSelectedVideoText('fontFamily', event.target.value));
   $('#video-text-size-range').addEventListener('input', event => updateSelectedVideoText('fontSize', event.target.value));
   $('#video-text-size-number').addEventListener('change', event => updateSelectedVideoText('fontSize', event.target.value));
@@ -6715,7 +6752,7 @@ function registerEvents() {
     if (!note) return toast('先添加并选择一条画面文字说明。', 'warn');
     state.videoTextStyleDefault = {
       fontFamily: VIDEO_TEXT_FONT_CHOICES.includes(note.fontFamily) ? note.fontFamily : 'PingFang SC',
-      fontSize: clamp(note.fontSize, 16, 120), bold: Boolean(note.bold), italic: Boolean(note.italic),
+      fontSize: clamp(note.fontSize, 16, 120), width: clamp(note.width, 8, 95), height: clamp(note.height, 3, 95), bold: Boolean(note.bold), italic: Boolean(note.italic),
       color: /^#[0-9a-fA-F]{6}$/.test(note.color || '') ? note.color : '#ffffff',
       backgroundColor: /^#[0-9a-fA-F]{6}$/.test(note.backgroundColor || '') ? note.backgroundColor : '#252936',
       backgroundOpacity: clamp(note.backgroundOpacity, 0, 100),
