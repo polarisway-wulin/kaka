@@ -1164,6 +1164,8 @@ async function deleteProjectAssetsAndClips(projectId, projectClips = []) {
 }
 
 let projectLibraryRenderRevision = 0;
+let projectLibrarySelectionMode = false;
+const selectedProjectLibraryIds = new Set();
 let projectStatusMenuProjectId = '';
 
 function projectCoverCrop(imageWidth, imageHeight, canvasWidth, canvasHeight) {
@@ -1375,15 +1377,18 @@ function renderProjectLibrary() {
     const status = normalizeProjectStatus(project.status);
     const statusLabel = PROJECT_STATUS_OPTIONS.find(([value]) => value === status)?.[1] || '待剪辑';
     return `
-    <article class="project-library-card${project.isCopy === true || /(?:\s-\s副本)+$/.test(String(project.title || '')) ? ' is-copy' : ''}" data-library-project="${esc(project.id)}" tabindex="0">
+    <article class="project-library-card${project.isCopy === true || /(?:\s-\s副本)+$/.test(String(project.title || '')) ? ' is-copy' : ''}${selectedProjectLibraryIds.has(project.id) ? ' is-selected' : ''}" data-library-project="${esc(project.id)}" tabindex="0">
+      <label class="project-select-card" aria-label="选择项目 ${esc(project.title || '未命名教程')}"><input type="checkbox" data-project-select="${esc(project.id)}" ${selectedProjectLibraryIds.has(project.id) ? 'checked' : ''} ${project.id === state.projectId ? 'disabled' : ''}><span></span></label>
       <div class="project-cover-wrap">
         <div class="project-cover-title" data-project-cover-title>${esc(project.title || '未命名教程')}</div>
       </div>
       <span class="project-status-stamp" data-project-status-stamp="${esc(project.id)}" data-status="${status}" title="${statusLabel}" aria-label="项目状态：${statusLabel}">${statusLabel}</span>
       <div class="project-library-copy"><strong data-project-title>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><small data-project-meta>${project.size && project.duration ? `${(project.size / 1048576).toFixed(1)} MB  ·  ${timeText(project.duration)}` : project.videoName ? '正在读取视频信息' : '尚未导入视频'}</small><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
-      <div class="project-card-actions"><button class="secondary-button project-open-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button><button class="text-button project-copy-button" type="button" data-project-copy="${esc(project.id)}">复制</button><button class="danger-text-button project-delete-button" type="button" data-project-delete="${esc(project.id)}" title="删除前先切换到其他项目" ${projects.length <= 1 || project.id === state.projectId ? 'disabled' : ''}>删除</button></div>
+      <div class="project-card-actions"><button class="secondary-button project-open-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button><button class="text-button project-copy-button" type="button" data-project-copy="${esc(project.id)}">复制</button></div>
     </article>`;
   }).join('');
+  list.classList.toggle('is-selecting', projectLibrarySelectionMode);
+  updateProjectBulkControls();
 
   const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
     for (const entry of entries) {
@@ -1503,6 +1508,59 @@ function applyProjectLibraryFilters(projects = readProjectIndex()) {
   });
   const matchingIds = new Set(matching.map(project => project.id));
   for (const card of list.querySelectorAll('[data-library-project]')) card.hidden = !matchingIds.has(card.dataset.libraryProject);
+  updateProjectBulkControls();
+}
+
+function updateProjectBulkControls() {
+  const list = $('#project-library-list');
+  const mode = $('#project-bulk-select-mode');
+  const selectAllWrap = $('#project-bulk-select-all-wrap');
+  const selectAll = $('#project-bulk-select-all');
+  const deleteButton = $('#project-bulk-delete');
+  if (!list || !mode || !selectAllWrap || !selectAll || !deleteButton) return;
+  mode.checked = projectLibrarySelectionMode;
+  selectAllWrap.hidden = !projectLibrarySelectionMode;
+  deleteButton.hidden = !projectLibrarySelectionMode;
+  list.classList.toggle('is-selecting', projectLibrarySelectionMode);
+  const visibleSelectable = [...list.querySelectorAll('[data-project-select]:not(:disabled)')]
+    .filter(input => !input.closest('[data-library-project]')?.hidden);
+  const visibleSelected = visibleSelectable.filter(input => selectedProjectLibraryIds.has(input.dataset.projectSelect)).length;
+  selectAll.checked = visibleSelectable.length > 0 && visibleSelected === visibleSelectable.length;
+  selectAll.indeterminate = visibleSelected > 0 && visibleSelected < visibleSelectable.length;
+  const selectedCount = readProjectIndex().filter(project => project.id !== state.projectId && selectedProjectLibraryIds.has(project.id)).length;
+  deleteButton.disabled = selectedCount === 0;
+  deleteButton.textContent = `删除所选${selectedCount ? `（${selectedCount}）` : ''}`;
+  for (const input of list.querySelectorAll('[data-project-select]')) {
+    input.checked = selectedProjectLibraryIds.has(input.dataset.projectSelect);
+    input.closest('[data-library-project]')?.classList.toggle('is-selected', input.checked);
+  }
+}
+
+function setProjectLibrarySelectionMode(enabled) {
+  projectLibrarySelectionMode = Boolean(enabled);
+  if (!projectLibrarySelectionMode) selectedProjectLibraryIds.clear();
+  updateProjectBulkControls();
+}
+
+async function deleteSelectedProjects() {
+  const projects = readProjectIndex();
+  const targets = projects.filter(project => project.id !== state.projectId && selectedProjectLibraryIds.has(project.id));
+  if (!targets.length) return toast('请先勾选要删除的项目。', 'warn');
+  if (projects.length - targets.length < 1) return toast('至少保留一个本机项目。', 'warn');
+  const names = targets.slice(0, 4).map(project => `“${project.title || '未命名教程'}”`).join('、');
+  const extra = targets.length > 4 ? `等 ${targets.length} 个项目` : `（共 ${targets.length} 个）`;
+  if (!window.confirm(`确定删除${names}${extra}及其缓存视频和素材吗？此操作无法撤销。`)) return;
+  let cleanupFailures = 0;
+  for (const project of targets) {
+    const snapshot = await getProjectSnapshot(project.id).catch(() => null);
+    await deleteProjectData(project.id, snapshot).catch(() => { cleanupFailures += 1; });
+  }
+  const deletedIds = new Set(targets.map(project => project.id));
+  writeProjectIndex(readProjectIndex().filter(project => !deletedIds.has(project.id)));
+  selectedProjectLibraryIds.clear();
+  projectLibrarySelectionMode = false;
+  renderProjectLibrary();
+  toast(cleanupFailures ? `已删除 ${targets.length} 个项目，${cleanupFailures} 个项目的部分缓存素材未能清理。` : `已删除 ${targets.length} 个项目。`, cleanupFailures ? 'warn' : 'success');
 }
 
 async function switchProject(projectId) {
@@ -1538,18 +1596,6 @@ async function createProject() {
   state.title = title; state.titleManuallyEdited = false; el.projectTitle.value = title;
   renderAll(); void queueProjectSnapshotSave(snapshot(), id); renderProjectLibrary();
   toast('已新建本机项目；导入视频后即可开始剪辑。');
-}
-
-async function deleteProject(projectId) {
-  const projects = readProjectIndex();
-  if (projects.length <= 1) return toast('至少保留一个本机项目。', 'warn');
-  if (projectId === state.projectId) return toast('请先切换到其他项目，再删除当前项目。', 'warn');
-  const project = await getProjectSnapshot(projectId);
-  const label = projects.find(item => item.id === projectId)?.title || '未命名教程';
-  if (!window.confirm(`确定删除项目“${label}”及它缓存的视频和素材吗？此操作无法撤销。`)) return;
-  await deleteProjectData(projectId, project).catch(() => toast('项目已从列表移除，但部分缓存素材未能清理。', 'warn'));
-  writeProjectIndex(projects.filter(item => item.id !== projectId));
-  renderProjectLibrary();
 }
 
 async function restoreProjectAssets(projectId, project) {
@@ -5759,7 +5805,7 @@ function registerEvents() {
   restoreInspectorTabOrder();
   const projectDialog = $('#project-manager-dialog');
   const projectStatusMenu = $('#project-status-menu');
-  $('#project-manager-open').addEventListener('click', () => { renderProjectLibrary(); setProjectStatsVisible(true); projectDialog.showModal(); });
+  $('#project-manager-open').addEventListener('click', () => { setProjectLibrarySelectionMode(false); renderProjectLibrary(); setProjectStatsVisible(true); projectDialog.showModal(); });
   $('#project-manager-close').addEventListener('click', () => projectDialog.close());
   projectDialog.addEventListener('click', event => {
     if (!projectStatusMenu.hidden && !event.target.closest('#project-status-menu')) projectStatusMenu.hidden = true;
@@ -5770,6 +5816,17 @@ function registerEvents() {
   });
   $('#project-create').addEventListener('click', () => { void createProject(); });
   $('#project-stats-toggle').addEventListener('click', () => setProjectStatsVisible($('#project-stats-dashboard').hidden));
+  $('#project-bulk-select-mode').addEventListener('change', event => setProjectLibrarySelectionMode(event.target.checked));
+  $('#project-bulk-select-all').addEventListener('change', event => {
+    const visible = [...$('#project-library-list').querySelectorAll('[data-project-select]:not(:disabled)')]
+      .filter(input => !input.closest('[data-library-project]')?.hidden);
+    for (const input of visible) {
+      if (event.target.checked) selectedProjectLibraryIds.add(input.dataset.projectSelect);
+      else selectedProjectLibraryIds.delete(input.dataset.projectSelect);
+    }
+    updateProjectBulkControls();
+  });
+  $('#project-bulk-delete').addEventListener('click', () => { void deleteSelectedProjects(); });
   const projectStatsDashboard = $('#project-stats-dashboard');
   projectStatsDashboard.addEventListener('click', event => {
     if (event.target.closest('.project-stats-back')) {
@@ -5803,12 +5860,18 @@ function registerEvents() {
     applyProjectLibraryFilters();
   }));
   $('#project-library-list').addEventListener('click', event => {
+    if (event.target.closest('[data-project-select]')) return;
     const copy = event.target.closest('[data-project-copy]');
     if (copy) { void duplicateProject(copy.dataset.projectCopy); return; }
     const open = event.target.closest('[data-project-open]');
     if (open) { void switchProject(open.dataset.projectOpen); return; }
-    const remove = event.target.closest('[data-project-delete]');
-    if (remove && !remove.disabled) void deleteProject(remove.dataset.projectDelete);
+  });
+  $('#project-library-list').addEventListener('change', event => {
+    const checkbox = event.target.closest('[data-project-select]');
+    if (!checkbox || checkbox.disabled) return;
+    if (checkbox.checked) selectedProjectLibraryIds.add(checkbox.dataset.projectSelect);
+    else selectedProjectLibraryIds.delete(checkbox.dataset.projectSelect);
+    updateProjectBulkControls();
   });
   $('#project-library-list').addEventListener('contextmenu', event => {
     const card = event.target.closest('[data-library-project]');

@@ -504,6 +504,11 @@
           <label class="project-library-control"><select id="project-status-filter" aria-label="状态筛选"><option value="all">全部状态</option><option value="completed">已完成</option><option value="editing">剪辑中</option><option value="pending">待剪辑</option></select></label>
           <button id="project-stats-toggle" class="secondary-button project-stats-toggle" type="button" aria-expanded="false">项目统计</button>
           <label class="project-time-toggle"><input id="project-time-toggle" type="checkbox"><span>显示时间</span></label>
+          <div class="project-bulk-actions">
+            <label class="check-control"><input id="project-bulk-select-mode" type="checkbox"><span>批量选择</span></label>
+            <label id="project-bulk-select-all-wrap" class="check-control" hidden><input id="project-bulk-select-all" type="checkbox"><span>全选</span></label>
+            <button id="project-bulk-delete" class="danger-text-button" type="button" hidden disabled>删除所选</button>
+          </div>
           <div class="project-view-toggle" role="group" aria-label="项目显示方式"><button class="secondary-button is-active" type="button" data-project-view="grid" aria-pressed="true">卡片</button><button class="secondary-button" type="button" data-project-view="list" aria-pressed="false">列表</button></div>
           <button id="project-create" class="primary-button project-create-button" type="button">+ 新建项目</button>
         </div>
