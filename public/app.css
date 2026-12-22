@@ -838,9 +838,9 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .project-library-card { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: #fff; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
 .project-library-card:hover { border-color: #b5aff1; box-shadow: 0 4px 16px rgba(35,31,80,.09); transform: translateY(-1px); }
 .project-cover-wrap { display: grid; place-items: center; box-sizing: border-box; aspect-ratio: 16 / 10; overflow: hidden; padding: 18px; background: #fff; }
-.project-cover-title { display: -webkit-box; width: 100%; overflow: hidden; color: #252832; font-size: clamp(16px, 1.45vw, 24px); font-weight: 700; line-height: 1.35; text-align: center; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.project-cover-title { position: relative; z-index: 2; display: -webkit-box; width: 100%; overflow: hidden; color: #252832; font-size: clamp(16px, 1.45vw, 24px); font-weight: 700; line-height: 1.35; text-align: center; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .project-library-card.is-copy .project-cover-title, .project-library-card.is-copy .project-library-copy strong { color: #2563eb; }
-.project-status-stamp { position: absolute; z-index: 2; top: 12px; right: 12px; width: 68px; height: 68px; display: grid; place-items: center; border: 2px double currentColor; border-radius: 50%; background: rgba(255,255,255,.9); color: #a17300; font-size: 11px; font-weight: 800; line-height: 1.15; text-align: center; transform: rotate(10deg); pointer-events: none; }
+.project-status-stamp { position: absolute; z-index: 1; top: 12px; right: 12px; width: 68px; height: 68px; display: grid; place-items: center; border: 2px double currentColor; border-radius: 50%; background: rgba(255,255,255,.9); color: #a17300; font-size: 11px; font-weight: 800; line-height: 1.15; text-align: center; transform: rotate(10deg); pointer-events: none; }
 .project-status-stamp::before { content: ""; position: absolute; inset: 4px; border: 1px solid currentColor; border-radius: 50%; }
 .project-status-stamp[data-status="completed"] { color: #21834f; }
 .project-status-stamp[data-status="editing"] { color: #bd641b; }
