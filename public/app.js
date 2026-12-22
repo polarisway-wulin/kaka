@@ -1487,8 +1487,8 @@ function applyProjectLibraryFilters(projects = readProjectIndex()) {
   const statusFilter = $('#project-status-filter')?.value || 'all';
   let view = 'grid';
   try { view = localStorage.getItem(PROJECT_LIBRARY_VIEW_KEY) === 'list' ? 'list' : 'grid'; } catch {}
-  let showTime = false;
-  try { showTime = localStorage.getItem(PROJECT_LIBRARY_TIME_KEY) === 'true'; } catch {}
+  let showTime = true;
+  try { showTime = localStorage.getItem(PROJECT_LIBRARY_TIME_KEY) !== 'false'; } catch {}
   list.classList.toggle('is-list', view === 'list');
   list.classList.toggle('show-time', showTime);
   $('#project-time-toggle').checked = showTime;
@@ -5759,7 +5759,7 @@ function registerEvents() {
   restoreInspectorTabOrder();
   const projectDialog = $('#project-manager-dialog');
   const projectStatusMenu = $('#project-status-menu');
-  $('#project-manager-open').addEventListener('click', () => { renderProjectLibrary(); setProjectStatsVisible(false); projectDialog.showModal(); });
+  $('#project-manager-open').addEventListener('click', () => { renderProjectLibrary(); setProjectStatsVisible(true); projectDialog.showModal(); });
   $('#project-manager-close').addEventListener('click', () => projectDialog.close());
   projectDialog.addEventListener('click', event => {
     if (!projectStatusMenu.hidden && !event.target.closest('#project-status-menu')) projectStatusMenu.hidden = true;
