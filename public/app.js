@@ -483,7 +483,7 @@ function normalizeAnnotation(raw = {}) {
 
 const VIDEO_TEXT_FONT_CHOICES = ['PingFang SC', 'Heiti SC', 'Songti SC', 'Microsoft YaHei', 'Arial'];
 function readVideoTextStyleDefault() {
-  const defaults = { fontFamily: 'PingFang SC', fontSize: 40, width: 40, height: 10, bold: true, italic: false, color: '#ffffff', backgroundColor: '#252936', backgroundOpacity: 82 };
+  const defaults = { fontFamily: 'PingFang SC', fontSize: 40, width: 40, height: 10, autoSize: true, bold: true, italic: false, color: '#ffffff', backgroundColor: '#252936', backgroundOpacity: 82 };
   try {
     const saved = JSON.parse(localStorage.getItem(VIDEO_TEXT_STYLE_DEFAULT_KEY) || '{}');
     return {
@@ -491,6 +491,7 @@ function readVideoTextStyleDefault() {
       fontSize: clamp(saved.fontSize ?? defaults.fontSize, 16, 120),
       width: clamp(saved.width ?? defaults.width, 8, 95),
       height: clamp(saved.height ?? defaults.height, 3, 95),
+      autoSize: saved.autoSize !== false,
       bold: saved.bold !== false,
       italic: Boolean(saved.italic),
       color: /^#[0-9a-fA-F]{6}$/.test(saved.color || '') ? saved.color : defaults.color,
@@ -507,11 +508,12 @@ function normalizeVideoTextNote(raw = {}, duration = state.duration) {
   const endSec = clamp(raw.endSec ?? (startSec + Number(raw.durationSec || 4)), startSec + .1, limit);
   const width = clamp(raw.width ?? state.videoTextStyleDefault.width ?? 40, 8, 95);
   const height = clamp(raw.height ?? state.videoTextStyleDefault.height ?? 10, 3, 95);
+  const autoSize = raw.autoSize ?? state.videoTextStyleDefault.autoSize ?? true;
   return {
     id: raw.id || uid(), text: String(raw.text || '').slice(0, 240), startSec, endSec,
-    x: clamp(raw.x ?? .5, width / 200, 1 - width / 200), y: clamp(raw.y ?? .5, height / 200, 1 - height / 200),
+    x: clamp(raw.x ?? .5, autoSize ? 0 : width / 200, autoSize ? 1 : 1 - width / 200), y: clamp(raw.y ?? .5, autoSize ? 0 : height / 200, autoSize ? 1 : 1 - height / 200),
     fontFamily: VIDEO_TEXT_FONT_CHOICES.includes(raw.fontFamily) ? raw.fontFamily : 'PingFang SC',
-    fontSize: clamp(raw.fontSize ?? 40, 16, 120), width, height, bold: raw.bold !== false, italic: Boolean(raw.italic),
+    fontSize: clamp(raw.fontSize ?? 40, 16, 120), width, height, autoSize, bold: raw.bold !== false, italic: Boolean(raw.italic),
     color: /^#[0-9a-fA-F]{6}$/.test(raw.color || '') ? raw.color : '#ffffff',
     backgroundColor: /^#[0-9a-fA-F]{6}$/.test(raw.backgroundColor || '') ? raw.backgroundColor : '#252936',
     backgroundOpacity: clamp(raw.backgroundOpacity ?? 82, 0, 100),
@@ -3613,8 +3615,11 @@ function renderVideoTextEditor() {
   $('#video-text-content').value = note.text;
   $('#video-text-start').value = note.startSec.toFixed(1);
   $('#video-text-duration').value = (note.endSec - note.startSec).toFixed(1);
+  $('#video-text-auto-size').checked = note.autoSize;
   $('#video-text-width').value = String(Math.round(note.width));
   $('#video-text-height').value = String(Math.round(note.height));
+  $('#video-text-width').disabled = note.autoSize;
+  $('#video-text-height').disabled = note.autoSize;
   $('#video-text-font').value = note.fontFamily;
   $('#video-text-size-range').value = String(note.fontSize);
   $('#video-text-size-number').value = String(note.fontSize);
@@ -3629,7 +3634,8 @@ function renderVideoTextEditor() {
 
 function videoTextStyleDefaultSummary() {
   const style = state.videoTextStyleDefault;
-  return `新文字默认：${style.fontFamily} · ${style.fontSize}px · ${style.width}% × ${style.height}% · ${style.bold ? '加粗' : '常规'} · ${style.italic ? '斜体' : '常规'} · 底色透明度 ${style.backgroundOpacity}%`;
+  const size = style.autoSize ? '文字自适应大小' : `${style.width}% × ${style.height}%`;
+  return `新文字默认：${style.fontFamily} · ${style.fontSize}px · ${size} · ${style.bold ? '加粗' : '常规'} · ${style.italic ? '斜体' : '常规'} · 底色透明度 ${style.backgroundOpacity}%`;
 }
 
 function renderVideoTextLayer() {
@@ -3642,16 +3648,18 @@ function renderVideoTextLayer() {
     layer.style.top = `${rect.top - stageRect.top}px`;
     layer.style.width = `${rect.width}px`;
     layer.style.height = `${rect.height}px`;
+    layer.hidden = state.previewMode !== 'main';
     for (const note of state.videoTextNotes) {
       const item = document.createElement('div');
-      item.className = 'video-text-item';
+      item.className = `video-text-item${note.autoSize ? ' is-auto-size' : ''}`;
       item.dataset.videoTextId = note.id;
       item.textContent = note.text || '文字说明';
-      item.setAttribute('aria-label', '画面文字说明，可拖动调整位置');
+      item.setAttribute('aria-label', `画面文字说明，可拖动调整位置${note.autoSize ? '' : '和大小'}`);
       item.style.left = `${note.x * 100}%`;
       item.style.top = `${note.y * 100}%`;
-      item.style.width = `${note.width}%`;
-      item.style.height = `${note.height}%`;
+      item.style.width = note.autoSize ? 'max-content' : `${note.width}%`;
+      item.style.height = note.autoSize ? 'auto' : `${note.height}%`;
+      item.style.maxWidth = note.autoSize ? '60%' : 'none';
       item.style.fontFamily = `"${note.fontFamily}", "PingFang SC", Arial, sans-serif`;
       item.style.fontSize = `${note.fontSize * scale}px`;
       item.style.fontWeight = note.bold ? '700' : '400';
@@ -3664,6 +3672,15 @@ function renderVideoTextLayer() {
       resizeHandle.setAttribute('aria-label', '调整文字卡片大小');
       item.append(resizeHandle);
       layer.append(item);
+      if (note.autoSize) {
+        const itemRect = item.getBoundingClientRect(), layerRect = layer.getBoundingClientRect();
+        const minX = itemRect.width / Math.max(1, layerRect.width) / 2;
+        const minY = itemRect.height / Math.max(1, layerRect.height) / 2;
+        note.x = clamp(note.x, minX, 1 - minX);
+        note.y = clamp(note.y, minY, 1 - minY);
+        item.style.left = `${note.x * 100}%`;
+        item.style.top = `${note.y * 100}%`;
+      }
     }
   }
   renderVideoTextVisibility();
@@ -3692,8 +3709,9 @@ function updateSelectedVideoText(field, value) {
   const note = state.videoTextNotes.find(item => item.id === state.selectedVideoTextId);
   if (!note) return;
   if (field === 'text') note.text = String(value).slice(0, 240);
-  else if (field === 'width') { note.width = clamp(value, 8, 95); note.x = clamp(note.x, note.width / 200, 1 - note.width / 200); }
-  else if (field === 'height') { note.height = clamp(value, 3, 95); note.y = clamp(note.y, note.height / 200, 1 - note.height / 200); }
+  else if (field === 'autoSize') note.autoSize = Boolean(value);
+  else if (field === 'width') { note.autoSize = false; note.width = clamp(value, 8, 95); note.x = clamp(note.x, note.width / 200, 1 - note.width / 200); }
+  else if (field === 'height') { note.autoSize = false; note.height = clamp(value, 3, 95); note.y = clamp(note.y, note.height / 200, 1 - note.height / 200); }
   else if (field === 'startSec') {
     note.startSec = clamp(value, 0, Math.max(0, state.duration - .1));
     if (note.endSec <= note.startSec) note.endSec = Math.min(state.duration, note.startSec + .1);
@@ -6754,6 +6772,7 @@ function registerEvents() {
   $('#video-text-content').addEventListener('input', event => updateSelectedVideoText('text', event.target.value));
   $('#video-text-start').addEventListener('change', event => updateSelectedVideoText('startSec', event.target.value));
   $('#video-text-duration').addEventListener('change', event => updateSelectedVideoText('durationSec', event.target.value));
+  $('#video-text-auto-size').addEventListener('change', event => updateSelectedVideoText('autoSize', event.target.checked));
   $('#video-text-width').addEventListener('change', event => updateSelectedVideoText('width', event.target.value));
   $('#video-text-height').addEventListener('change', event => updateSelectedVideoText('height', event.target.value));
   $('#video-text-font').addEventListener('change', event => updateSelectedVideoText('fontFamily', event.target.value));
@@ -6770,7 +6789,7 @@ function registerEvents() {
     if (!note) return toast('先添加并选择一条画面文字说明。', 'warn');
     state.videoTextStyleDefault = {
       fontFamily: VIDEO_TEXT_FONT_CHOICES.includes(note.fontFamily) ? note.fontFamily : 'PingFang SC',
-      fontSize: clamp(note.fontSize, 16, 120), width: clamp(note.width, 8, 95), height: clamp(note.height, 3, 95), bold: Boolean(note.bold), italic: Boolean(note.italic),
+      fontSize: clamp(note.fontSize, 16, 120), width: clamp(note.width, 8, 95), height: clamp(note.height, 3, 95), autoSize: Boolean(note.autoSize), bold: Boolean(note.bold), italic: Boolean(note.italic),
       color: /^#[0-9a-fA-F]{6}$/.test(note.color || '') ? note.color : '#ffffff',
       backgroundColor: /^#[0-9a-fA-F]{6}$/.test(note.backgroundColor || '') ? note.backgroundColor : '#252936',
       backgroundOpacity: clamp(note.backgroundOpacity, 0, 100),

@@ -310,7 +310,7 @@ window.renderIntroText=async spec=>{
   introSections.hidden=!introSections.childElementCount;
   await paint();
 };
-window.renderVideoText=async spec=>{card.hidden=true;annotations.hidden=true;introText.hidden=true;introSections.innerHTML='';maskLayer.innerHTML='';videoText.innerHTML='';const note=document.createElement('div');note.className='render-video-text-note';note.textContent=String(spec.text||'');const alpha=Math.round(spec.backgroundOpacity*2.55).toString(16).padStart(2,'0');Object.assign(note.style,{position:'absolute',left:String(spec.x*100)+'%',top:String(spec.y*100)+'%',width:String(spec.width*100)+'%',height:String(spec.height*100)+'%',display:'grid',alignItems:'center',justifyItems:'stretch',overflow:'hidden',transform:'translate(-50%,-50%)',boxSizing:'border-box',padding:'6px 10px',border:'0',borderRadius:'5px',boxShadow:'none',lineHeight:'1.3',textAlign:'left',whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontFamily:'"'+spec.fontFamily+'", "PingFang SC", Arial, sans-serif',fontSize:String(spec.fontSize)+'px',fontWeight:spec.bold?'700':'400',fontStyle:spec.italic?'italic':'normal',color:spec.color,backgroundColor:spec.backgroundColor+alpha});videoText.append(note);await paint();};
+window.renderVideoText=async spec=>{card.hidden=true;annotations.hidden=true;introText.hidden=true;introSections.innerHTML='';maskLayer.innerHTML='';videoText.innerHTML='';const note=document.createElement('div');note.className='render-video-text-note';note.textContent=String(spec.text||'');const alpha=Math.round(spec.backgroundOpacity*2.55).toString(16).padStart(2,'0');Object.assign(note.style,{position:'absolute',left:String(spec.x*100)+'%',top:String(spec.y*100)+'%',width:spec.autoSize?'max-content':String(spec.width*100)+'%',height:spec.autoSize?'auto':String(spec.height*100)+'%',maxWidth:spec.autoSize?'60%':'none',display:'grid',alignItems:'center',justifyItems:'stretch',overflow:'hidden',transform:'translate(-50%,-50%)',boxSizing:'border-box',padding:'6px 10px',border:'0',borderRadius:'5px',boxShadow:'none',lineHeight:'1.3',textAlign:'left',whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontFamily:'"'+spec.fontFamily+'", "PingFang SC", Arial, sans-serif',fontSize:String(spec.fontSize)+'px',fontWeight:spec.bold?'700':'400',fontStyle:spec.italic?'italic':'normal',color:spec.color,backgroundColor:spec.backgroundColor+alpha});videoText.append(note);await paint();if(spec.autoSize){const itemRect=note.getBoundingClientRect(),layerRect=videoText.getBoundingClientRect(),minX=itemRect.width/Math.max(1,layerRect.width)/2,minY=itemRect.height/Math.max(1,layerRect.height)/2;note.style.left=(Math.max(minX,Math.min(1-minX,spec.x))*100)+'%';note.style.top=(Math.max(minY,Math.min(1-minY,spec.y))*100)+'%';await paint();}};
 window.renderClickHandFrame=async spec=>{
   card.hidden=true;annotations.hidden=true;introText.hidden=true;introSections.innerHTML='';videoText.innerHTML='';maskLayer.innerHTML='';
   renderHand.hidden=false;renderHandImage.src=spec.dataUrl;
@@ -1128,13 +1128,15 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
   for (const [index, note] of videoTextNotes.entries()) {
     const text = String(note.text || '').trim();
     if (!text) continue;
+    const autoSize = note.autoSize !== false;
     const width = Math.max(.08, Math.min(.95, Number(note.width ?? 40) / 100));
     const height = Math.max(.03, Math.min(.95, Number(note.height ?? 10) / 100));
     const spec = {
-      text: text.slice(0, 240), x: Math.max(width / 2, Math.min(1 - width / 2, Number(note.x ?? .5))),
-      y: Math.max(height / 2, Math.min(1 - height / 2, Number(note.y ?? .5))),
+      text: text.slice(0, 240), x: autoSize ? Math.max(0, Math.min(1, Number(note.x ?? .5))) : Math.max(width / 2, Math.min(1 - width / 2, Number(note.x ?? .5))),
+      y: autoSize ? Math.max(0, Math.min(1, Number(note.y ?? .5))) : Math.max(height / 2, Math.min(1 - height / 2, Number(note.y ?? .5))),
       width,
       height,
+      autoSize,
       fontFamily: ['PingFang SC', 'Heiti SC', 'Songti SC', 'Microsoft YaHei', 'Arial'].includes(note.fontFamily) ? note.fontFamily : 'PingFang SC',
       fontSize: Math.max(16, Math.min(120, Number(note.fontSize) || 40)) / dpr,
       bold: note.bold !== false, italic: Boolean(note.italic),
