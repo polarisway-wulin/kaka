@@ -3587,6 +3587,7 @@ function renderVideoTextVisibility() {
   for (const item of el.videoTextLayer.querySelectorAll('[data-video-text-id]')) {
     const note = state.videoTextNotes.find(entry => entry.id === item.dataset.videoTextId);
     item.hidden = !visible || !note || time < note.startSec || time >= note.endSec;
+    item.classList.toggle('is-selected', note?.id === state.selectedVideoTextId);
   }
 }
 
@@ -3657,6 +3658,11 @@ function renderVideoTextLayer() {
       item.style.fontStyle = note.italic ? 'italic' : 'normal';
       item.style.color = note.color;
       item.style.backgroundColor = colorWithAlpha(note.backgroundColor, note.backgroundOpacity / 100);
+      const resizeHandle = document.createElement('span');
+      resizeHandle.className = 'video-text-resize-handle';
+      resizeHandle.dataset.videoTextResize = note.id;
+      resizeHandle.setAttribute('aria-label', '调整文字卡片大小');
+      item.append(resizeHandle);
       layer.append(item);
     }
   }
@@ -3728,10 +3734,11 @@ function beginVideoTextDrag(event) {
   if (!note) return;
   event.preventDefault(); event.stopPropagation(); state.suppressStageClick = true;
   state.selectedVideoTextId = note.id;
+  for (const element of el.videoTextLayer.querySelectorAll('[data-video-text-id]')) element.classList.toggle('is-selected', element === item);
   state.videoTextDrag = {
-    id: note.id, pointerId: event.pointerId,
+    id: note.id, pointerId: event.pointerId, resize: Boolean(event.target.closest('[data-video-text-resize]')),
     startX: event.clientX, startY: event.clientY,
-    rect: videoContentRect(), layout: { x: note.x, y: note.y },
+    rect: videoContentRect(), layout: { x: note.x, y: note.y, width: note.width, height: note.height },
   };
   item.setPointerCapture(event.pointerId);
   renderVideoTextList(); renderVideoTextEditor();
@@ -3744,10 +3751,24 @@ function moveVideoTextDrag(event) {
   if (!note) return;
   const dx = (event.clientX - drag.startX) / Math.max(1, drag.rect.width);
   const dy = (event.clientY - drag.startY) / Math.max(1, drag.rect.height);
-  note.x = clamp(drag.layout.x + dx, note.width / 200, 1 - note.width / 200);
-  note.y = clamp(drag.layout.y + dy, note.height / 200, 1 - note.height / 200);
+  if (drag.resize) {
+    note.width = clamp(drag.layout.width + dx * 100, 8, 95);
+    note.height = clamp(drag.layout.height + dy * 100, 3, 95);
+    note.x = clamp(note.x, note.width / 200, 1 - note.width / 200);
+    note.y = clamp(note.y, note.height / 200, 1 - note.height / 200);
+  } else {
+    note.x = clamp(drag.layout.x + dx, note.width / 200, 1 - note.width / 200);
+    note.y = clamp(drag.layout.y + dy, note.height / 200, 1 - note.height / 200);
+  }
   const item = [...el.videoTextLayer.querySelectorAll('[data-video-text-id]')].find(element => element.dataset.videoTextId === note.id);
-  if (item) { item.style.left = `${note.x * 100}%`; item.style.top = `${note.y * 100}%`; }
+  if (item) {
+    item.style.left = `${note.x * 100}%`; item.style.top = `${note.y * 100}%`;
+    item.style.width = `${note.width}%`; item.style.height = `${note.height}%`;
+  }
+  if (drag.resize) {
+    $('#video-text-width').value = String(Math.round(note.width));
+    $('#video-text-height').value = String(Math.round(note.height));
+  }
   event.preventDefault();
 }
 
