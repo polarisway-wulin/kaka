@@ -176,7 +176,7 @@ function connectCdp(url) {
           const timeout = setTimeout(() => {
             pending.delete(id);
             sendReject(new Error(`Browser render timed out: ${method}`));
-          }, 30000);
+          }, method === 'Runtime.evaluate' || method === 'Page.captureScreenshot' ? 120000 : 30000);
           pending.set(id, message => {
             clearTimeout(timeout);
             if (message.error) sendReject(new Error(message.error.message || method));
@@ -215,7 +215,8 @@ async function createBrowserRenderer(job, cssWidth, cssHeight, viewportWidth, vi
   await mkdir(profilePath, { recursive: true });
   const child = spawn(browserPath, [
     '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    '--hide-scrollbars', '--disable-dev-shm-usage',
+    '--hide-scrollbars', '--disable-dev-shm-usage', '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding', '--run-all-compositor-stages-before-draw',
     ...(process.env.CHROME_NO_SANDBOX === '1' ? ['--no-sandbox', '--disable-setuid-sandbox'] : []),
     '--remote-debugging-port=0', '--remote-allow-origins=*',
     `--user-data-dir=${profilePath}`, 'about:blank',
