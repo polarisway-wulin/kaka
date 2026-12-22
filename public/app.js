@@ -3767,11 +3767,22 @@ function beginVideoTextDrag(event) {
   if (!item || event.button !== 0) return;
   const note = state.videoTextNotes.find(entry => entry.id === item.dataset.videoTextId);
   if (!note) return;
+  const resize = Boolean(event.target.closest('[data-video-text-resize]'));
+  if (resize && note.autoSize) {
+    const itemRect = item.getBoundingClientRect(), layerRect = el.videoTextLayer.getBoundingClientRect();
+    note.width = clamp(itemRect.width / Math.max(1, layerRect.width) * 100, 8, 95);
+    note.height = clamp(itemRect.height / Math.max(1, layerRect.height) * 100, 3, 95);
+    note.autoSize = false;
+    item.classList.remove('is-auto-size');
+    item.style.width = `${note.width}%`;
+    item.style.height = `${note.height}%`;
+    item.style.maxWidth = 'none';
+  }
   event.preventDefault(); event.stopPropagation(); state.suppressStageClick = true;
   state.selectedVideoTextId = note.id;
   for (const element of el.videoTextLayer.querySelectorAll('[data-video-text-id]')) element.classList.toggle('is-selected', element === item);
   state.videoTextDrag = {
-    id: note.id, pointerId: event.pointerId, resize: Boolean(event.target.closest('[data-video-text-resize]')),
+    id: note.id, pointerId: event.pointerId, resize,
     startX: event.clientX, startY: event.clientY,
     rect: videoContentRect(), layout: { x: note.x, y: note.y, width: note.width, height: note.height },
   };
