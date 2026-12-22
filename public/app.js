@@ -1377,12 +1377,11 @@ function renderProjectLibrary() {
     const status = normalizeProjectStatus(project.status);
     const statusLabel = PROJECT_STATUS_OPTIONS.find(([value]) => value === status)?.[1] || '待剪辑';
     return `
-    <article class="project-library-card${project.isCopy === true || /(?:\s-\s副本)+$/.test(String(project.title || '')) ? ' is-copy' : ''}${selectedProjectLibraryIds.has(project.id) ? ' is-selected' : ''}" data-library-project="${esc(project.id)}" tabindex="0">
+    <article class="project-library-card${project.isCopy === true || /(?:\s-\s副本)+$/.test(String(project.title || '')) ? ' is-copy' : ''}${selectedProjectLibraryIds.has(project.id) ? ' is-selected' : ''}" data-library-project="${esc(project.id)}" data-status="${status}" aria-label="项目：${esc(project.title || '未命名教程')}，状态：${statusLabel}" tabindex="0">
       <label class="project-select-card" aria-label="选择项目 ${esc(project.title || '未命名教程')}"><input type="checkbox" data-project-select="${esc(project.id)}" ${selectedProjectLibraryIds.has(project.id) ? 'checked' : ''} ${project.id === state.projectId ? 'disabled' : ''}><span></span></label>
       <div class="project-cover-wrap">
         <div class="project-cover-title" data-project-cover-title>${esc(project.title || '未命名教程')}</div>
       </div>
-      <span class="project-status-stamp" data-project-status-stamp="${esc(project.id)}" data-status="${status}" title="${statusLabel}" aria-label="项目状态：${statusLabel}">${statusLabel}</span>
       <div class="project-library-copy"><strong data-project-title>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><small data-project-meta>${project.size && project.duration ? `${(project.size / 1048576).toFixed(1)} MB  ·  ${timeText(project.duration)}` : project.videoName ? '正在读取视频信息' : '尚未导入视频'}</small><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
       <div class="project-card-actions"><button class="secondary-button project-open-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button><button class="text-button project-copy-button" type="button" data-project-copy="${esc(project.id)}">复制</button></div>
     </article>`;
