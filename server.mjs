@@ -1128,8 +1128,8 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
   for (const [index, note] of videoTextNotes.entries()) {
     const text = String(note.text || '').trim();
     if (!text) continue;
-    const width = Math.max(.08, Math.min(.95, Number(note.width ?? .4)));
-    const height = Math.max(.03, Math.min(.95, Number(note.height ?? .1)));
+    const width = Math.max(.08, Math.min(.95, Number(note.width ?? 40) / 100));
+    const height = Math.max(.03, Math.min(.95, Number(note.height ?? 10) / 100));
     const spec = {
       text: text.slice(0, 240), x: Math.max(width / 2, Math.min(1 - width / 2, Number(note.x ?? .5))),
       y: Math.max(height / 2, Math.min(1 - height / 2, Number(note.y ?? .5))),
