@@ -4003,12 +4003,17 @@ function maskPointForDisplay() {
 function renderClickMask() {
   const root = el.clickMaskPreview;
   if (!root) return;
-  if (!state.videoFile) { root.hidden = true; root.innerHTML = ''; return; }
+  const clearMask = () => {
+    root.hidden = true;
+    root.innerHTML = '';
+    root.dataset.markup = '';
+  };
+  if (!state.videoFile) { clearMask(); return; }
   const point = state.effectThree.enabled ? maskPointForDisplay() : null;
   const region = state.maskDrawing?.draft || point?.maskRegion || (point && (state.maskDrawMode || state.effectPointMode) ? suggestedMaskRegion(point) : null);
-  if (!point || !region) { root.hidden = true; root.innerHTML = ''; return; }
+  if (!point || !region) { clearMask(); return; }
   const video = videoContentRect(), stage = el.stage.getBoundingClientRect();
-  if (!video.width || !video.height) { root.hidden = true; return; }
+  if (!video.width || !video.height) { clearMask(); return; }
   root.hidden = false;
   root.style.left = `${video.left - stage.left}px`; root.style.top = `${video.top - stage.top}px`;
   root.style.width = `${video.width}px`; root.style.height = `${video.height}px`;
