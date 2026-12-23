@@ -1165,6 +1165,7 @@ async function deleteProjectAssetsAndClips(projectId, projectClips = []) {
 
 let projectLibraryRenderRevision = 0;
 let projectLibrarySelectionMode = false;
+let projectBulkCopyInProgress = false;
 const selectedProjectLibraryIds = new Set();
 let projectStatusMenuProjectId = '';
 
@@ -1383,7 +1384,7 @@ function renderProjectLibrary() {
         <div class="project-cover-title" data-project-cover-title>${esc(project.title || '未命名教程')}</div>
       </div>
       <div class="project-library-copy"><strong data-project-title>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><small data-project-meta>${project.size && project.duration ? `${(project.size / 1048576).toFixed(1)} MB  ·  ${timeText(project.duration)}` : project.videoName ? '正在读取视频信息' : '尚未导入视频'}</small><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
-      <div class="project-card-actions"><button class="secondary-button project-open-button${project.id === state.projectId ? ' is-current-project' : ''}" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button><button class="text-button project-copy-button" type="button" data-project-copy="${esc(project.id)}">复制</button></div>
+      <div class="project-card-actions"><button class="secondary-button project-open-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button></div>
     </article>`;
   }).join('');
   list.classList.toggle('is-selecting', projectLibrarySelectionMode);
@@ -1515,10 +1516,12 @@ function updateProjectBulkControls() {
   const mode = $('#project-bulk-select-mode');
   const selectAllWrap = $('#project-bulk-select-all-wrap');
   const selectAll = $('#project-bulk-select-all');
+  const copyButton = $('#project-bulk-copy');
   const deleteButton = $('#project-bulk-delete');
-  if (!list || !mode || !selectAllWrap || !selectAll || !deleteButton) return;
+  if (!list || !mode || !selectAllWrap || !selectAll || !copyButton || !deleteButton) return;
   mode.checked = projectLibrarySelectionMode;
   selectAllWrap.hidden = !projectLibrarySelectionMode;
+  copyButton.hidden = !projectLibrarySelectionMode;
   deleteButton.hidden = !projectLibrarySelectionMode;
   list.classList.toggle('is-selecting', projectLibrarySelectionMode);
   const visibleSelectable = [...list.querySelectorAll('[data-project-select]:not(:disabled)')]
@@ -1527,11 +1530,31 @@ function updateProjectBulkControls() {
   selectAll.checked = visibleSelectable.length > 0 && visibleSelected === visibleSelectable.length;
   selectAll.indeterminate = visibleSelected > 0 && visibleSelected < visibleSelectable.length;
   const selectedCount = readProjectIndex().filter(project => project.id !== state.projectId && selectedProjectLibraryIds.has(project.id)).length;
+  copyButton.disabled = projectBulkCopyInProgress || selectedCount === 0;
+  copyButton.textContent = `复制所选${selectedCount ? `（${selectedCount}）` : ''}`;
   deleteButton.disabled = selectedCount === 0;
   deleteButton.textContent = `删除所选${selectedCount ? `（${selectedCount}）` : ''}`;
   for (const input of list.querySelectorAll('[data-project-select]')) {
     input.checked = selectedProjectLibraryIds.has(input.dataset.projectSelect);
     input.closest('[data-library-project]')?.classList.toggle('is-selected', input.checked);
+  }
+}
+
+async function copySelectedProjects() {
+  const projectIds = readProjectIndex()
+    .filter(project => project.id !== state.projectId && selectedProjectLibraryIds.has(project.id))
+    .map(project => project.id);
+  if (!projectIds.length) return toast('请先勾选要复制的项目。', 'warn');
+  const button = $('#project-bulk-copy');
+  projectBulkCopyInProgress = true;
+  button.disabled = true;
+  try {
+    for (const projectId of projectIds) await duplicateProject(projectId);
+    selectedProjectLibraryIds.clear();
+    projectLibrarySelectionMode = false;
+  } finally {
+    projectBulkCopyInProgress = false;
+    updateProjectBulkControls();
   }
 }
 
@@ -5825,6 +5848,7 @@ function registerEvents() {
     }
     updateProjectBulkControls();
   });
+  $('#project-bulk-copy').addEventListener('click', () => { void copySelectedProjects(); });
   $('#project-bulk-delete').addEventListener('click', () => { void deleteSelectedProjects(); });
   const projectStatsDashboard = $('#project-stats-dashboard');
   projectStatsDashboard.addEventListener('click', event => {
@@ -5860,8 +5884,6 @@ function registerEvents() {
   }));
   $('#project-library-list').addEventListener('click', event => {
     if (event.target.closest('[data-project-select]')) return;
-    const copy = event.target.closest('[data-project-copy]');
-    if (copy) { void duplicateProject(copy.dataset.projectCopy); return; }
     const open = event.target.closest('[data-project-open]');
     if (open) { void switchProject(open.dataset.projectOpen); return; }
   });

@@ -833,6 +833,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .project-bulk-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-height: 36px; }
 .project-bulk-actions [hidden] { display: none; }
 .project-bulk-actions .danger-text-button { white-space: nowrap; }
+.project-bulk-copy { white-space: nowrap; }
 .project-create-button { align-self: end; white-space: nowrap; }
 .icon-text-button.project-manager-trigger { min-width: 92px; min-height: 40px; padding: 0 15px; border: 1px solid #dedaf9; border-radius: 7px; background: #f5f3ff; color: var(--accent); font-weight: 600; }
 .project-manager-trigger:hover { background: #eae7ff; }
