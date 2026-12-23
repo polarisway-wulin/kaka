@@ -945,6 +945,12 @@ function mapSourceTime(time, timeline) {
     : Math.max(0, Math.min(time, part.endSec) - part.startSec) / part.rate), 0);
 }
 
+function mapClickPointTime(point, timeline, sourceTime = point.time) {
+  const sourceStart = mapSourceTime(sourceTime, timeline);
+  const freeze = point.freezeFrameId && timeline.find(part => part.freeze && part.id === point.freezeFrameId);
+  return freeze ? sourceStart + Math.max(0, Math.min(freeze.durationSec, Number(point.freezeOffsetSec) || 0)) : sourceStart;
+}
+
 function introTitleColorRuns(text, rawRanges, baseColor) {
   const value = String(text || ''), ranges = (Array.isArray(rawRanges) ? rawRanges : []).map(range => ({
     start: Math.max(0, Math.min(value.length, Math.floor(Number(range.start) || 0))),
@@ -961,7 +967,11 @@ function introTitleColorRuns(text, rawRanges, baseColor) {
 function dedupeClickPoints(points) {
   const kept = [];
   for (const point of points) {
-    if (kept.some(item => Math.abs(Number(item.time) - Number(point.time)) < .08)) continue;
+    const sameTime = item => item.freezeFrameId || point.freezeFrameId
+      ? Boolean(item.freezeFrameId && item.freezeFrameId === point.freezeFrameId)
+        && Math.abs((Number(item.freezeOffsetSec) || 0) - (Number(point.freezeOffsetSec) || 0)) < .08
+      : Math.abs(Number(item.time) - Number(point.time)) < .08;
+    if (kept.some(sameTime)) continue;
     kept.push(point);
   }
   return kept;
@@ -1094,14 +1104,14 @@ async function renderOverlayFrames(job, media, steps, project, speedTimeline, du
     if (job.cancelled) throw new Error('导出已取消。');
     const clickTime = Math.max(step.startSec, Math.min(step.endSec, Number(point.time ?? step.startSec + .18)));
     const sourceDuration = Math.max(.1, Math.min(10, Number(point.durationSec ?? 1.5)));
-    const start = mapSourceTime(clickTime, speedTimeline);
+    const start = mapClickPointTime(point, speedTimeline, clickTime);
     let effectDuration = Math.max(1 / 30, Math.min(outputDuration - start, sourceDuration));
     if (project.effectThree?.enabled) {
-      const nextClickTime = markers.map(item => Number(item.point.time)).find(time => time > clickTime + .001);
-      if (Number.isFinite(nextClickTime)) {
-        const nextClickOutputTime = mapSourceTime(nextClickTime, speedTimeline);
-        effectDuration = Math.min(effectDuration, Math.max(1 / 30, nextClickOutputTime - start));
-      }
+      const nextClickOutputTime = markers
+        .map(item => mapClickPointTime(item.point, speedTimeline))
+        .filter(time => time > start + .001)
+        .sort((a, b) => a - b)[0];
+      if (Number.isFinite(nextClickOutputTime)) effectDuration = Math.min(effectDuration, Math.max(1 / 30, nextClickOutputTime - start));
     }
     const render = {
       point,

@@ -556,6 +556,8 @@ function normalizeStep(raw = {}, duration = state.duration, index = 0) {
     clickPoints: dedupeClickPoints((Array.isArray(raw.clickPoints) ? raw.clickPoints : raw.clickPoint ? [raw.clickPoint] : []).filter(point => Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y))).map(point => ({
       id: point.id || uid(), x: clamp(point.x, 0, 1), y: clamp(point.y, 0, 1),
       time: clamp(point.time ?? start, start, end), durationSec: clamp(point.durationSec ?? point.holdSec ?? 1.5, .1, 10),
+      freezeFrameId: typeof point.freezeFrameId === 'string' ? point.freezeFrameId : '',
+      freezeOffsetSec: Math.max(0, Number(point.freezeOffsetSec) || 0),
       maskRegion: normalizeMaskRegion(point.maskRegion),
       source: point.source === 'default' ? 'default' : 'manual',
     }))),
@@ -567,10 +569,17 @@ function activeStepAt(time = state.currentTime) {
   return state.steps.find(step => time >= step.startSec && time < step.endSec) || null;
 }
 function selectedStep() { return state.steps.find(step => step.id === state.activeStepId) || null; }
+function clickPointsShareTime(first, second) {
+  if (first.freezeFrameId || second.freezeFrameId) {
+    return Boolean(first.freezeFrameId && first.freezeFrameId === second.freezeFrameId)
+      && Math.abs((Number(first.freezeOffsetSec) || 0) - (Number(second.freezeOffsetSec) || 0)) < .08;
+  }
+  return Math.abs(Number(first.time) - Number(second.time)) < .08;
+}
 function dedupeClickPoints(points) {
   const kept = [];
   for (const point of points) {
-    if (kept.some(item => Math.abs(Number(item.time) - Number(point.time)) < .08)) continue;
+    if (kept.some(item => clickPointsShareTime(item, point))) continue;
     kept.push(point);
   }
   return kept;
@@ -578,7 +587,7 @@ function dedupeClickPoints(points) {
 function dedupeProjectClickPoints() {
   const seen = [];
   const keep = point => {
-    if (seen.some(item => Math.abs(Number(item.time) - Number(point.time)) < .08)) return false;
+    if (seen.some(item => clickPointsShareTime(item, point))) return false;
     seen.push(point);
     return true;
   };
@@ -590,6 +599,8 @@ function normalizeVideoClickPoints(points, duration = state.duration) {
   return dedupeClickPoints((Array.isArray(points) ? points : []).filter(point => Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y))).map(point => ({
     id: point.id || uid(), x: clamp(point.x, 0, 1), y: clamp(point.y, 0, 1),
     time: clamp(point.time ?? 0, 0, duration || 86400), durationSec: clamp(point.durationSec ?? point.holdSec ?? 1.5, .1, 10),
+    freezeFrameId: typeof point.freezeFrameId === 'string' ? point.freezeFrameId : '',
+    freezeOffsetSec: Math.max(0, Number(point.freezeOffsetSec) || 0),
     maskRegion: normalizeMaskRegion(point.maskRegion),
     source: point.source === 'default' ? 'default' : 'manual',
   })));
@@ -3942,13 +3953,19 @@ function allClickPoints() {
 }
 
 function currentMainOutputTime() {
-  return state.activeFreezePlayback
+  return state.activeFreezePlayback || state.previewFreezeSeek
     ? Math.max(0, state.previewTime - introDuration())
     : mainOutputAtSource(state.currentTime);
 }
 
 function clickPointOutputElapsed(point) {
-  return currentMainOutputTime() - mainOutputAtSource(Number(point.time || 0));
+  return currentMainOutputTime() - clickPointMainOutputStart(point);
+}
+
+function clickPointMainOutputStart(point) {
+  const freeze = point.freezeFrameId && state.freezeFrames.find(frame => frame.id === point.freezeFrameId);
+  if (freeze) return freezeOutputStart(freeze.id) + clamp(point.freezeOffsetSec, 0, freeze.durationSec);
+  return mainOutputAtSource(Number(point.time || 0));
 }
 
 function activeClickPointAtPlayback() {
@@ -3956,7 +3973,7 @@ function activeClickPointAtPlayback() {
   return allClickPoints().filter(point => {
     const elapsed = clickPointOutputElapsed(point);
     return elapsed >= 0 && elapsed <= Math.max(.1, Number(point.durationSec) || 1.5);
-  }).sort((a, b) => Number(b.time) - Number(a.time))[0] || null;
+  }).sort((a, b) => clickPointMainOutputStart(b) - clickPointMainOutputStart(a))[0] || null;
 }
 
 function syncClickPointPlaybackList() {
@@ -3994,10 +4011,10 @@ function maskPointForDisplay() {
   const outputTime = currentMainOutputTime();
   return points
     .filter(point => {
-      const elapsed = outputTime - mainOutputAtSource(Number(point.time || 0));
+      const elapsed = outputTime - clickPointMainOutputStart(point);
       return point.maskRegion && elapsed >= 0 && elapsed <= Math.max(.1, Number(point.durationSec) || 1.5);
     })
-    .sort((a, b) => mainOutputAtSource(Number(b.time || 0)) - mainOutputAtSource(Number(a.time || 0)))[0] || null;
+    .sort((a, b) => clickPointMainOutputStart(b) - clickPointMainOutputStart(a))[0] || null;
 }
 
 function renderClickMask() {
@@ -4091,7 +4108,7 @@ function renderClickEffect() {
         const elapsed = clickPointOutputElapsed(marker);
         return elapsed >= 0 && elapsed <= Math.max(.1, Number(marker.durationSec) || 1.5);
       })
-      .sort((a, b) => mainOutputAtSource(Number(b.time || 0)) - mainOutputAtSource(Number(a.time || 0)))[0];
+      .sort((a, b) => clickPointMainOutputStart(b) - clickPointMainOutputStart(a))[0];
     visualPoints.forEach(marker => {
       const visual = el.clickEffectPreview.querySelector(`[data-click-id="${marker.id}"]`);
       if (!visual) return;
@@ -4232,7 +4249,10 @@ function renderClickPointList() {
   $$('[data-click-point-field]').forEach(input => input.addEventListener('input', () => {
     const marker = points.find(point => point.id === input.dataset.clickPointId);
     if (!marker || input.value === '') return;
-    if (input.dataset.clickPointField === 'time') marker.time = clamp(input.value, minTime, Math.max(minTime, (maxTime || state.duration) - .05));
+    if (input.dataset.clickPointField === 'time') {
+      marker.time = clamp(input.value, minTime, Math.max(minTime, (maxTime || state.duration) - .05));
+      marker.freezeFrameId = ''; marker.freezeOffsetSec = 0;
+    }
     else marker.durationSec = clamp(input.value, .1, 10);
     if (input.dataset.clickPointField === 'time' && state.videoFile) { el.videoPlayer.pause(); seekSourceTime(marker.time); }
     renderClickEffect(); scheduleSave();
@@ -4312,9 +4332,16 @@ function captureClickPoint(event) {
     : step
     ? clamp(el.videoPlayer.currentTime || step.startSec, step.startSec, Math.max(step.startSec, step.endSec - .05))
     : clamp(el.videoPlayer.currentTime || 0, 0, Math.max(0, state.duration - .05));
-  const marker = { id: uid(), x, y, time, durationSec: 1.5, maskRegion: null, source: 'manual' };
+  const freezeFrame = state.freezeFrames.find(frame => frame.id === state.activeFreezePlayback || frame.id === state.previewFreezeSeek?.id);
+  const freezeOffsetSec = freezeFrame
+    ? clamp(state.previewTime - introDuration() - freezeOutputStart(freezeFrame.id), 0, freezeFrame.durationSec)
+    : null;
+  const marker = {
+    id: uid(), x, y, time, durationSec: 1.5, maskRegion: null, source: 'manual',
+    ...(freezeFrame ? { freezeFrameId: freezeFrame.id, freezeOffsetSec } : {}),
+  };
   const targetPoints = step ? step.clickPoints : state.videoClickPoints;
-  const duplicate = allClickPoints().find(item => Math.abs(Number(item.time) - time) < .08);
+  const duplicate = allClickPoints().find(item => clickPointsShareTime(item, marker));
   let selectedMarker = marker;
   if (duplicate) {
     duplicate.x = x; duplicate.y = y; duplicate.durationSec = marker.durationSec;
