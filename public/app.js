@@ -2849,22 +2849,30 @@ function renderStillPreview(mode, position = state.previewTime) {
   if (!still?.name) { el.stillPreview.hidden = true; state.previewMode = 'main'; return; }
   state.previewMode = mode;
   state.previewTime = position;
-  el.stillPreview.hidden = false;
-  positionStillPreview();
   if (still.url) {
     const imageUrl = still.url;
     const sourceChanged = el.stillPreviewImage.src !== imageUrl;
+    const imageAlreadyVisible = !sourceChanged && !el.stillPreviewImage.hidden && el.stillPreviewImage.complete && el.stillPreviewImage.naturalWidth > 0;
     if (sourceChanged) {
       el.stillPreviewImage.hidden = true;
       el.stillPreviewImage.src = imageUrl;
     }
+    if (!imageAlreadyVisible) el.stillPreview.hidden = true;
+    else { el.stillPreview.hidden = false; positionStillPreview(); }
     el.stillPreviewMissing.hidden = true;
-    void preloadStillPreviewImage(imageUrl).then(ready => {
-      if (state.previewMode !== mode || still.url !== imageUrl || el.stillPreview.hidden) return;
+    void preloadStillPreviewImage(imageUrl).then(async ready => {
+      if (ready && typeof el.stillPreviewImage.decode === 'function') {
+        ready = await el.stillPreviewImage.decode().then(() => true).catch(() => false);
+      }
+      if (state.previewMode !== mode || still.url !== imageUrl) return;
       el.stillPreviewImage.hidden = !ready;
       el.stillPreviewMissing.hidden = ready;
+      el.stillPreview.hidden = false;
+      positionStillPreview();
     });
   } else {
+    el.stillPreview.hidden = false;
+    positionStillPreview();
     el.stillPreviewImage.hidden = true;
     el.stillPreviewMissing.hidden = false;
   }
