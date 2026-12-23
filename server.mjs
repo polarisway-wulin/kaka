@@ -1707,20 +1707,30 @@ async function concatenateVideoClips(req, res) {
     if (media.some(item => item.hasAudio !== media[0].hasAudio)) {
       throw new Error('片段音轨情况不一致，请先统一音轨后再拼接。');
     }
-    const listPath = path.join(workDir, 'clips.txt');
-    const quotePath = value => `'${String(value).replaceAll("'", "'\\''")}'`;
-    await writeFile(listPath, clips.map(clip => `file ${quotePath(clip.path)}`).join('\n'), 'utf8');
     const ffmpeg = await which('ffmpeg');
     const outputPath = path.join(workDir, 'combined.mp4');
-    try {
-      await run(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', '-movflags', '+faststart', outputPath], 30 * 60 * 1000);
-    } catch {
-      const fallbackArgs = ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', listPath, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '8', '-pix_fmt', 'yuv420p'];
-      if (media[0].hasAudio) fallbackArgs.push('-c:a', 'aac', '-b:a', '256k');
-      else fallbackArgs.push('-an');
-      fallbackArgs.push('-movflags', '+faststart', outputPath);
-      await run(ffmpeg, fallbackArgs, 30 * 60 * 1000);
+    const fps = String(media[0].fps || '30/1').replace(/[^0-9./]/g, '') || '30/1';
+    const ffmpegArgs = ['-hide_banner', '-loglevel', 'error', '-y'];
+    clips.forEach(clip => ffmpegArgs.push('-i', clip.path));
+    const graph = [];
+    media.forEach((item, index) => {
+      const duration = Math.max(.1, Number(item.duration) || 0);
+      graph.push(`[${index}:v:0]fps=${fps},trim=duration=${duration.toFixed(6)},setpts=PTS-STARTPTS,setsar=1,format=yuv420p[v${index}]`);
+      if (item.hasAudio) {
+        graph.push(`[${index}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=duration=${duration.toFixed(6)},asetpts=PTS-STARTPTS[a${index}]`);
+      }
+    });
+    const videoInputs = media.map((_, index) => `[v${index}]`).join('');
+    if (media[0].hasAudio) {
+      const audioInputs = media.map((_, index) => `[a${index}]`).join('');
+      graph.push(`${videoInputs}${audioInputs}concat=n=${clips.length}:v=1:a=1[vout][aout]`);
+      ffmpegArgs.push('-filter_complex', graph.join(';'), '-map', '[vout]', '-map', '[aout]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '10', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '256k');
+    } else {
+      graph.push(`${videoInputs}concat=n=${clips.length}:v=1:a=0[vout]`);
+      ffmpegArgs.push('-filter_complex', graph.join(';'), '-map', '[vout]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '10', '-pix_fmt', 'yuv420p');
     }
+    ffmpegArgs.push('-movflags', '+faststart', outputPath);
+    await run(ffmpeg, ffmpegArgs, 30 * 60 * 1000);
     const info = await stat(outputPath);
     res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': info.size, 'Cache-Control': 'no-store' });
     await pipeline(createReadStream(outputPath), res);
