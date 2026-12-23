@@ -821,7 +821,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .project-stats-bar rect { fill: #aaa2ed; transition: height .2s ease, y .2s ease; }
 .project-stats-bar .project-stats-hit-area { fill: transparent; pointer-events: all; }
 .project-stats-bar[data-stat-month] { cursor: pointer; }
-.project-stats-bar[data-stat-month]:focus { outline: none; }
+.project-stats-bar:focus, .project-stats-bar:focus-visible { outline: none; }
 .project-stats-value-label { fill: var(--ink); font-size: 10px; font-weight: 700; text-anchor: middle; }
 .project-stats-bar.is-current rect { fill: var(--accent); }
 .project-stats-bar .project-stats-x-label { fill: #777c8c; font-size: 9px; text-anchor: middle; }
