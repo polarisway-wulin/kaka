@@ -6401,6 +6401,9 @@ function registerEvents() {
       layout.height = clamp(origin.height + dy, 3, 100 - origin.y);
       if (model.section?.type === 'flow' && model.step) {
         const commonWidth = Math.min(layout.width, ...model.section.steps.map(step => 100 - step.layout.x));
+        model.section.flowLayoutSettings.width = commonWidth;
+        const sharedWidthInput = $(`#intro-flow-${CSS.escape(model.section.id)}-width`);
+        if (sharedWidthInput) sharedWidthInput.value = String(Math.round(commonWidth));
         model.section.steps.forEach(step => {
           step.layout.width = commonWidth;
           updateIntroCardPreview(step.id);
