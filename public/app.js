@@ -1431,12 +1431,17 @@ function renderProjectStats(projects) {
     return { year: date.getFullYear(), month: date.getMonth(), count: 0, label: `${date.getMonth() + 1}月` };
   });
   const monthLookup = new Map(months.map((item, index) => [`${item.year}-${item.month}`, index]));
-  let currentMonth = 0, currentYear = 0;
+  const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  weekStart.setDate(weekStart.getDate() - (weekStart.getDay() + 6) % 7);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekStart.getDate() + 7);
+  let currentWeek = 0, currentMonth = 0, currentYear = 0;
   for (const project of projects) {
     const createdAt = Number(project.createdAt || project.updatedAt) || 0;
     if (!createdAt) continue;
     const created = new Date(createdAt);
     if (!Number.isFinite(created.getTime())) continue;
+    if (created >= weekStart && created < weekEnd) currentWeek += 1;
     if (created.getFullYear() === now.getFullYear() && created.getMonth() === now.getMonth()) currentMonth += 1;
     if (created.getFullYear() === now.getFullYear()) currentYear += 1;
     const index = monthLookup.get(`${created.getFullYear()}-${created.getMonth()}`);
@@ -1488,7 +1493,7 @@ function renderProjectStats(projects) {
     const valueY = Math.max(top + 11, y - 7);
     return `<g class="project-stats-bar${current ? ' is-current' : ''}" data-stat-point="${pointKey}"${selectedMonth ? '' : ` data-stat-month="${monthKey}"`} tabindex="0" role="button" aria-label="${title}"><title>${title}</title>${selectedMonth ? '' : `<rect class="project-stats-hit-area" x="${(left + index * slot + slot * .08).toFixed(1)}" y="${top}" width="${(slot * .84).toFixed(1)}" height="${bottom - top}"/>`}<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${height.toFixed(1)}" rx="4"/>${isSelected ? `<text class="project-stats-value-label" x="${(left + index * slot + slot / 2).toFixed(1)}" y="${valueY.toFixed(1)}">${item.count}</text>` : ''}<text class="project-stats-x-label" x="${(left + index * slot + slot / 2).toFixed(1)}" y="${bottom + 18}">${label}</text></g>`;
   }).join('');
-  dashboard.innerHTML = `<div class="project-stats-summary"><div class="project-stats-heading"><strong>项目统计</strong><span>按创建时间自动汇总</span></div><div class="project-stats-metrics"><div><span>总项目</span><strong>${projects.length}</strong></div><div><span>本月新增</span><strong>${currentMonth}</strong></div><div><span>本年新增</span><strong>${currentYear}</strong></div></div></div><div class="project-stats-trend"><div class="project-stats-trend-header">${selectedMonth ? '<button class="text-button project-stats-back" type="button">‹ 返回月份</button>' : ''}<div class="project-stats-trend-title">${chartTitle}</div></div><svg class="project-stats-chart" viewBox="0 0 780 164" role="img" aria-label="${chartTitle}数量柱状图"><g class="project-stats-grid">${grid}</g>${chartBars}</svg></div>`;
+  dashboard.innerHTML = `<div class="project-stats-summary"><div class="project-stats-heading"><strong>项目统计</strong><span>按创建时间自动汇总</span></div><div class="project-stats-metrics"><div><span>总项目</span><strong>${projects.length}</strong></div><div><span>本周新增</span><strong>${currentWeek}</strong></div><div><span>本月新增</span><strong>${currentMonth}</strong></div><div><span>本年新增</span><strong>${currentYear}</strong></div></div></div><div class="project-stats-trend"><div class="project-stats-trend-header">${selectedMonth ? '<button class="text-button project-stats-back" type="button">‹ 返回月份</button>' : ''}<div class="project-stats-trend-title">${chartTitle}</div></div><svg class="project-stats-chart" viewBox="0 0 780 164" role="img" aria-label="${chartTitle}数量柱状图"><g class="project-stats-grid">${grid}</g>${chartBars}</svg></div>`;
 }
 
 function setProjectStatsVisible(visible) {
