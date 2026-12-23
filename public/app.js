@@ -3456,12 +3456,14 @@ function renderSpeedSegments() {
 function addSpeedSegment() {
   if (!state.duration) return toast('先导入视频再设置速度区间。', 'warn');
   const ordered = [...state.speedSegments].sort((a, b) => a.startSec - b.startSec);
-  let startSec = clamp(state.currentTime, 0, state.duration - .1);
+  const playerTime = Number(el.videoPlayer.currentTime);
+  const playheadTime = state.videoFile && Number.isFinite(playerTime) ? playerTime : state.currentTime;
+  let startSec = clamp(playheadTime, 0, state.duration - .1);
   for (const segment of ordered) if (startSec >= segment.startSec && startSec < segment.endSec) startSec = segment.endSec;
   const next = ordered.find(segment => segment.startSec > startSec);
-  let endSec = Math.min(state.duration, next?.startSec ?? startSec + 2);
-  if (endSec - startSec < .1) { startSec = 0; endSec = Math.min(state.duration, ordered[0]?.startSec ?? 5); }
-  if (endSec - startSec < .1) return toast('没有可用的未重叠时间段。', 'warn');
+  const defaultDurationSec = 2;
+  const endSec = Math.min(state.duration, startSec + defaultDurationSec, next?.startSec ?? Infinity);
+  if (endSec - startSec < .1) return toast('当前位置附近没有可用的速度区间。', 'warn');
   state.speedSegments.push({ id: uid(), startSec, endSec, rate: .5 });
   state.speedSegments.sort((a, b) => a.startSec - b.startSec);
   renderSpeedSegments(); scheduleSave();
