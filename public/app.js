@@ -1409,6 +1409,7 @@ function renderProjectLibrary() {
 }
 
 let selectedProjectStatsMonth = null;
+let selectedProjectStatsBar = null;
 
 function renderProjectStats(projects) {
   const dashboard = $('#project-stats-dashboard');
@@ -1471,7 +1472,10 @@ function renderProjectStats(projects) {
     const label = item.label;
     const title = selectedMonth ? `${item.year}年${item.month + 1}月${item.day}日：${item.count} 个项目` : `${item.year}年${item.month + 1}月：${item.count} 个项目`;
     const monthKey = `${item.year}-${item.month}`;
-    return `<g class="project-stats-bar${current ? ' is-current' : ''}"${selectedMonth ? '' : ` data-stat-month="${monthKey}" tabindex="0" role="button" aria-label="查看${item.year}年${item.month + 1}月每日新增项目"`}><title>${title}</title>${selectedMonth ? '' : `<rect class="project-stats-hit-area" x="${(left + index * slot + slot * .08).toFixed(1)}" y="${top}" width="${(slot * .84).toFixed(1)}" height="${bottom - top}"/>`}<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${height.toFixed(1)}" rx="4"/><text class="project-stats-x-label" x="${(left + index * slot + slot / 2).toFixed(1)}" y="${bottom + 18}">${label}</text></g>`;
+    const pointKey = selectedMonth ? `${item.year}-${item.month}-${item.day}` : monthKey;
+    const isSelected = selectedProjectStatsBar === pointKey;
+    const valueY = Math.max(top + 11, y - 7);
+    return `<g class="project-stats-bar${current ? ' is-current' : ''}" data-stat-point="${pointKey}"${selectedMonth ? '' : ` data-stat-month="${monthKey}"`} tabindex="0" role="button" aria-label="${title}"><title>${title}</title>${selectedMonth ? '' : `<rect class="project-stats-hit-area" x="${(left + index * slot + slot * .08).toFixed(1)}" y="${top}" width="${(slot * .84).toFixed(1)}" height="${bottom - top}"/>`}<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${height.toFixed(1)}" rx="4"/>${isSelected ? `<text class="project-stats-value-label" x="${(left + index * slot + slot / 2).toFixed(1)}" y="${valueY.toFixed(1)}">${item.count}</text>` : ''}<text class="project-stats-x-label" x="${(left + index * slot + slot / 2).toFixed(1)}" y="${bottom + 18}">${label}</text></g>`;
   }).join('');
   dashboard.innerHTML = `<div class="project-stats-summary"><div class="project-stats-heading"><strong>项目统计</strong><span>按创建时间自动汇总</span></div><div class="project-stats-metrics"><div><span>总项目</span><strong>${projects.length}</strong></div><div><span>本月新增</span><strong>${currentMonth}</strong></div><div><span>本年新增</span><strong>${currentYear}</strong></div></div></div><div class="project-stats-trend"><div class="project-stats-trend-header">${selectedMonth ? '<button class="text-button project-stats-back" type="button">‹ 返回月份</button>' : ''}<div class="project-stats-trend-title">${chartTitle}</div></div><svg class="project-stats-chart" viewBox="0 0 780 164" role="img" aria-label="${chartTitle}数量柱状图"><g class="project-stats-grid">${grid}</g>${chartBars}</svg></div>`;
 }
@@ -5854,6 +5858,7 @@ function registerEvents() {
   projectStatsDashboard.addEventListener('click', event => {
     if (event.target.closest('.project-stats-back')) {
       selectedProjectStatsMonth = null;
+      selectedProjectStatsBar = null;
       renderProjectStats(readProjectIndex());
       return;
     }
@@ -5861,6 +5866,15 @@ function registerEvents() {
     if (!monthBar) return;
     const [year, month] = monthBar.dataset.statMonth.split('-').map(Number);
     selectedProjectStatsMonth = { year, month };
+    selectedProjectStatsBar = null;
+    renderProjectStats(readProjectIndex());
+    return;
+  });
+  projectStatsDashboard.addEventListener('click', event => {
+    if (event.target.closest('[data-stat-month]')) return;
+    const point = event.target.closest('[data-stat-point]');
+    if (!point) return;
+    selectedProjectStatsBar = point.dataset.statPoint;
     renderProjectStats(readProjectIndex());
   });
   projectStatsDashboard.addEventListener('keydown', event => {
@@ -5870,6 +5884,7 @@ function registerEvents() {
     event.preventDefault();
     const [year, month] = monthBar.dataset.statMonth.split('-').map(Number);
     selectedProjectStatsMonth = { year, month };
+    selectedProjectStatsBar = null;
     renderProjectStats(readProjectIndex());
   });
   $('#project-search').addEventListener('input', () => applyProjectLibraryFilters());
