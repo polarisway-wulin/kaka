@@ -1383,7 +1383,7 @@ function renderProjectLibrary() {
         <div class="project-cover-title" data-project-cover-title>${esc(project.title || '未命名教程')}</div>
       </div>
       <div class="project-library-copy"><strong data-project-title>${esc(project.title || '未命名教程')}${project.id === state.projectId ? ' · 当前' : ''}</strong><small data-project-meta>${project.size && project.duration ? `${(project.size / 1048576).toFixed(1)} MB  ·  ${timeText(project.duration)}` : project.videoName ? '正在读取视频信息' : '尚未导入视频'}</small><small>${project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '本机项目'}</small></div>
-      <div class="project-card-actions"><button class="secondary-button project-open-button" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button><button class="text-button project-copy-button" type="button" data-project-copy="${esc(project.id)}">复制</button></div>
+      <div class="project-card-actions"><button class="secondary-button project-open-button${project.id === state.projectId ? ' is-current-project' : ''}" type="button" data-project-open="${esc(project.id)}">${project.id === state.projectId ? '正在编辑' : '打开项目'}</button><button class="text-button project-copy-button" type="button" data-project-copy="${esc(project.id)}">复制</button></div>
     </article>`;
   }).join('');
   list.classList.toggle('is-selecting', projectLibrarySelectionMode);
