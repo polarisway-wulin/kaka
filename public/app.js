@@ -2991,7 +2991,7 @@ function renderIntroSectionEditor() {
   container.innerHTML = state.intro.sections.map((section, sectionIndex) => {
     const remove = `<button class="intro-section-remove" type="button" data-intro-section-remove="${esc(section.id)}">删除模块</button>`;
     if (section.type === 'flow') {
-      const rows = section.steps.map((step, index) => `<div class="intro-flow-editor-step"><span class="intro-flow-editor-number">${String(index + 1).padStart(2, '0')}</span><div class="intro-flow-editor-fields"><input type="text" maxlength="80" data-intro-flow-field="title" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" value="${esc(step.title)}" placeholder="步骤标题（可留空）"><label class="intro-flow-step-gap">本步骤文字间距（px）<input type="number" min="0" max="200" step="1" value="${step.textGap ?? ''}" placeholder="跟随统一值" data-intro-flow-step-gap="${esc(step.id)}"></label>${renderIntroCardControls(step.id, step.layout, step.style, { includeTypography: false })}</div><button class="intro-flow-step-remove" type="button" data-intro-flow-remove="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" aria-label="删除此步骤">×</button></div>`).join('');
+      const rows = section.steps.map((step, index) => `<div class="intro-flow-editor-step"><span class="intro-flow-editor-number">${String(index + 1).padStart(2, '0')}</span><div class="intro-flow-editor-fields"><input type="text" maxlength="80" data-intro-flow-field="title" data-intro-section-id="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" value="${esc(step.title)}" placeholder="步骤标题（可留空）">${renderIntroCardControls(step.id, step.layout, step.style, { includeTypography: false, extraContent: `<label class="intro-flow-step-gap">本步骤文字间距（px）<input type="number" min="0" max="200" step="1" value="${step.textGap ?? ''}" placeholder="跟随统一值" data-intro-flow-step-gap="${esc(step.id)}"></label>` })}</div><button class="intro-flow-step-remove" type="button" data-intro-flow-remove="${esc(section.id)}" data-intro-step-id="${esc(step.id)}" aria-label="删除此步骤">×</button></div>`).join('');
       return `<section class="intro-section-editor-card" data-intro-section-card="${esc(section.id)}"><header><strong>${labels.flow} ${sectionIndex + 1}<small>（封面不显示模块标题）</small></strong><label class="check-control"><input type="checkbox" data-intro-section-show-background="${esc(section.id)}" ${section.showBackground ? 'checked' : ''}><span>显示背景底框</span></label>${remove}</header>${renderIntroFlowStyleControls(section)}<div class="intro-flow-editor-list">${rows}</div><button class="tiny-text-button intro-flow-add-step" type="button" data-intro-flow-add="${esc(section.id)}" ${section.steps.length >= 8 ? 'disabled' : ''}>+ 添加流程步骤</button></section>`;
     }
     const heading = section.heading;
@@ -3012,7 +3012,7 @@ function renderIntroSectionEditor() {
   for (const button of $$('#intro-section-add-actions [data-add-intro-section]')) button.disabled = state.intro.sections.length >= 12;
 }
 
-function renderIntroCardControls(id, layout, style, { includeTypography = true, includeDefaultButtons = false, defaultType = 'scene', openByDefault = false } = {}) {
+function renderIntroCardControls(id, layout, style, { includeTypography = true, includeDefaultButtons = false, defaultType = 'scene', openByDefault = false, extraContent = '' } = {}) {
   const inputWithDefault = (field, input) => `<div class="intro-card-default-field">${input}${includeDefaultButtons ? `<button class="tiny-text-button" type="button" data-intro-card-default="${esc(field)}" data-intro-card-default-type="${esc(defaultType)}" data-intro-card-default-id="${esc(id)}">设为默认</button>` : ''}</div>`;
   const setting = (field, label, input, inputId) => `<div class="intro-card-setting"><label for="${inputId}">${label}</label>${inputWithDefault(field, input)}</div>`;
   const fields = [
@@ -3029,7 +3029,7 @@ function renderIntroCardControls(id, layout, style, { includeTypography = true, 
       + setting('fontFamily', '字体', `<select id="${fontId}" data-intro-card-id="${esc(id)}" data-intro-card-field="fontFamily">${INTRO_FONT_CHOICES.map(([family, name]) => `<option value="${esc(family)}" ${style.fontFamily === family ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>`, fontId)
       + setting('color', '字体颜色', `<input id="${colorId}" type="color" value="${esc(style.color)}" data-intro-card-id="${esc(id)}" data-intro-card-field="color">`, colorId);
   })() : '';
-  return `<details class="intro-card-controls"${openByDefault ? ' open' : ''}><summary>卡片位置和大小${includeTypography ? '、文字样式' : ''}</summary><div class="intro-card-layout-fields">${layoutFields}${typographyFields}</div></details>`;
+  return `<details class="intro-card-controls"${openByDefault ? ' open' : ''}><summary>卡片位置和大小${includeTypography ? '、文字样式' : ''}</summary><div class="intro-card-layout-fields">${layoutFields}${typographyFields}${extraContent}</div></details>`;
 }
 
 function renderIntroFlowStyleControls(section) {
