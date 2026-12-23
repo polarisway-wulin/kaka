@@ -6403,7 +6403,7 @@ function registerEvents() {
       layout.x = clamp(origin.x + dx, 0, 100 - origin.width);
       layout.y = clamp(origin.y + dy, 0, 100 - origin.height);
     }
-    if (model.section?.type !== 'flow' || !model.step) updateIntroCardPreview(drag.id);
+    if (!(drag.resize && model.section?.type === 'flow' && model.step)) updateIntroCardPreview(drag.id);
     for (const input of $$('#intro-section-list [data-intro-card-id]')) {
       if (input.dataset.introCardId === drag.id && input.dataset.introCardField in layout) input.value = String(Math.round(layout[input.dataset.introCardField]));
     }
