@@ -5636,13 +5636,13 @@ async function loadDefaultExportDirectory() {
 
 async function exitPreviewFullscreen() {
   el.stage.classList.remove('is-preview-fullscreen');
-  requestAnimationFrame(() => requestAnimationFrame(() => { positionStillPreview(); syncIntroTextPreviewScale(); renderOverlay(); renderAnnotations(); renderClickEffect(); }));
+  requestAnimationFrame(() => requestAnimationFrame(() => { positionStillPreview(); syncIntroTextPreviewScale(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextLayer(); }));
 }
 
 async function togglePreviewFullscreen() {
   if (document.fullscreenElement === el.stage || el.stage.classList.contains('is-preview-fullscreen')) return exitPreviewFullscreen();
   el.stage.classList.add('is-preview-fullscreen');
-  requestAnimationFrame(() => requestAnimationFrame(() => { positionStillPreview(); syncIntroTextPreviewScale(); renderOverlay(); renderAnnotations(); renderClickEffect(); }));
+  requestAnimationFrame(() => requestAnimationFrame(() => { positionStillPreview(); syncIntroTextPreviewScale(); renderOverlay(); renderAnnotations(); renderClickEffect(); renderVideoTextLayer(); }));
 }
 
 function exportGuide(format = 'txt') {
