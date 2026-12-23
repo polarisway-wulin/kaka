@@ -2725,6 +2725,7 @@ function startFreezePlayback(frame, elapsedSec = 0) {
       return;
     }
     state.previewTime = introDuration() + frozenAt + elapsed;
+    renderClickEffect();
     syncVoiceTrackPlayback();
     updateTransportReadout();
   }, 40);
