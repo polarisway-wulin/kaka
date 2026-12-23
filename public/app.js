@@ -6363,11 +6363,20 @@ function registerEvents() {
     if (drag.resize) {
       layout.width = clamp(origin.width + dx, 5, 100 - origin.x);
       layout.height = clamp(origin.height + dy, 3, 100 - origin.y);
+      if (model.section?.type === 'flow' && model.step) {
+        const commonWidth = Math.min(layout.width, ...model.section.steps.map(step => 100 - step.layout.x));
+        model.section.steps.forEach(step => {
+          step.layout.width = commonWidth;
+          updateIntroCardPreview(step.id);
+          const widthInput = $(`#intro-card-${CSS.escape(step.id)}-width`);
+          if (widthInput) widthInput.value = String(Math.round(commonWidth));
+        });
+      }
     } else {
       layout.x = clamp(origin.x + dx, 0, 100 - origin.width);
       layout.y = clamp(origin.y + dy, 0, 100 - origin.height);
     }
-    updateIntroCardPreview(drag.id);
+    if (model.section?.type !== 'flow' || !model.step) updateIntroCardPreview(drag.id);
     for (const input of $$('#intro-section-list [data-intro-card-id]')) {
       if (input.dataset.introCardId === drag.id && input.dataset.introCardField in layout) input.value = String(Math.round(layout[input.dataset.introCardField]));
     }
