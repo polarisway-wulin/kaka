@@ -3068,7 +3068,7 @@ function renderIntroFlowStyleControls(section) {
     ['x', '水平位置', layout.x, 0, 95], ['firstY', '首张卡片垂直位置', layout.firstY, 0, 95],
     ['cardGap', '每张卡片间距', layout.cardGap, 0, 50], ['width', '宽度', layout.width, 5, 100], ['height', '高度', layout.height, 3, 100],
   ].map(([field, label, value, min, max]) => setting(field, `${label}（%）`, `<input id="FLOW_CONTROL_ID" type="number" min="${min}" max="${max}" step="1" value="${Number(value).toFixed(0)}" data-intro-flow-layout="${field}" data-intro-section-id="${esc(section.id)}">`)).join('');
-  return `<div class="intro-flow-common-style"><div class="intro-flow-common-style-heading"><strong>流程步骤统一文字样式</strong><small>应用到本模块的所有步骤卡</small></div><div class="intro-flow-common-style-fields intro-flow-default-fields">${setting('fontSize', '字号（px）', `<input id="FLOW_CONTROL_ID" type="number" min="12" max="80" step="1" value="${Number(style.fontSize).toFixed(0)}" data-intro-flow-style="fontSize" data-intro-section-id="${esc(section.id)}">`)}${setting('fontFamily', '字体', `<select id="FLOW_CONTROL_ID" data-intro-flow-style="fontFamily" data-intro-section-id="${esc(section.id)}">${INTRO_FONT_CHOICES.map(([family, name]) => `<option value="${esc(family)}" ${style.fontFamily === family ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>`)}${setting('color', '内容颜色', `<input id="FLOW_CONTROL_ID" type="color" value="${esc(style.color)}" data-intro-flow-style="color" data-intro-section-id="${esc(section.id)}">`)}</div><div class="intro-flow-layout-fields intro-flow-card-layout-defaults">${layoutFields}</div><div class="intro-flow-layout-fields intro-flow-default-fields">${setting('textGap', '统一文字间距（px）', `<input id="FLOW_CONTROL_ID" type="number" min="0" max="200" step="1" value="${section.textGap}" data-intro-flow-layout="textGap" data-intro-section-id="${esc(section.id)}">`)}${setting('textAlign', '文字对齐', `<select id="FLOW_CONTROL_ID" data-intro-flow-layout="textAlign" data-intro-section-id="${esc(section.id)}"><option value="left" ${section.textAlign === 'left' ? 'selected' : ''}>左对齐</option><option value="center" ${section.textAlign === 'center' ? 'selected' : ''}>居中</option></select>`)}</div><small>各项默认值可单独保存；每张卡片下方的位置和大小面板仍可单独调整。</small></div>`;
+  return `<div class="intro-flow-common-style"><div class="intro-flow-common-style-heading"><strong>流程步骤统一文字样式</strong><small>应用到本模块的所有步骤卡</small></div><div class="intro-flow-common-style-fields intro-flow-default-fields">${setting('fontSize', '字号（px）', `<input id="FLOW_CONTROL_ID" type="number" min="12" max="80" step="1" value="${Number(style.fontSize).toFixed(0)}" data-intro-flow-style="fontSize" data-intro-section-id="${esc(section.id)}">`)}${setting('fontFamily', '字体', `<select id="FLOW_CONTROL_ID" data-intro-flow-style="fontFamily" data-intro-section-id="${esc(section.id)}">${INTRO_FONT_CHOICES.map(([family, name]) => `<option value="${esc(family)}" ${style.fontFamily === family ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>`)}${setting('color', '内容颜色', `<input id="FLOW_CONTROL_ID" type="color" value="${esc(style.color)}" data-intro-flow-style="color" data-intro-section-id="${esc(section.id)}">`)}</div><div class="intro-flow-layout-fields intro-flow-card-layout-defaults">${layoutFields}</div><button class="secondary-button intro-flow-center-button" type="button" data-intro-flow-center="${esc(section.id)}">卡片水平居中</button><div class="intro-flow-layout-fields intro-flow-default-fields">${setting('textGap', '统一文字间距（px）', `<input id="FLOW_CONTROL_ID" type="number" min="0" max="200" step="1" value="${section.textGap}" data-intro-flow-layout="textGap" data-intro-section-id="${esc(section.id)}">`)}${setting('textAlign', '文字对齐', `<select id="FLOW_CONTROL_ID" data-intro-flow-layout="textAlign" data-intro-section-id="${esc(section.id)}"><option value="left" ${section.textAlign === 'left' ? 'selected' : ''}>左对齐</option><option value="center" ${section.textAlign === 'center' ? 'selected' : ''}>居中</option></select>`)}</div><small>各项默认值可单独保存；每张卡片下方的位置和大小面板仍可单独调整。</small></div>`;
 }
 
 function updateIntroFlowStyleControl(input) {
@@ -6292,6 +6292,22 @@ function registerEvents() {
     refreshIntroContent();
   });
   $('#intro-section-list').addEventListener('click', event => {
+    const centerFlow = event.target.closest('[data-intro-flow-center]');
+    if (centerFlow) {
+      const section = state.intro.sections.find(item => item.id === centerFlow.dataset.introFlowCenter && item.type === 'flow');
+      if (!section) return;
+      section.flowLayoutSettings.x = clamp((100 - section.flowLayoutSettings.width) / 2, 0, 95);
+      for (const step of section.steps) {
+        step.layout.x = clamp((100 - step.layout.width) / 2, 0, 100 - step.layout.width);
+        const input = $(`#intro-card-${CSS.escape(step.id)}-x`);
+        if (input) input.value = String(Math.round(step.layout.x));
+        updateIntroCardPreview(step.id);
+      }
+      const sharedInput = $(`#intro-flow-${CSS.escape(section.id)}-x`);
+      if (sharedInput) sharedInput.value = String(Math.round(section.flowLayoutSettings.x));
+      scheduleSave();
+      return;
+    }
     const saveReminderFlagDefault = event.target.closest('[data-intro-section-flag-default]');
     if (saveReminderFlagDefault) {
       const section = state.intro.sections.find(item => item.id === saveReminderFlagDefault.dataset.introSectionId && item.type === 'reminder');
