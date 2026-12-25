@@ -230,7 +230,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .still-cover-section { padding: .55em .72em; }
 .still-cover-section.has-divider { padding-top: 1.4em; }
 .still-cover-section.has-divider::before { position: absolute; top: .72em; right: .72em; left: .72em; border-top: 1px solid rgba(212,220,232,.95); content: ""; }
-.still-cover-section.scene { background: rgba(247,246,255,.94); }
+.still-cover-section.scene { display: flex; flex-direction: column; justify-content: center; background: rgba(247,246,255,.94); }
 .still-cover-section.reminder, .still-cover-section.legacy { background: rgba(238,243,249,.96); }
 .still-cover-section-heading { margin: 0 0 .18em; color: inherit; font-size: .92em; font-weight: 700; }
 .still-cover-section-body { margin: 0; color: inherit; font-size: .84em; white-space: pre-wrap; overflow-wrap: anywhere; }
