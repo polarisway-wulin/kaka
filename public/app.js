@@ -1536,15 +1536,14 @@ function applyProjectLibraryFilters(projects = readProjectIndex()) {
 function updateProjectBulkControls() {
   const list = $('#project-library-list');
   const mode = $('#project-bulk-select-mode');
+  const actions = $('#project-bulk-actions');
   const selectAllWrap = $('#project-bulk-select-all-wrap');
   const selectAll = $('#project-bulk-select-all');
   const copyButton = $('#project-bulk-copy');
   const deleteButton = $('#project-bulk-delete');
-  if (!list || !mode || !selectAllWrap || !selectAll || !copyButton || !deleteButton) return;
+  if (!list || !mode || !actions || !selectAllWrap || !selectAll || !copyButton || !deleteButton) return;
   mode.checked = projectLibrarySelectionMode;
-  selectAllWrap.hidden = !projectLibrarySelectionMode;
-  copyButton.hidden = !projectLibrarySelectionMode;
-  deleteButton.hidden = !projectLibrarySelectionMode;
+  actions.hidden = !projectLibrarySelectionMode;
   list.classList.toggle('is-selecting', projectLibrarySelectionMode);
   const visibleSelectable = [...list.querySelectorAll('[data-project-select]:not(:disabled)')]
     .filter(input => !input.closest('[data-library-project]')?.hidden);

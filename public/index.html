@@ -14,7 +14,7 @@
       if (window.APP_CONFIG?.localLifecycleAuth) document.documentElement.classList.add('local-view-pending');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=146">
+    <link rel="stylesheet" href="./app.css?v=147">
   </head>
   <body>
     <template id="access-gate-template">
@@ -505,15 +505,15 @@
           <label class="project-library-control"><select id="project-status-filter" aria-label="状态筛选"><option value="all">全部状态</option><option value="completed">已完成</option><option value="editing">剪辑中</option><option value="pending">待剪辑</option></select></label>
           <button id="project-stats-toggle" class="secondary-button project-stats-toggle" type="button" aria-expanded="false">项目统计</button>
           <label class="project-time-toggle"><input id="project-time-toggle" type="checkbox"><span>显示时间</span></label>
-          <label class="check-control project-bulk-mode-control"><input id="project-bulk-select-mode" type="checkbox"><span>批量选择</span></label>
-          <div class="project-bulk-actions">
-            <label id="project-bulk-select-all-wrap" class="check-control" hidden><input id="project-bulk-select-all" type="checkbox"><span>全选</span></label>
-            <button id="project-bulk-copy" class="text-button project-bulk-copy" type="button" hidden disabled>复制所选</button>
-            <button id="project-bulk-delete" class="danger-text-button" type="button" hidden disabled>删除所选</button>
-          </div>
+          <label class="check-control"><input id="project-bulk-select-mode" type="checkbox"><span>批量选择</span></label>
           <div class="project-view-toggle" role="group" aria-label="项目显示方式"><button class="secondary-button is-active" type="button" data-project-view="grid" aria-pressed="true">卡片</button><button class="secondary-button" type="button" data-project-view="list" aria-pressed="false">列表</button></div>
           <button id="project-create" class="primary-button project-create-button" type="button">+ 新建项目</button>
           <button id="project-manager-logout" class="project-manager-logout" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5.8A1.8 1.8 0 0 0 4 5.8v12.4A1.8 1.8 0 0 0 5.8 20H10M14 8l4 4-4 4m4-4H9"/></svg><span>退出登录</span></button>
+          <div id="project-bulk-actions" class="project-bulk-actions" hidden>
+            <label id="project-bulk-select-all-wrap" class="check-control"><input id="project-bulk-select-all" type="checkbox"><span>全选</span></label>
+            <button id="project-bulk-copy" class="text-button project-bulk-copy" type="button" disabled>复制所选</button>
+            <button id="project-bulk-delete" class="danger-text-button" type="button" disabled>删除所选</button>
+          </div>
         </div>
         <section id="project-stats-dashboard" class="project-stats-dashboard" aria-label="项目统计图表" hidden></section>
         <div id="project-library-list" class="project-library-list"></div>
@@ -650,6 +650,6 @@
       </div>
     </dialog>
 
-    <script type="module" src="./app.js?v=231"></script>
+    <script type="module" src="./app.js?v=232"></script>
   </body>
 </html>
