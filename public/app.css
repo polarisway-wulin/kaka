@@ -845,7 +845,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .project-time-toggle input:checked { background: var(--accent); }
 .project-time-toggle input:checked::before { transform: translateX(12px); }
 .project-time-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.project-bulk-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-height: 36px; }
+.project-bulk-actions { display: contents; }
 .project-bulk-actions [hidden] { display: none; }
 .project-bulk-actions .danger-text-button { white-space: nowrap; }
 .project-bulk-copy { white-space: nowrap; }

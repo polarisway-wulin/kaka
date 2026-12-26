@@ -14,7 +14,7 @@
       if (window.APP_CONFIG?.localLifecycleAuth) document.documentElement.classList.add('local-view-pending');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=143">
+    <link rel="stylesheet" href="./app.css?v=144">
   </head>
   <body>
     <template id="access-gate-template">
@@ -505,8 +505,8 @@
           <label class="project-library-control"><select id="project-status-filter" aria-label="状态筛选"><option value="all">全部状态</option><option value="completed">已完成</option><option value="editing">剪辑中</option><option value="pending">待剪辑</option></select></label>
           <button id="project-stats-toggle" class="secondary-button project-stats-toggle" type="button" aria-expanded="false">项目统计</button>
           <label class="project-time-toggle"><input id="project-time-toggle" type="checkbox"><span>显示时间</span></label>
+          <label class="check-control project-bulk-mode-control"><input id="project-bulk-select-mode" type="checkbox"><span>批量选择</span></label>
           <div class="project-bulk-actions">
-            <label class="check-control"><input id="project-bulk-select-mode" type="checkbox"><span>批量选择</span></label>
             <label id="project-bulk-select-all-wrap" class="check-control" hidden><input id="project-bulk-select-all" type="checkbox"><span>全选</span></label>
             <button id="project-bulk-copy" class="text-button project-bulk-copy" type="button" hidden disabled>复制所选</button>
             <button id="project-bulk-delete" class="danger-text-button" type="button" hidden disabled>删除所选</button>
