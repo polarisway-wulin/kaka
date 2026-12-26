@@ -1566,6 +1566,7 @@ async function copySelectedProjects() {
     .filter(project => project.id !== state.projectId && selectedProjectLibraryIds.has(project.id))
     .map(project => project.id);
   if (!projectIds.length) return toast('请先勾选要复制的项目。', 'warn');
+  if (projectIds.length > 1 && !window.confirm(`确定复制选中的 ${projectIds.length} 个项目吗？`)) return;
   const button = $('#project-bulk-copy');
   projectBulkCopyInProgress = true;
   button.disabled = true;
@@ -1592,7 +1593,7 @@ async function deleteSelectedProjects() {
   if (projects.length - targets.length < 1) return toast('至少保留一个本机项目。', 'warn');
   const names = targets.slice(0, 4).map(project => `“${project.title || '未命名教程'}”`).join('、');
   const extra = targets.length > 4 ? `等 ${targets.length} 个项目` : `（共 ${targets.length} 个）`;
-  if (!window.confirm(`确定删除${names}${extra}及其缓存视频和素材吗？此操作无法撤销。`)) return;
+  if (targets.length > 1 && !window.confirm(`确定删除${names}${extra}及其缓存视频和素材吗？此操作无法撤销。`)) return;
   let cleanupFailures = 0;
   for (const project of targets) {
     const snapshot = await getProjectSnapshot(project.id).catch(() => null);
