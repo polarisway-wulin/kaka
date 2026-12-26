@@ -1606,7 +1606,12 @@ async function deleteSelectedProjects() {
 }
 
 async function switchProject(projectId) {
-  if (!projectId || projectId === state.projectId) return;
+  if (!projectId) return;
+  if (projectId === state.projectId) {
+    $('#project-manager-dialog').classList.remove('is-launcher');
+    $('#project-manager-dialog').close();
+    return;
+  }
   const project = await getProjectSnapshot(projectId);
   if (!project) return toast('这个项目的本机保存数据无法读取。', 'error');
   clearTimeout(saveTimer);
@@ -5887,8 +5892,9 @@ function registerEvents() {
   const projectStatusMenu = $('#project-status-menu');
   $('#project-manager-open').addEventListener('click', () => {
     setProjectLibrarySelectionMode(false);
-    projectDialog.classList.remove('is-launcher');
-    renderProjectLibrary(); setProjectStatsVisible(true); projectDialog.showModal();
+    projectDialog.classList.add('is-launcher');
+    renderProjectLibrary(); setProjectStatsVisible(true);
+    if (!projectDialog.open) projectDialog.showModal();
   });
   $('#project-manager-close').addEventListener('click', () => projectDialog.close());
   projectDialog.addEventListener('cancel', event => {
@@ -5903,6 +5909,7 @@ function registerEvents() {
     event.preventDefault(); event.stopPropagation(); projectStatusMenu.hidden = true;
   });
   $('#project-create').addEventListener('click', () => { void createProject(); });
+  $('#project-manager-logout').addEventListener('click', () => { void logoutLocalVideoStudio(); });
   $('#project-stats-toggle').addEventListener('click', () => setProjectStatsVisible($('#project-stats-dashboard').hidden));
   $('#project-bulk-select-mode').addEventListener('change', event => setProjectLibrarySelectionMode(event.target.checked));
   $('#project-bulk-select-all').addEventListener('change', event => {
@@ -6938,14 +6945,7 @@ function registerEvents() {
   $('#replace-video').addEventListener('click', () => chooseVideo('replace'));
   $('#access-logout').addEventListener('click', async () => {
     if (window.APP_CONFIG?.localLifecycleAuth) {
-      const button = $('#access-logout');
-      button.disabled = true;
-      clearTimeout(saveTimer);
-      const saved = await queueProjectSnapshotSave(snapshot(), state.projectId);
-      if (!saved) { button.disabled = false; return toast('项目保存失败，已保持登录状态。', 'error'); }
-      await persistProjectAssets(state.projectId).catch(() => toast('项目设置已保存，部分素材缓存无法写入。', 'warn'));
-      await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
-      location.reload();
+      await logoutLocalVideoStudio($('#access-logout'));
       return;
     }
     await requestApi('/api/auth/logout', { method: 'POST' }).catch(() => {});
@@ -7153,7 +7153,9 @@ function showStudio() {
   document.documentElement.classList.remove('awaiting-access');
   const deployed = Boolean(window.APP_CONFIG?.requireAccessCode);
   const localLifecycleAuth = Boolean(window.APP_CONFIG?.localLifecycleAuth);
-  $('#access-logout').hidden = !(deployed || localLifecycleAuth);
+  $('#access-logout').hidden = localLifecycleAuth || !deployed;
+  const managerLogout = $('#project-manager-logout');
+  if (managerLogout) managerLogout.hidden = !localLifecycleAuth;
   $('.drop-copy span').textContent = deployed ? '处理时临时上传，任务结束后自动清理' : 'MP4 / MOV，视频保留在本机';
   if (window.APP_CONFIG?.localOcrAvailable === false) {
     $('#analyze-video').hidden = true;
@@ -7176,6 +7178,19 @@ document.addEventListener('click', event => {
 }, true);
 
 let studioInitialized = false;
+async function logoutLocalVideoStudio(button = $('#project-manager-logout')) {
+  if (button) button.disabled = true;
+  clearTimeout(saveTimer);
+  const saved = await queueProjectSnapshotSave(snapshot(), state.projectId);
+  if (!saved) {
+    if (button) button.disabled = false;
+    return toast('项目保存失败，已保持登录状态。', 'error');
+  }
+  await persistProjectAssets(state.projectId).catch(() => toast('项目设置已保存，部分素材缓存无法写入。', 'warn'));
+  await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+  location.reload();
+}
+
 async function startStudio() {
   if (!window.APP_CONFIG?.requireAccessCode) { showStudio(); return; }
   const gateTemplate = $('#access-gate-template');
