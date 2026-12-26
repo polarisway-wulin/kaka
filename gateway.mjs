@@ -83,6 +83,31 @@ async function readJson(req, maxBytes = 8192) {
   return value;
 }
 
+async function readLoginForm(req, maxBytes = 8192) {
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of req) {
+    length += chunk.length;
+    if (length > maxBytes) throw new Error('请求内容太大。');
+    chunks.push(chunk);
+  }
+  const form = new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
+  return {
+    username: form.get('username') || '',
+    password: form.get('password') || '',
+    confirmPassword: form.get('confirmPassword') || '',
+  };
+}
+
+function redirectLogin(res, error = '') {
+  res.writeHead(303, {
+    Location: error ? `/?error=${encodeURIComponent(error)}` : '/',
+    'Cache-Control': 'no-store',
+    'Content-Length': '0',
+  });
+  res.end();
+}
+
 async function loadAccount() {
   try {
     const saved = JSON.parse(await readFile(AUTH_FILE, 'utf8'));
@@ -292,35 +317,38 @@ async function handleRequest(req, res) {
   if (['/auth/setup', '/auth/login', '/auth/logout'].includes(url.pathname) && !validSameOrigin(req)) return sendJson(res, 403, { error: '跨站请求已拒绝。' });
 
   if (req.method === 'POST' && url.pathname === '/auth/setup') {
-    if (account) return sendJson(res, 409, { error: '账户已经创建，请登录。' });
+    if (account) return redirectLogin(res, 'account');
     let body;
     try {
-      body = await readJson(req);
+      body = await readLoginForm(req);
       await createAccount(body);
     } catch (error) {
-      return sendJson(res, error.code === 'ACCOUNT_EXISTS' ? 409 : 400, { error: error.message || '账户创建失败。' });
+      return redirectLogin(res, error.code === 'ACCOUNT_EXISTS' ? 'account' : 'setup');
     }
     try {
       await startApplication();
       activeSession = { token: randomBytes(32).toString('hex'), expiresAt: Date.now() + SESSION_TTL_MS };
-      return sendJson(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(activeSession.token) });
-    } catch { return sendJson(res, 503, { error: '账户已创建，但视频制作服务无法启动；请重新登录重试。' }); }
+      res.writeHead(303, { Location: '/', 'Cache-Control': 'no-store', 'Content-Length': '0', 'Set-Cookie': sessionCookie(activeSession.token) });
+      return res.end();
+    } catch { return redirectLogin(res, 'service'); }
   }
   if (req.method === 'POST' && url.pathname === '/auth/login') {
-    if (!account) return sendJson(res, 409, { error: '请先设置本机账户。' });
-    if (loginRateLimited(req)) return sendJson(res, 429, { error: '尝试次数太多，请 15 分钟后再试。' }, { 'Retry-After': '900' });
+    if (!account) return redirectLogin(res, 'setup');
+    if (loginRateLimited(req)) return redirectLogin(res, 'rate');
     try {
-      const body = await readJson(req);
+      const body = await readLoginForm(req);
       if (!await verifyAccount(body.username, body.password)) {
         noteFailedLogin(req);
-        return sendJson(res, 401, { error: '账户名或密码不正确。' });
+        return redirectLogin(res, 'credentials');
       }
       loginFailures.delete(req.socket.remoteAddress || 'local');
       await startApplication();
       activeSession = { token: randomBytes(32).toString('hex'), expiresAt: Date.now() + SESSION_TTL_MS };
-      return sendJson(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(activeSession.token) });
+      res.writeHead(303, { Location: '/', 'Cache-Control': 'no-store', 'Content-Length': '0', 'Set-Cookie': sessionCookie(activeSession.token) });
+      return res.end();
     } catch (error) {
-      return sendJson(res, 503, { error: error.message || '登录失败，视频制作服务无法启动。' });
+      console.error(`[login-gateway] login service start failed: ${error.message || 'unknown error'}`);
+      return redirectLogin(res, 'service');
     }
   }
   if (req.method === 'POST' && url.pathname === '/auth/logout') {

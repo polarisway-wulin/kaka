@@ -13,7 +13,7 @@
       <span class="brand-mark" aria-hidden="true">▶</span>
       <h1 id="login-title">多客视频制作台</h1>
       <p id="login-description">登录后启动本机视频制作服务。</p>
-      <form id="login-form">
+      <form id="login-form" method="post" action="/auth/login">
         <label>账户名<input id="login-username" name="username" autocomplete="username" maxlength="40" required></label>
         <label>密码<input id="login-password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
         <label id="confirm-password-row" hidden>确认密码<input id="login-password-confirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128"></label>
