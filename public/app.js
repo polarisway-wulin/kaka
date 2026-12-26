@@ -1614,6 +1614,7 @@ async function switchProject(projectId) {
   void persistProjectAssets(state.projectId).catch(() => toast('项目进度已保存，但部分素材无法写入本机缓存。', 'warn'));
   state.projectId = projectId;
   try { localStorage.setItem(ACTIVE_PROJECT_KEY, projectId); } catch {}
+  $('#project-manager-dialog').classList.remove('is-launcher');
   $('#project-manager-dialog').close();
   loadProject(project, { showRestore: true });
   void restoreProjectAssets(projectId, project).catch(() => toast('项目设置已恢复，但部分配音或图片素材恢复失败。', 'warn'));
@@ -1633,6 +1634,7 @@ async function createProject() {
   writeProjectIndex(projects);
   state.projectId = id;
   try { localStorage.setItem(ACTIVE_PROJECT_KEY, id); } catch {}
+  $('#project-manager-dialog').classList.remove('is-launcher');
   $('#project-manager-dialog').close();
   resetProject({ silent: true });
   state.title = title; state.titleManuallyEdited = false; el.projectTitle.value = title;
@@ -5883,8 +5885,16 @@ function registerEvents() {
   restoreInspectorTabOrder();
   const projectDialog = $('#project-manager-dialog');
   const projectStatusMenu = $('#project-status-menu');
-  $('#project-manager-open').addEventListener('click', () => { setProjectLibrarySelectionMode(false); renderProjectLibrary(); setProjectStatsVisible(true); projectDialog.showModal(); });
+  $('#project-manager-open').addEventListener('click', () => {
+    setProjectLibrarySelectionMode(false);
+    projectDialog.classList.remove('is-launcher');
+    renderProjectLibrary(); setProjectStatsVisible(true); projectDialog.showModal();
+  });
   $('#project-manager-close').addEventListener('click', () => projectDialog.close());
+  projectDialog.addEventListener('cancel', event => {
+    if (!projectDialog.classList.contains('is-launcher')) return;
+    event.preventDefault();
+  });
   projectDialog.addEventListener('click', event => {
     if (!projectStatusMenu.hidden && !event.target.closest('#project-status-menu')) projectStatusMenu.hidden = true;
   });
@@ -7077,7 +7087,9 @@ async function initStudio() {
   el.clickEffectPreview.innerHTML = clickEffectMarkup();
   const savedProject = await initializeProjectLibrary();
   registerEvents();
-  if (savedProject) {
+  const videoLanding = Boolean(window.APP_CONFIG?.localLifecycleAuth);
+  if (videoLanding) state.projectId = '';
+  if (savedProject && !videoLanding) {
     loadProject(savedProject);
     void loadVoiceOptions();
     await restoreProjectAssets(state.projectId, savedProject).catch(() => toast('项目进度已恢复，但部分配音或图片素材未能恢复。', 'warn'));
@@ -7088,6 +7100,12 @@ async function initStudio() {
   }
   renderProjectLibrary();
   refreshStatus();
+  if (videoLanding) {
+    const projectDialog = $('#project-manager-dialog');
+    projectDialog.classList.add('is-launcher');
+    setProjectStatsVisible(true);
+    projectDialog.showModal();
+  }
 }
 
 function alignProjectHeadingToPreview() {
