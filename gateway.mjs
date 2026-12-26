@@ -255,7 +255,10 @@ function proxyApplication(req, res, session) {
         const chunks = [];
         upstreamRes.on('data', chunk => chunks.push(chunk));
         upstreamRes.on('end', () => {
-          const config = Buffer.concat(chunks).toString('utf8').replace(/requireAccessCode\s*:\s*false/, 'requireAccessCode: false, localLifecycleAuth: true');
+          const source = Buffer.concat(chunks).toString('utf8');
+          const config = /localLifecycleAuth\s*:\s*(?:true|false)/.test(source)
+            ? source.replace(/localLifecycleAuth\s*:\s*(?:true|false)/, 'localLifecycleAuth: true')
+            : source.replace(/requireAccessCode\s*:\s*false/, 'requireAccessCode: false, localLifecycleAuth: true');
           const body = Buffer.from(config);
           res.writeHead(upstreamRes.statusCode || 200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Content-Length': body.length, 'Cache-Control': 'no-store', 'Set-Cookie': sessionCookie(session.token) });
           res.end(body);
