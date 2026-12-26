@@ -6896,6 +6896,9 @@ function registerEvents() {
   $('#restart-mask-recording').addEventListener('click', restartClickRecording);
   el.markClickPoint.addEventListener('click', () => {
     if (!state.videoFile) return toast('先选择视频。', 'warn');
+    if (!state.effectTwo.enabled && !state.persistentHand.enabled && !state.effectThree.enabled) {
+      return toast('请先选择一种点击效果，再添加标记点。', 'warn');
+    }
     if (state.effectThree.enabled) {
       const pending = allClickPoints().find(point => point.id === state.effectThreePendingAddId);
       if (pending?.maskRegion && !state.maskDrawing && !state.clickRecording) {
