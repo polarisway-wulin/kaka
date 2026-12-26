@@ -1,6 +1,5 @@
 const form = document.querySelector('#login-form');
 const title = document.querySelector('#login-title');
-const description = document.querySelector('#login-description');
 const username = document.querySelector('#login-username');
 const password = document.querySelector('#login-password');
 const confirmRow = document.querySelector('#confirm-password-row');
@@ -43,7 +42,6 @@ async function initialize() {
     else if (loginError === 'remember') error.textContent = '无法保存登录信息到钥匙串，请检查钥匙串访问权限后重试。';
     if (setupRequired) {
       title.textContent = '设置本机账户';
-      description.textContent = '首次使用，请创建登录账户名和密码。';
       confirmRow.hidden = false;
       confirmPassword.required = true;
       password.autocomplete = 'new-password';
