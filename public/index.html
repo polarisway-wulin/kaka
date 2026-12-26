@@ -220,14 +220,14 @@
 
         <aside class="inspector-column">
           <div class="inspector-tabs" role="tablist" aria-label="项目属性">
-            <button class="inspector-tab active" id="tab-card" type="button" role="tab" aria-selected="true" data-panel="panel-card">步骤卡</button>
+            <button class="inspector-tab" id="tab-card" type="button" role="tab" aria-selected="false" data-panel="panel-card">步骤卡</button>
             <button class="inspector-tab" id="tab-video-text" type="button" role="tab" aria-selected="false" data-panel="panel-video-text">画面文字</button>
             <button class="inspector-tab" id="tab-speed" type="button" role="tab" aria-selected="false" data-panel="panel-speed">速度</button>
-            <button class="inspector-tab" id="tab-effect" type="button" role="tab" aria-selected="false" data-panel="panel-effect">点击效果</button>
+            <button class="inspector-tab active" id="tab-effect" type="button" role="tab" aria-selected="true" data-panel="panel-effect">点击效果</button>
             <button class="inspector-tab" id="tab-voice" type="button" role="tab" aria-selected="false" data-panel="panel-voice">配音</button>
           </div>
 
-          <div id="panel-card" class="inspector-panel active" role="tabpanel" aria-labelledby="tab-card">
+          <div id="panel-card" class="inspector-panel" role="tabpanel" aria-labelledby="tab-card" hidden>
             <div class="panel-heading"><h2>贯穿式步骤卡</h2><p>当前步骤持续显示到下一步开始</p></div>
             <div class="style-options" role="radiogroup" aria-label="步骤卡样式">
               <button class="style-choice selected" type="button" data-style="card" aria-pressed="true">
@@ -383,7 +383,7 @@
             </div>
           </div>
 
-          <div id="panel-effect" class="inspector-panel" role="tabpanel" aria-labelledby="tab-effect" hidden>
+          <div id="panel-effect" class="inspector-panel active" role="tabpanel" aria-labelledby="tab-effect">
             <div class="panel-heading"><h2>点击效果</h2><p>选择点击标记的手势呈现方式</p></div>
             <button id="effect-two-apply" class="effect-one-choice effect-two-choice" type="button" aria-pressed="false">
               <span class="effect-one-thumb effect-two-thumb"><i></i><b></b><img src="./click-hand-effect-one.png" alt=""></span>
