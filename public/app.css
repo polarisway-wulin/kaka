@@ -833,7 +833,6 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .project-stats-bar[data-stat-month] { cursor: pointer; }
 .project-stats-bar:focus, .project-stats-bar:focus-visible { outline: none; }
 .project-stats-value-label { fill: var(--ink); font-size: 10px; font-weight: 700; text-anchor: middle; }
-.project-stats-bar.is-current .project-stats-column { fill: var(--accent); }
 .project-stats-bar .project-stats-x-label { fill: #777c8c; font-size: 9px; text-anchor: middle; }
 .project-view-toggle { display: flex; align-items: center; gap: 3px; min-height: 36px; }
 .project-view-toggle .secondary-button { min-height: 32px; padding: 5px 9px; font-size: 10px; }
