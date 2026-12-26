@@ -2,14 +2,16 @@
 
 ## 启动
 
-在此目录运行：
+正常使用时，在浏览器打开 `http://127.0.0.1:4173/`。macOS 用户登录后会自动启动轻量登录入口；首次访问会提示创建本机账户，登录后才启动视频制作服务。点击页面顶部“退出”会先保存项目，再关闭视频制作服务并返回登录页。账户密码以本机哈希形式存储在 macOS Application Support 目录。
+
+需要开发服务器时，在此目录运行：
 
 ```sh
 pnpm install
 pnpm dev
 ```
 
-默认只监听本机 `127.0.0.1:4173`。AI 默认使用阿里云百炼 Qwen（北京地域）：在“AI 设置”中填写北京地域的百炼 API Key、Workspace ID，视觉/文本模型默认是 `qwen3-vl-plus`。Key 只保存在本地服务内存中，停止服务后清除。视频关键帧和语音转写仅在点击“发送关键帧并解析”后交给当前 AI 服务；完整视频先由本机 FFmpeg 抽帧。百炼语音识别默认使用 `qwen3-asr-flash`，超过 5 分钟的配音不会送去识别。
+开发服务器监听本机 `127.0.0.1:4174`。AI 默认使用阿里云百炼 Qwen（北京地域）：在“AI 设置”中填写北京地域的百炼 API Key、Workspace ID，视觉/文本模型默认是 `qwen3-vl-plus`。Key 只保存在本地服务内存中，停止服务后清除。视频关键帧和语音转写仅在点击“发送关键帧并解析”后交给当前 AI 服务；完整视频先由本机 FFmpeg 抽帧。百炼语音识别默认使用 `qwen3-asr-flash`，超过 5 分钟的配音不会送去识别。
 
 也可在启动服务前使用环境变量配置：`DASHSCOPE_API_KEY`、`DASHSCOPE_WORKSPACE_ID`，可选 `QWEN_VISION_MODEL`、`QWEN_ASR_MODEL`。如需使用 OpenAI，在“AI 设置”切换服务并填写其 API Key；也可配置 `AI_PROVIDER=openai`、`OPENAI_API_KEY`。
 

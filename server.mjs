@@ -17,6 +17,7 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const LOCAL_OCR_SOURCE = path.join(ROOT, 'tools', 'local-ocr.m');
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
+const LOCAL_GATEWAY_SECRET = String(process.env.LOCAL_GATEWAY_SECRET || '');
 const MAX_VIDEO_BYTES = 350 * 1024 * 1024;
 const MAX_AUDIO_BYTES = 40 * 1024 * 1024;
 const INTRO_FONT_FAMILIES = new Set([
@@ -1843,8 +1844,17 @@ async function serveStatic(req, res, pathname) {
 }
 
 async function handler(req, res) {
+  if (LOCAL_GATEWAY_SECRET) {
+    const supplied = Buffer.from(String(req.headers['x-video-studio-gateway-secret'] || ''));
+    const expected = Buffer.from(LOCAL_GATEWAY_SECRET);
+    if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end('Not found');
+    }
+  }
   const origin = req.headers.origin;
-  const allowedOrigins = new Set([`http://${HOST}:${PORT}`, `http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`, process.env.PUBLIC_APP_ORIGIN].filter(Boolean));
+  const publicOrigins = String(process.env.PUBLIC_APP_ORIGINS || process.env.PUBLIC_APP_ORIGIN || '').split(',').map(value => value.trim()).filter(Boolean);
+  const allowedOrigins = new Set([`http://${HOST}:${PORT}`, `http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`, ...publicOrigins]);
   if (origin && !allowedOrigins.has(origin)) return json(res, 403, { error: 'Cross-origin request blocked.' });
   if (origin) {
     res.setHeader('Access-Control-Allow-Origin', origin);
@@ -1965,5 +1975,22 @@ const server = createServer(handler);
 server.requestTimeout = 0;
 server.headersTimeout = 120000;
 server.listen(PORT, HOST, () => {
-  console.log(`Tutorial Studio listening at http://${HOST}:${PORT}`);
+  const address = server.address();
+  console.log(`Tutorial Studio listening at http://${HOST}:${address && typeof address === 'object' ? address.port : PORT}`);
 });
+
+let shutdownStarted = false;
+async function shutdownServer() {
+  if (shutdownStarted) return;
+  shutdownStarted = true;
+  for (const job of renderJobs.values()) await cancelRenderJob(job);
+  for (const job of renderJobs.values()) {
+    await stopBrowserRenderer(job).catch(() => {});
+    if (job.ffmpegProcess && job.ffmpegProcess.exitCode == null) job.ffmpegProcess.kill('SIGKILL');
+  }
+  server.close(() => process.exit(0));
+  server.closeAllConnections?.();
+  setTimeout(() => process.exit(0), 6000).unref?.();
+}
+process.once('SIGTERM', () => { void shutdownServer(); });
+process.once('SIGINT', () => { void shutdownServer(); });

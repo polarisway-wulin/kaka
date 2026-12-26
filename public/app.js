@@ -1863,6 +1863,8 @@ function setXhrAccessHeader(xhr) {
     if (xhr.status === 401 && window.APP_CONFIG?.requireAccessCode) {
       sessionStorage.removeItem(ACCESS_TOKEN_KEY);
       showAccessGate('访问授权已失效，请重新输入访问码。');
+    } else if (xhr.status === 401 && window.APP_CONFIG?.localLifecycleAuth) {
+      location.reload();
     }
   });
 }
@@ -1878,6 +1880,8 @@ async function requestApi(url, options = {}) {
     if (response.status === 401 && window.APP_CONFIG?.requireAccessCode) {
       sessionStorage.removeItem(ACCESS_TOKEN_KEY);
       showAccessGate(body.error || '访问授权已失效，请重新输入访问码。');
+    } else if (response.status === 401 && window.APP_CONFIG?.localLifecycleAuth) {
+      location.reload();
     }
     const error = new Error(body.error || `请求失败 (${response.status})`);
     error.status = response.status;
@@ -6913,6 +6917,17 @@ function registerEvents() {
   el.fullscreenSeek.addEventListener('input', () => seekOutputPosition(el.fullscreenSeek.value, state.outputPlaying));
   $('#replace-video').addEventListener('click', () => chooseVideo('replace'));
   $('#access-logout').addEventListener('click', async () => {
+    if (window.APP_CONFIG?.localLifecycleAuth) {
+      const button = $('#access-logout');
+      button.disabled = true;
+      clearTimeout(saveTimer);
+      const saved = await queueProjectSnapshotSave(snapshot(), state.projectId);
+      if (!saved) { button.disabled = false; return toast('项目保存失败，已保持登录状态。', 'error'); }
+      await persistProjectAssets(state.projectId).catch(() => toast('项目设置已保存，部分素材缓存无法写入。', 'warn'));
+      await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+      location.reload();
+      return;
+    }
     await requestApi('/api/auth/logout', { method: 'POST' }).catch(() => {});
     sessionStorage.removeItem(ACCESS_TOKEN_KEY);
     location.reload();
@@ -7109,7 +7124,8 @@ function showStudio() {
   requestAnimationFrame(alignProjectHeadingToPreview);
   document.documentElement.classList.remove('awaiting-access');
   const deployed = Boolean(window.APP_CONFIG?.requireAccessCode);
-  $('#access-logout').hidden = !deployed;
+  const localLifecycleAuth = Boolean(window.APP_CONFIG?.localLifecycleAuth);
+  $('#access-logout').hidden = !(deployed || localLifecycleAuth);
   $('.drop-copy span').textContent = deployed ? '处理时临时上传，任务结束后自动清理' : 'MP4 / MOV，视频保留在本机';
   if (window.APP_CONFIG?.localOcrAvailable === false) {
     $('#analyze-video').hidden = true;
