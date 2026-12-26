@@ -1484,7 +1484,7 @@ function renderProjectStats(projects) {
     const height = item.count ? Math.max(3, item.count / axisMax * plotHeight) : 0;
     const x = left + index * slot + (slot - barWidth) / 2;
     const y = bottom - height;
-    const radius = Math.min(7, barWidth / 2, height / 2);
+    const radius = Math.min(10, barWidth / 2, height / 2);
     const current = selectedMonth ? item.day === now.getDate() && item.month === now.getMonth() && item.year === now.getFullYear() : index === months.length - 1;
     const label = item.label;
     const title = selectedMonth ? `${item.year}年${item.month + 1}月${item.day}日：${item.count} 个项目` : `${item.year}年${item.month + 1}月：${item.count} 个项目`;
