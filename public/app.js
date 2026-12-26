@@ -6940,6 +6940,9 @@ function registerEvents() {
   });
   el.clearClickPoint.addEventListener('click', () => {
     const step = selectedStep();
+    const pointCount = step ? step.clickPoints.length : state.videoClickPoints.length;
+    const scope = step ? '当前步骤' : '视频';
+    if (!window.confirm(`确定清空${scope}中的全部 ${pointCount} 个标记点吗？此操作无法撤销。`)) return;
     if (step) step.clickPoints = [];
     else state.videoClickPoints = [];
     state.selectedClickPointId = '';
