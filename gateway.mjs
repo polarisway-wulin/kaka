@@ -1,6 +1,6 @@
 import { createReadStream } from 'node:fs';
 import { createServer, request as requestHttp } from 'node:http';
-import { spawn } from 'node:child_process';
+import { execFile as execFileCallback, spawn } from 'node:child_process';
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -20,6 +20,9 @@ const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const MAX_LOGIN_FAILURES = 8;
 const scrypt = promisify(scryptCallback);
+const execFile = promisify(execFileCallback);
+const KEYCHAIN_SERVICE = 'com.multikee.video-tutorial-studio.login';
+const KEYCHAIN_ACCOUNT = 'studio-login';
 
 let account = await loadAccount();
 let activeSession = null;
@@ -96,7 +99,42 @@ async function readLoginForm(req, maxBytes = 8192) {
     username: form.get('username') || '',
     password: form.get('password') || '',
     confirmPassword: form.get('confirmPassword') || '',
+    rememberCredentials: form.get('rememberCredentials') === 'on',
   };
+}
+
+async function saveRememberedCredentials(username, password) {
+  try {
+    const credentials = JSON.stringify({ username, password });
+    await execFile('/usr/bin/security', [
+      'add-generic-password', '-U', '-s', KEYCHAIN_SERVICE, '-a', KEYCHAIN_ACCOUNT, '-w', credentials,
+    ], { timeout: 10000, maxBuffer: 1024 * 1024 });
+  } catch (cause) {
+    const error = new Error('无法将账号保存到这台 Mac 的钥匙串。', { cause });
+    error.code = 'KEYCHAIN';
+    throw error;
+  }
+}
+
+async function clearRememberedCredentials() {
+  try {
+    await execFile('/usr/bin/security', [
+      'delete-generic-password', '-s', KEYCHAIN_SERVICE, '-a', KEYCHAIN_ACCOUNT,
+    ], { timeout: 10000, maxBuffer: 1024 * 1024 });
+  } catch { /* The item may not exist yet. */ }
+}
+
+async function loadRememberedCredentials() {
+  try {
+    const { stdout } = await execFile('/usr/bin/security', [
+      'find-generic-password', '-s', KEYCHAIN_SERVICE, '-a', KEYCHAIN_ACCOUNT, '-w',
+    ], { timeout: 10000, maxBuffer: 1024 * 1024 });
+    const credentials = JSON.parse(stdout.trim());
+    if (typeof credentials.username !== 'string' || typeof credentials.password !== 'string') return null;
+    return credentials;
+  } catch {
+    return null;
+  }
 }
 
 function redirectLogin(res, error = '') {
@@ -309,6 +347,11 @@ async function handleRequest(req, res) {
   const url = new URL(req.url || '/', PUBLIC_ORIGIN);
   if (req.headers.host !== `${HOST}:${PORT}` && req.headers.host !== `localhost:${PORT}`) return sendJson(res, 403, { error: '请求地址无效。' });
 
+  if (req.method === 'GET' && url.pathname === '/auth/remembered-credentials') {
+    const sameOriginFetch = req.headers['sec-fetch-site'] === 'same-origin';
+    if (!sameOriginFetch || !String(req.headers.accept || '').includes('application/json')) return sendJson(res, 403, { error: '跨站请求已拒绝。' });
+    return sendJson(res, 200, { credentials: await loadRememberedCredentials() });
+  }
   if (req.method === 'GET' && url.pathname === '/auth/status') return sendJson(res, 200, { setupRequired: !account });
   if ((url.pathname === '/auth/setup' || url.pathname === '/auth/login' || url.pathname === '/auth/logout') && req.method !== 'POST') {
     res.writeHead(405, { Allow: 'POST', 'Cache-Control': 'no-store' });
@@ -321,9 +364,13 @@ async function handleRequest(req, res) {
     let body;
     try {
       body = await readLoginForm(req);
+      validUsername(body.username);
+      validPassword(body.password);
+      if (body.password !== String(body.confirmPassword || '')) throw new Error('两次输入的密码不一致。');
+      if (body.rememberCredentials) await saveRememberedCredentials(body.username, body.password);
       await createAccount(body);
     } catch (error) {
-      return redirectLogin(res, error.code === 'ACCOUNT_EXISTS' ? 'account' : 'setup');
+      return redirectLogin(res, error.code === 'ACCOUNT_EXISTS' ? 'account' : error.code === 'KEYCHAIN' ? 'remember' : 'setup');
     }
     try {
       await startApplication();
@@ -341,6 +388,8 @@ async function handleRequest(req, res) {
         noteFailedLogin(req);
         return redirectLogin(res, 'credentials');
       }
+      if (body.rememberCredentials) await saveRememberedCredentials(body.username.trim(), body.password);
+      else await clearRememberedCredentials();
       loginFailures.delete(req.socket.remoteAddress || 'local');
       await startApplication();
       activeSession = { token: randomBytes(32).toString('hex'), expiresAt: Date.now() + SESSION_TTL_MS };
@@ -348,7 +397,7 @@ async function handleRequest(req, res) {
       return res.end();
     } catch (error) {
       console.error(`[login-gateway] login service start failed: ${error.message || 'unknown error'}`);
-      return redirectLogin(res, 'service');
+      return redirectLogin(res, error.code === 'KEYCHAIN' ? 'remember' : 'service');
     }
   }
   if (req.method === 'POST' && url.pathname === '/auth/logout') {

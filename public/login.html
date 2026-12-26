@@ -16,6 +16,7 @@
       <form id="login-form" method="post" action="/auth/login">
         <label>账户名<input id="login-username" name="username" autocomplete="username" maxlength="40" required></label>
         <label>密码<input id="login-password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
+        <label class="remember-option"><input id="remember-credentials" name="rememberCredentials" type="checkbox" checked>记住登录账号和密码</label>
         <label id="confirm-password-row" hidden>确认密码<input id="login-password-confirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128"></label>
         <button id="login-submit" class="primary-button" type="submit" disabled>登录并启动</button>
         <p id="login-error" class="login-error" role="alert" aria-live="polite"></p>
