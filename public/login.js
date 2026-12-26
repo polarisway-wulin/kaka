@@ -9,6 +9,13 @@ const submit = document.querySelector('#login-submit');
 const error = document.querySelector('#login-error');
 let setupRequired = false;
 
+async function saveCredentialInBrowser() {
+  if (typeof window.PasswordCredential !== 'function' || !navigator.credentials?.store) return;
+  try {
+    await navigator.credentials.store(new window.PasswordCredential(form));
+  } catch {}
+}
+
 async function initialize() {
   try {
     const response = await fetch('/auth/status', { cache: 'no-store', credentials: 'same-origin' });
@@ -46,6 +53,7 @@ form.addEventListener('submit', async event => {
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || '登录失败。');
+    await saveCredentialInBrowser();
     password.value = '';
     confirmPassword.value = '';
     window.location.replace('/');
