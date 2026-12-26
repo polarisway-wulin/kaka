@@ -806,7 +806,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .project-manager-dialog.is-launcher .project-library-toolbar { padding-right: 0; }
 .project-manager-dialog.is-launcher .project-library-list { max-height: none; }
 .project-manager-close { position: absolute; z-index: 2; top: 19px; right: 19px; }
-.project-library-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding-right: 42px; }
+.project-library-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding-right: 42px; }
 .project-library-control { display: grid; gap: 4px; min-width: 120px; color: var(--muted); font-size: 10px; }
 .project-library-control select, .project-library-control input { height: 36px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; background: #fff; color: var(--ink); font: inherit; }
 .project-search-control { flex: 1 1 260px; min-width: 210px; }
@@ -850,8 +850,8 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .project-bulk-actions [hidden] { display: none; }
 .project-bulk-actions .danger-text-button { white-space: nowrap; }
 .project-bulk-copy { white-space: nowrap; }
-.project-create-button { align-self: end; white-space: nowrap; }
-.project-manager-logout { align-self: end; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 8px 13px; border: 1px solid #f1c8cc; border-radius: 6px; background: #fff1f2; color: #b83240; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+.project-create-button { align-self: center; white-space: nowrap; }
+.project-manager-logout { align-self: center; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 8px 13px; border: 1px solid #f1c8cc; border-radius: 6px; background: #fff1f2; color: #b83240; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
 .project-manager-logout:hover { border-color: #e7a8ae; background: #ffe5e8; }
 .project-manager-logout svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .project-manager-logout:focus-visible { outline: 2px solid #c74654; outline-offset: 2px; }
