@@ -802,6 +802,7 @@ textarea::placeholder, input::placeholder { color: #a2a5af; }
 .project-manager-dialog.is-launcher::backdrop { background: #fff; }
 .project-manager-dialog.is-launcher > .modal-content { height: 100%; min-height: 0; box-sizing: border-box; grid-template-rows: auto auto minmax(0, 1fr); padding: 18px 22px; }
 .project-manager-dialog.is-launcher .project-manager-close { display: none; }
+.project-manager-dialog.is-launcher .project-library-toolbar { padding-right: 0; }
 .project-manager-dialog.is-launcher .project-library-list { max-height: none; }
 .project-manager-close { position: absolute; z-index: 2; top: 19px; right: 19px; }
 .project-library-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding-right: 42px; }
