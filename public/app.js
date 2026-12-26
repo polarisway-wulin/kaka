@@ -5,6 +5,7 @@ const $$ = selector => [...document.querySelectorAll(selector)];
 const STORAGE_KEY = 'multikee-tutorial-studio-project-v1';
 const PROJECT_INDEX_KEY = 'multikee-tutorial-studio-project-index-v1';
 const ACTIVE_PROJECT_KEY = 'multikee-tutorial-studio-active-project-v1';
+const LOCAL_EDITOR_SESSION_KEY = 'multikee-tutorial-studio-editor-active-v1';
 const PROJECT_LIBRARY_VIEW_KEY = 'multikee-tutorial-studio-project-library-view-v1';
 const PROJECT_LIBRARY_TIME_KEY = 'multikee-tutorial-studio-project-library-time-v1';
 const EXPORT_HISTORY_KEY = 'multikee-tutorial-studio-export-history-v1';
@@ -1609,6 +1610,7 @@ async function deleteSelectedProjects() {
 async function switchProject(projectId) {
   if (!projectId) return;
   if (projectId === state.projectId) {
+    if (window.APP_CONFIG?.localLifecycleAuth) sessionStorage.setItem(LOCAL_EDITOR_SESSION_KEY, 'true');
     $('#project-manager-dialog').classList.remove('is-launcher');
     $('#project-manager-dialog').close();
     return;
@@ -1620,6 +1622,7 @@ async function switchProject(projectId) {
   void persistProjectAssets(state.projectId).catch(() => toast('项目进度已保存，但部分素材无法写入本机缓存。', 'warn'));
   state.projectId = projectId;
   try { localStorage.setItem(ACTIVE_PROJECT_KEY, projectId); } catch {}
+  if (window.APP_CONFIG?.localLifecycleAuth) sessionStorage.setItem(LOCAL_EDITOR_SESSION_KEY, 'true');
   $('#project-manager-dialog').classList.remove('is-launcher');
   $('#project-manager-dialog').close();
   loadProject(project, { showRestore: true });
@@ -1640,6 +1643,7 @@ async function createProject() {
   writeProjectIndex(projects);
   state.projectId = id;
   try { localStorage.setItem(ACTIVE_PROJECT_KEY, id); } catch {}
+  if (window.APP_CONFIG?.localLifecycleAuth) sessionStorage.setItem(LOCAL_EDITOR_SESSION_KEY, 'true');
   $('#project-manager-dialog').classList.remove('is-launcher');
   $('#project-manager-dialog').close();
   resetProject({ silent: true });
@@ -5892,6 +5896,7 @@ function registerEvents() {
   const projectDialog = $('#project-manager-dialog');
   const projectStatusMenu = $('#project-status-menu');
   $('#project-manager-open').addEventListener('click', () => {
+    if (window.APP_CONFIG?.localLifecycleAuth) sessionStorage.removeItem(LOCAL_EDITOR_SESSION_KEY);
     setProjectLibrarySelectionMode(false);
     projectDialog.classList.add('is-launcher');
     renderProjectLibrary(); setProjectStatsVisible(true);
@@ -7099,8 +7104,10 @@ async function initStudio() {
   const savedProject = await initializeProjectLibrary();
   registerEvents();
   const videoLanding = Boolean(window.APP_CONFIG?.localLifecycleAuth);
-  if (videoLanding) state.projectId = '';
-  if (savedProject && !videoLanding) {
+  const resumeLocalEditor = videoLanding && Boolean(savedProject)
+    && sessionStorage.getItem(LOCAL_EDITOR_SESSION_KEY) === 'true';
+  if (videoLanding && !resumeLocalEditor) state.projectId = '';
+  if (savedProject && (!videoLanding || resumeLocalEditor)) {
     loadProject(savedProject);
     void loadVoiceOptions();
     await restoreProjectAssets(state.projectId, savedProject).catch(() => toast('项目进度已恢复，但部分配音或图片素材未能恢复。', 'warn'));
@@ -7111,7 +7118,7 @@ async function initStudio() {
   }
   renderProjectLibrary();
   refreshStatus();
-  if (videoLanding) {
+  if (videoLanding && !resumeLocalEditor) {
     const projectDialog = $('#project-manager-dialog');
     projectDialog.classList.add('is-launcher');
     setProjectStatsVisible(true);
@@ -7188,6 +7195,7 @@ async function logoutLocalVideoStudio(button = $('#project-manager-logout')) {
     return toast('项目保存失败，已保持登录状态。', 'error');
   }
   await persistProjectAssets(state.projectId).catch(() => toast('项目设置已保存，部分素材缓存无法写入。', 'warn'));
+  sessionStorage.removeItem(LOCAL_EDITOR_SESSION_KEY);
   await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
   location.reload();
 }
