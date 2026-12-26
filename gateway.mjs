@@ -352,7 +352,7 @@ async function handleRequest(req, res) {
     if (!sameOriginFetch || !String(req.headers.accept || '').includes('application/json')) return sendJson(res, 403, { error: '跨站请求已拒绝。' });
     return sendJson(res, 200, { credentials: await loadRememberedCredentials() });
   }
-  if (req.method === 'GET' && url.pathname === '/auth/status') return sendJson(res, 200, { setupRequired: !account });
+  if (req.method === 'GET' && url.pathname === '/auth/status') return sendJson(res, 200, { setupRequired: !account, username: account?.username || '' });
   if ((url.pathname === '/auth/setup' || url.pathname === '/auth/login' || url.pathname === '/auth/logout') && req.method !== 'POST') {
     res.writeHead(405, { Allow: 'POST', 'Cache-Control': 'no-store' });
     return res.end();

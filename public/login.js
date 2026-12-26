@@ -16,6 +16,7 @@ async function initialize() {
     const status = await response.json();
     if (!response.ok) throw new Error(status.error || '无法读取登录状态。');
     setupRequired = Boolean(status.setupRequired);
+    if (!setupRequired && !username.value && status.username) username.value = status.username;
     form.method = 'post';
     form.action = setupRequired ? '/auth/setup' : '/auth/login';
     if (!setupRequired) {
