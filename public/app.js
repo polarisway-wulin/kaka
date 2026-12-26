@@ -7189,12 +7189,14 @@ let studioInitialized = false;
 async function logoutLocalVideoStudio(button = $('#project-manager-logout')) {
   if (button) button.disabled = true;
   clearTimeout(saveTimer);
-  const saved = await queueProjectSnapshotSave(snapshot(), state.projectId);
-  if (!saved) {
-    if (button) button.disabled = false;
-    return toast('项目保存失败，已保持登录状态。', 'error');
+  if (state.projectId) {
+    const saved = await queueProjectSnapshotSave(snapshot(), state.projectId);
+    if (!saved) {
+      if (button) button.disabled = false;
+      return toast('项目保存失败，已保持登录状态。', 'error');
+    }
+    await persistProjectAssets(state.projectId).catch(() => toast('项目设置已保存，部分素材缓存无法写入。', 'warn'));
   }
-  await persistProjectAssets(state.projectId).catch(() => toast('项目设置已保存，部分素材缓存无法写入。', 'warn'));
   sessionStorage.removeItem(LOCAL_EDITOR_SESSION_KEY);
   await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
   location.reload();
