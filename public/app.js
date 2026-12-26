@@ -6118,6 +6118,16 @@ function registerEvents() {
     if (state.previewMode === 'intro') renderStillPreview('intro', state.previewTime);
     scheduleSave();
   });
+  $('#intro-title-apply-video-name').addEventListener('click', () => {
+    if (!state.videoClips.length) return toast('请先导入视频，再应用视频标题。', 'warn');
+    const title = firstImportedVideoName();
+    if (!title) return toast('无法读取已导入的视频文件名。', 'warn');
+    state.intro.text = title.slice(0, 80);
+    state.intro.textColorRanges = [];
+    $('#intro-text').value = state.intro.text;
+    if (state.previewMode === 'intro') renderStillPreview('intro', state.previewTime);
+    scheduleSave();
+  });
   $('#intro-text-range-apply').addEventListener('click', () => {
     const editor = $('#intro-text'), start = editor.selectionStart, end = editor.selectionEnd;
     if (start == null || end == null || start === end) {
