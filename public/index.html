@@ -11,9 +11,10 @@
     <script src="./runtime-config.js"></script>
     <script>
       if (window.APP_CONFIG?.requireAccessCode) document.documentElement.classList.add('awaiting-access');
+      if (window.APP_CONFIG?.localLifecycleAuth) document.documentElement.classList.add('local-view-pending');
     </script>
     <title>多客视频制作台</title>
-    <link rel="stylesheet" href="./app.css?v=141">
+    <link rel="stylesheet" href="./app.css?v=142">
   </head>
   <body>
     <template id="access-gate-template">
@@ -649,6 +650,6 @@
       </div>
     </dialog>
 
-    <script type="module" src="./app.js?v=229"></script>
+    <script type="module" src="./app.js?v=230"></script>
   </body>
 </html>

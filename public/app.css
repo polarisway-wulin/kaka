@@ -29,6 +29,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .app-shell { height: 100%; display: flex; flex-direction: column; }
 .awaiting-access .app-shell { display: none; }
+.local-view-pending .app-shell { opacity: 0; pointer-events: none; }
 .access-gate { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: var(--page); }
 .access-gate[hidden] { display: none; }
 .access-form { display: grid; gap: 12px; width: min(360px, 100%); padding: 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow); }

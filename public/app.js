@@ -7124,6 +7124,7 @@ async function initStudio() {
     setProjectStatsVisible(true);
     projectDialog.showModal();
   }
+  document.documentElement.classList.remove('local-view-pending');
 }
 
 function alignProjectHeadingToPreview() {
@@ -7173,6 +7174,7 @@ function showStudio() {
     studioInitialized = true;
     void initStudio().catch(error => {
       document.documentElement.classList.remove('restoring-video');
+      document.documentElement.classList.remove('local-view-pending');
       toast(error.message || '本机项目初始化失败。', 'error');
     });
   }
